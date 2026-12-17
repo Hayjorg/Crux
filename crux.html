@@ -8916,7 +8916,7 @@
   function climbCanMove(c, dir){ return c.idx+dir>=0 && c.idx+dir<c.R.n; }
   function climbDrift(c, i, dir, pin){ if(!window.__cruxTest) return; climbDriftMax = Math.max(climbDriftMax, climbDist(climbDom(climbPinAnchor(c, i, dir)), pin)); }
   function climbStepTo(c, dir, p0){
-    c.busy = true; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
+    c.busy = true; c.to = c.idx+dir; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
     function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); sfx("grab", c.idx); climbPump(c); }
     if(prefersReducedMotion){ landed(); return; }               // no swing: the new stance is placed directly
     climbAnim(c, CLIMB_TWEEN_MS*(1 - p0*0.5), function(t){ var p = p0 + (1-p0)*t; climbDraw(climbPreviewSpec(c, i, dir, p)); climbDrift(c, i, dir, pin); }, landed);
@@ -8946,8 +8946,8 @@
     var dirR = c.f>0 ? 1 : -1;
     if(Math.abs(c.f)>=0.5 && climbCanMove(c, dirR)){ var p0r = Math.abs(c.f); c.desired = c.idx+dirR; c.f = 0; climbStepTo(c, dirR, p0r); return; }
     if(!prefersReducedMotion && Math.abs(c.f)>CLIMB_PREVIEW_MIN && climbCanMove(c, dirR)){ // spring back
-      c.busy = true; var from = Math.abs(c.f), i = c.idx;
-      climbAnim(c, 100, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c); });
+      c.busy = true; c.to = c.idx; var from = Math.abs(c.f), i = c.idx;
+      climbAnim(c, 100, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); if(!c.dragging) climbArmRest(c); });
       return;
     }
     c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c);
@@ -9073,7 +9073,7 @@
     return 0;
   }
   function climbDown(e){ // true when a climb drag started
-    var c = homeClimb; if(!c || c.busy) return false;
+    var c = homeClimb; if(!c || (c.busy && c.mode!=="wall")) return false; // a press during a move (about 0.1 s) counts: the move lands, and the press goes on from the hold it lands on (c.to)
     if(c.drag){ // a drag whose pointerup never came (lost capture, backgrounded) is replaced; a live one (same pointer, still captured) is kept
       var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){}
       if(c.drag.id===e.pointerId && cap) return false;
@@ -9083,8 +9083,9 @@
     var xy = climbXY(e); c.samples = [{ t:e.timeStamp, y:xy[1] }];
     if(c.mode==="chalk") climbExitChalk(c);
     if(c.mode!=="wall") return false;
-    climbDisarmRest(c); c.desired = c.idx; c.goal = null; c.pend = null; // a press cancels a climb to a hold that is still going
-    c.drag = { x0:xy[0], y0:xy[1], idx0:c.idx, id:e.pointerId, moved:false }; c.dragging = true; c.f = 0; c.loadT0 = 0;
+    var at = c.busy ? c.to : c.idx;
+    climbDisarmRest(c); c.desired = at; c.goal = null; c.pend = null; // a press cancels a climb to a hold that is still going
+    c.drag = { x0:xy[0], y0:xy[1], idx0:at, id:e.pointerId, moved:false }; c.dragging = true; c.f = 0; c.loadT0 = 0;
     try{ document.getElementById("characterStage").setPointerCapture(e.pointerId); }catch(err){}
     e.preventDefault();
     return true;
@@ -9094,10 +9095,10 @@
      The route is not fixed: the tapped hold is built into it as a stance (`climbPlan` -> `climbSplice`). From the stance he is on, a small search finds the shortest chain of stances (fixed fist spacing, hands alternating, each body
      turned at most CLIMB_PLAN_PASS[].max degrees, soles above the floor, kept inside the board where it can) that goes UP from his fist or DOWN through the hold his low fist is on, and lands the fist on the target's middle. The new
      stances replace the part of the route above (or below) him, the route is extended past the target with default stances, new holds fade in and old ones fade out, and `c.desired` is set: the existing `climbPump` makes the moves one at a time
-     (`CLIMB_STEP_GAP` apart, same swing / mid frames, chalk rest after). Nothing snaps: every stance's low fist is on the previous hold (the pin of each move). A fist already within CLIMB_TOL px of the middle (or of an existing route hold)
+     (`CLIMB_STEP_GAP` apart, same swing / mid frames, chalk rest after). Nothing snaps: every stance's low fist is on the previous hold (the pin of each move). A fist already on the middle (CLIMB_ON px) stays; an existing route hold within CLIMB_TOL px is moved exactly onto it (climbBend) and he
      just goes there. He never dismounts or falls for a wall hold. A hang target that is not on the wall (hangboard, campus rungs, gym rings, the one-fist holds off the board) is a JUMP UP from where he hangs (perchTravel, `fromWall`),
      not a drop to the floor first. A tap that comes while he is mounting or in a move waits (`c.pend`) until he is on a hold. Another tap re-aims; a press or drag, a resize, leaving Home and Arrange cancel it (c.desired = c.idx). Nothing is saved. */
-  var CLIMB_TOL = 4.5, CLIMB_PLAN_MAXN = 7, CLIMB_EXTEND = 3, climbHoldSeq = 0;
+  var CLIMB_TOL = 4.5, CLIMB_ON = 0.5, CLIMB_PLAN_MAXN = 7, CLIMB_EXTEND = 3, climbHoldSeq = 0;
   var CLIMB_PLAN_PASS = [ { set:[-30, -15, 0, 15, 30], max:55 }, { set:[-60, -30, 0, 30, 60], max:80 } ]; // the angles tried for the free stances, and the most any stance may be turned
   function climbOther(k){ return k==="RL" ? "RR" : "RL"; }
   function climbAngDeg(v){ return Math.atan2(v[1], v[0])*180/Math.PI; }
@@ -9157,11 +9158,37 @@
     })(0, A);
     return best;
   }
+  // Route hold j is a few px off the target T: move it exactly onto T and keep the route otherwise. The hold before it (on his side) gives way so both fist spacings stay the same, the holds past it shift along.
+  // The holds his fists are on now never move. False (nothing changed) when there is no room for that, a decoration's own hold would have to move or a sole would go below the floor: the planner finds a way then.
+  function climbBend(c, j, T){
+    var R = c.R, i = c.idx, dir = j>i ? 1 : -1, m = j-dir, a = j-2*dir, L = climbLimits(c.g), k;
+    if(j===i || (dir>0 ? a<i : a>i-1)) return false;
+    var A = R.hold[a], M = R.hold[m], J = R.hold[j], la = climbDist(A, M), lb = climbDist(M, J), dx = T[0]-A[0], dy = T[1]-A[1], D = Math.hypot(dx, dy);
+    if(D < Math.abs(la-lb)+0.01 || D > la+lb-0.01) return false;
+    var ax = (la*la - lb*lb + D*D)/(2*D), h = Math.sqrt(Math.max(0, la*la - ax*ax)), ux = dx/D, uy = dy/D;
+    var Q = [1, -1].map(function(sg){ return [A[0] + ux*ax - uy*sg*h, A[1] + uy*ax + ux*sg*h]; }).sort(function(p, q){ return climbDist(p, M)-climbDist(q, M); })[0];
+    function shift(p){ return [p[0]+T[0]-J[0], p[1]+T[1]-J[1]]; }
+    var hold = R.hold.map(function(p, q){ return q===j ? T : q===m ? Q : (q-j)*dir>0 ? shift(p) : p; }), S = dir<0 ? shift(R.S) : R.S, ths = [];
+    function ang(H, S0, q){ var lo = q>0 ? H[q-1] : S0; return climbAngDeg([H[q][0]-lo[0], H[q][1]-lo[1]]); }
+    for(k=0; k<R.n; k++){
+      ths.push(R.st[k].th + climbNormDeg(ang(hold, S, k) - ang(R.hold, R.S, k)));
+      if(hold[k]===R.hold[k] && ths[k]===R.st[k].th) continue;
+      if((R.st[k].real && k!==j && hold[k]!==R.hold[k]) || !climbPoseCheck(c, L, R.st[k].key, hold[k], ths[k]).floor) return false;
+    }
+    R.st = R.st.map(function(s, q){ return Object.assign({}, s, { th:ths[q], P:hold[q] }, q===j ? { real:true } : null); }); R.hold = hold; R.S = S;
+    climbRefoot(c);
+    return true;
+  }
+  function climbRefoot(c){ // the route changed: its footholds and the holds on screen follow
+    var R = c.R; R.n = R.st.length;
+    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:s.th, s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
+    climbDrawHolds(c, true);
+  }
   // The plan to put his gripping fist on T (scene px) from the stance he is on: { kind: here|route|up|down, idx, ... } or null (nothing found: the caller leaves him where he is).
   function climbPlan(c, T){
     var R = c.R, i = c.idx, C = R.hold[i], L = climbLimits(c.g), j, best = null;
-    if(climbDist(C, T) <= CLIMB_TOL) return { kind:"here", idx:i, c:0 };
-    for(j=0; j<R.n; j++) if(climbDist(R.hold[j], T) <= CLIMB_TOL) return { kind:"route", idx:j, c:0 };
+    if(climbDist(C, T) <= CLIMB_ON) return { kind:"here", idx:i, c:0 };
+    for(j=0; j<R.n; j++) if(climbDist(R.hold[j], T) <= CLIMB_ON || (climbDist(R.hold[j], T) <= CLIMB_TOL && climbBend(c, j, T))) return { kind:"route", idx:j, c:0 };
     var key = R.st[i].key, k1 = climbOther(key), lo = i>0 ? R.hold[i-1] : R.S;
     if(i===0 && climbDist(R.S, T) <= CLIMB_TOL){ var q = climbPoseCheck(c, L, k1, T, climbDefaultLo(c, L, k1, T).th); if(q.floor) return { kind:"down", nodes:[T], keys:[], ths:[], sign:-1, c:5 }; }
     for(var pi=0; pi<CLIMB_PLAN_PASS.length && !best; pi++){
@@ -9208,9 +9235,7 @@
       R.st = mk.concat(above); R.hold = mk.map(function(s){ return s.P; }).concat(aboveH);
       c.idx = mk.length;
     }
-    R.n = R.st.length;
-    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:s.th, s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
-    climbDrawHolds(c, true);
+    climbRefoot(c);
     return idxT;
   }
   function climbWallTarget(t){ // a one-fist hold decoration whose middle is on the board and inside the visible window, and low enough on the wall that his soles stay off the floor
