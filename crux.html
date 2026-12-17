@@ -6827,6 +6827,7 @@
     // wallHold = a Wall hold (The Wall feature) that also unlocks the room.
     { id:"garage",   name:"The Garage",      minLevel:1,  artReady:true, wallColor:"#C9A876", floorColor:"#8B8378",
       wallImg:IMG.garage.wallTile, floorImg:IMG.garage.floorTile, props:[], thumb:IMG.rooms.garage.thumb,
+      climbBoard:[[34,1162],[228,1158],[592,212],[536,0],[250,0],[112,369]], climbMap:{ w:941, y:GARAGE_BG_Y }, // (the Garage's painting has its own size and shift: see garageSceneSVG)
       fx:{ glows:[{ x:76, y:3 }], motes:[12,30,54,72,90] } },
     { id:"homewall", name:"Home Wall",       minLevel:8,  artReady:true, wallColor:"#A8763F", floorColor:"#6B5744", wallHold:21,
       bg:{ img:IMG.rooms.homewall.bg, floor:1095 }, thumb:IMG.rooms.homewall.thumb, props:[],
@@ -6834,12 +6835,15 @@
       fx:{ glows:[{ x:72, y:11, w:44, h:36, c:"255,200,120" }], motes:[14,38,60,82], moteColor:"255,225,170" } },
     { id:"local",    name:"The Local",       minLevel:15, artReady:true, wallColor:"#B8AFA0", floorColor:"#3E3A35",
       bg:{ img:IMG.rooms.local.bg, floor:1105 }, thumb:IMG.rooms.local.thumb, props:[],
+      climbBoard:[[2,1143],[293,1094],[626,48],[558,0],[0,0]],
       fx:{ glows:[{ x:72, y:5, w:48, h:38, c:"255,205,125" }, { x:82, y:34, w:64, h:46, c:"255,236,184" }], motes:[20,46,66,88], moteColor:"255,240,210" } },
     { id:"club",     name:"The Mountain Club", minLevel:24, artReady:true, wallColor:"#8CA0B3", floorColor:"#C4BCA8",
       bg:{ img:IMG.rooms.club.bg, floor:1055 }, thumb:IMG.rooms.club.thumb, props:[],
+      climbBoard:[[42,990],[280,983],[595,137],[519,0],[137,0]],
       fx:{ glows:[{ x:94, y:70, w:56, h:34, c:"255,150,60", c2:"255,120,40" }], motes:[62,76,86,94], moteColor:"255,170,90" } },
     { id:"dream",    name:"The Dream Gym",   minLevel:40, artReady:true, wallColor:"#3F4A45", floorColor:"#A8896B",
       bg:{ img:IMG.rooms.dream.bg, floor:1150 }, thumb:IMG.rooms.dream.thumb, props:[],
+      climbBoard:[[29,1179],[258,1155],[410,706],[607,315],[607,181],[544,0],[0,0]],
       fx:{ glows:[{ x:84, y:8, w:72, h:50, c:"255,246,210", c2:"255,240,200" }], motes:[16,36,58,80], moteColor:"255,250,225" } }
   ];
   // A room is unlocked by reaching its level, or by the Wall hold that also unlocks it (the Wall is
@@ -8127,7 +8131,7 @@
   var CLIMB_REL = 0.075;    // wall scale: px per 1024-frame unit on a 375 px wide scene (0.11 in the lab; smaller reads more solid)
   var CLIMB_MOUNT_MS = 1100, CLIMB_FALL_MIN_MS = 1000; // the size eases over these (Home perch polish 2: longer and smoother than 540 / 430)
   var CLIMB_RISE = 48, CLIMB_STEP_GAP = 70, CLIMB_LOAD_MS = 95, CLIMB_TWEEN_MS = 205, CLIMB_REST_MS = 3000, CLIMB_PREVIEW_MIN = 0.08;
-  var CLIMB_LEAN = 12, CLIMB_FOLLOW = 12, CLIMB_SEED = 7, CLIMB_TILT = 14, CLIMB_SWAP = 0.40, CLIMB_MAX_HOLDS = 8, CLIMB_MIN_HOLDS = 3;
+  var CLIMB_LEAN = 12, CLIMB_FOLLOW = 12, CLIMB_SEED = 7, CLIMB_TILT = 14, CLIMB_TURN = 26, CLIMB_SWAP = 0.40, CLIMB_MAX_HOLDS = 8, CLIMB_MIN_HOLDS = 3;
   // Measured once on the runtime frames, in 1024x1536 frame units: hi / lo = gripping fists (hi is the one that holds on),
   // fa / fb = soles, head / torso = alignment points, bb = opaque box (cx, cy, y1 = bottom).
   var CLIMB_A = {
@@ -8166,8 +8170,8 @@
   }
   // The painted board as a polygon in scene px (same mapping as paintedRoomSVG), or null when this room has no board.
   function climbBoardPx(env, g){
-    if(!env || !env.climbBoard || !env.bg) return null;
-    var k = ROOM_VB_W/1024, yoff = Math.min(0, Math.max(ROOM_VB_H - 1536*k, ROOM_FLOOR_Y - env.bg.floor*k));
+    if(!env || !env.climbBoard || !(env.bg || env.climbMap)) return null;
+    var k = ROOM_VB_W/(env.climbMap ? env.climbMap.w : 1024), yoff = env.climbMap ? env.climbMap.y : Math.min(0, Math.max(ROOM_VB_H - 1536*k, ROOM_FLOOR_Y - env.bg.floor*k));
     return env.climbBoard.map(function(p){ return [p[0]*k*g.W/ROOM_VB_W, (p[1]*k + yoff)*g.H/ROOM_VB_H]; });
   }
   function climbInside(poly, p){ // distance to the nearest edge, negative when outside
@@ -8206,19 +8210,44 @@
     var v = climbRot([(p[0]-a[0])*sp.s, (p[1]-a[1])*sp.s], sp.th);
     return [sp.P[0]+v[0], sp.P[1]+v[1]];
   }
-  function climbStanceSpec(c, i){ var r = c.R.st[i]; return { key:r.key, a:r.a.hi, P:c.R.hold[i], th:r.th, s:c.s, mir:false }; }
+  // How far a stance is drawn turned. The route's own turn (r.th) puts BOTH fists on holds, which for a hold off to the side means lying on his side; past CLIMB_TURN he is drawn nearer upright
+  // instead, the holding fist still exactly on its hold and the low hand simply tucked in by his shoulder.
+  function climbLook(th){ var a = Math.abs(th); return a<=CLIMB_TURN ? th : (th<0 ? -1 : 1)*(CLIMB_TURN + (a-CLIMB_TURN)*0.2); }
+  function climbStanceSpec(c, i){ var r = c.R.st[i]; return { key:r.key, a:r.a.hi, P:c.R.hold[i], th:climbLook(r.th), s:c.s, mir:false }; }
   function climbMidKey(c, i, dir){ return (dir>0 ? c.R.st[i].key : c.R.st[i+dir].key)==="RL" ? "M2" : "M3"; }
+  /* The kinds of move. Which one he makes is read off the holds (climbMoveKind): where his head has to go from here to there.
+       load / go: ms of sinking before and of travel; sag: how far the path dips (+) or arcs up (-) from a straight line; sink: how much he stretches while loading;
+       turn: degrees he winds up; kick / give: how far he swings and bounces when he catches; puff: chalk. */
+  var CLIMB_MOVES = {
+    up:    { load:CLIMB_LOAD_MS, go:CLIMB_TWEEN_MS, sag:0,     sink:0.06, turn:6,  kick:6.5, give:0.06, puff:6 },  // the ordinary reach
+    across:{ load:120,           go:290,            sag:0.14,  sink:0.05, turn:9,  kick:12,  give:0.05, puff:6 },  // the next hold is off to the side: he swings under it like a pendulum
+    lower: { load:90,            go:280,            sag:0,     sink:0.02, turn:2,  kick:3.5, give:0.08, puff:3 },  // climbing down: slow, no spring, his arm takes the weight at the end
+    leap:  { load:210,           go:380,            sag:-0.12, sink:0.1,  turn:10, kick:14,  give:0.12, puff:10 }  // a hold far above: he winds up, lets go with both hands, skips a hold and cuts loose on the catch
+  };
+  function climbHeadAt(c, i){ return climbScr(climbStanceSpec(c, i), c.R.st[i].a.head); }
+  function climbMoveKind(c, i, dir){
+    if(Math.abs(dir)===2) return "leap";
+    var a = climbHeadAt(c, i), b = climbHeadAt(c, i+dir), dx = b[0]-a[0], dy = b[1]-a[1];
+    return Math.abs(dx)>Math.abs(dy)*1.15 ? "across" : dy>0 ? "lower" : "up";
+  }
+  function climbCanLeap(c){ // the last two holds of a long climb up to a tapped hold, when they lie more or less straight above him
+    var i = c.idx, R = c.R; if(!c.goal || !c.goal.leap || c.dragging || c.desired-i!==2 || prefersReducedMotion) return false;
+    var a = climbHeadAt(c, i), b = climbHeadAt(c, i+2), dx = b[0]-a[0], dy = b[1]-a[1];
+    return dy<0 && Math.abs(dx)<-dy*0.8 && Math.hypot(dx, dy)>0.55*1024*c.s && Math.abs(R.st[i].th)<50 && Math.abs(R.st[i+2].th)<50;
+  }
   /* One move, p 0 -> 1: his HEAD rides one smooth line from where the old stance has it to where the new one does, upright, and the drawings change under it (old stance, the
      in-between frame when there is one, new stance at CLIMB_SWAP, where the two slip about equally). The body leans a little toward the hold (CLIMB_TILT at most), so the holding fist slips off its hold for a few frames at full speed;
      it is exactly on it at both ends. (Until 2026-12-17 the fist was pinned all the way, which turned him nearly flat on every move.) */
   function climbPreviewSpec(c, i, dir, p){
-    var R = c.R, j = i+dir, up = dir>0, pin = up ? R.hold[i] : R.hold[j], past = p>=(up ? CLIMB_SWAP : 1-CLIMB_SWAP);
-    var A = { key:R.st[i].key, a:up ? R.st[i].a.hi : R.st[i].a.lo, P:pin, th:R.st[i].th, s:c.s, mir:false }, B = { key:R.st[j].key, a:up ? R.st[j].a.lo : R.st[j].a.hi, P:pin, th:R.st[j].th, s:c.s, mir:false };
-    var ha = climbScr(A, R.st[i].a.head), hb = climbScr(B, R.st[j].a.head);
-    var H = [ha[0]+(hb[0]-ha[0])*p, ha[1]+(hb[1]-ha[1])*p], sp = past ? B : A, key = sp.key;
-    if(c.mid && (up ? (p>CLIMB_PREVIEW_MIN && !past) : (p<1-CLIMB_PREVIEW_MIN && past))){ key = climbMidKey(c, i, dir); sp = { key:key, a:CLIMB_A[key].hi, P:pin, th:sp.th, s:c.s, mir:false }; }
-    var h0 = climbScr(sp, CLIMB_A[key].head), lean = climbTurnTo(H, h0, pin, 90);
-    sp.th += CLIMB_TILT*(lean/90)*Math.min(1, 4*p*(1-p)+0.001);
+    var R = c.R, j = i+dir, up = dir>0, leap = Math.abs(dir)===2, pinA = up ? R.hold[i] : R.hold[j], pinB = leap ? R.hold[i+1] : pinA, past = p>=(leap ? 0.6 : up ? CLIMB_SWAP : 1-CLIMB_SWAP);
+    var A = { key:R.st[i].key, a:up ? R.st[i].a.hi : R.st[i].a.lo, P:pinA, th:climbLook(R.st[i].th), s:c.s, mir:false }, B = { key:R.st[j].key, a:up ? R.st[j].a.lo : R.st[j].a.hi, P:pinB, th:climbLook(R.st[j].th), s:c.s, mir:false };
+    var ha = climbHeadAt(c, i), hb = climbHeadAt(c, j), dip = CLIMB_MOVES[climbMoveKind(c, i, dir)].sag*climbDist(ha, hb)*4*p*(1-p);
+    var H = [ha[0]+(hb[0]-ha[0])*p, ha[1]+(hb[1]-ha[1])*p+dip], sp = past ? B : A, key = sp.key, pin = past ? pinB : pinA;
+    if(c.mid && (up ? (p>CLIMB_PREVIEW_MIN && !past) : (p<1-CLIMB_PREVIEW_MIN && past))){ key = leap ? (A.key==="RL" ? "M2" : "M3") : climbMidKey(c, i, dir); sp = { key:key, a:CLIMB_A[key].hi, P:pin, th:0, s:c.s, mir:false }; }
+    sp.th = A.th + climbNormDeg(B.th-A.th)*p; // his turn eases from one stance's to the other's, so a drawing never changes with a jerk
+    var h0 = climbScr(sp, CLIMB_A[key].head), lean = climbTurnTo(H, h0, pin, 180);
+    var near = Math.min(1, climbDist(H, pin)/(0.35*1024*c.s))*(leap ? 0.4 : 1); // no lean while his head passes right by the hold (its direction spins round there)
+    sp.th += CLIMB_TILT*near*Math.sin(lean*Math.PI/180)*Math.min(1, 4*p*(1-p)+0.001);
     var h1 = climbScr(sp, CLIMB_A[key].head); sp.P = [pin[0]+H[0]-h1[0], pin[1]+H[1]-h1[1]];
     return sp;
   }
@@ -8289,7 +8318,7 @@
     var ch2 = best.ch, R = { st:ch2.st.slice(0, best.n), n:best.n, S:ch2.rel[0], hold:[], foot:[], margin:best.margin, poly:poly, lean:ch2.st[0].th };
     for(i=0; i<R.n; i++){
       R.hold.push(ch2.rel[i+1]);
-      var sp2 = { a:R.st[i].a.hi, P:R.hold[i], th:R.st[i].th, s:s, mir:false };
+      var sp2 = { a:R.st[i].a.hi, P:R.hold[i], th:climbLook(R.st[i].th), s:s, mir:false };
       R.foot.push([climbScr(sp2, R.st[i].a.fa), climbScr(sp2, R.st[i].a.fb)]);
     }
     return R;
@@ -8355,11 +8384,12 @@
   function climbTurnTo(a, b, P, max){ // degrees about P that carry screen point b onto the direction of a, at most `max`
     return climbClamp(climbNormDeg(climbAngDeg([a[0]-P[0], a[1]-P[1]]) - climbAngDeg([b[0]-P[0], b[1]-P[1]])), -max, max);
   }
-  function climbLatch(c, before, big){ // he has just caught a hold: carry his head on from where the last picture had it, then swing and settle
+  function climbLatch(c, before, big, kind, dx){ // he has just caught a hold: carry his head on from where the last picture had it, then swing and settle
     if(prefersReducedMotion || homeClimb!==c || !c.cur) return;
     var sp = c.cur, turn = before ? climbTurnTo(climbScr(before, CLIMB_A[before.key].head || [CLIMB_A[before.key].bb.cx, CLIMB_A[before.key].bb.cy]), climbScr(sp, CLIMB_A[sp.key].head), sp.P, big ? 22 : 16) : 0;
-    climbSwing(turn, (turn<0 ? 1 : -1)*(big ? 11 : 6.5), big ? 0.1 : 0.06);
-    climbPuff(sp.P[0], sp.P[1], big ? 9 : 6, big ? 1.3 : 1);
+    var m = CLIMB_MOVES[kind || "up"], loose = Math.min(8, Math.abs(sp.th)/6); // his legs carry on the way he was going; the more the hold leans him over, the further they cut loose
+    climbSwing(turn, (dx ? (dx>0 ? -1 : 1) : (turn<0 ? 1 : -1))*(big ? 11 : m.kick + loose), big ? 0.1 : m.give);
+    climbPuff(sp.P[0], sp.P[1], big ? 9 : m.puff, big || kind==="leap" ? 1.3 : 1);
     var k = Math.round(sp.P[0]*2)+","+Math.round(sp.P[1]*2)+"h", host = document.getElementById("climbHolds");
     if(host) Array.prototype.forEach.call(host.children, function(h){ if(h.dataset.k===k && h.animate) h.animate([{ scale:"1" }, { scale:"1.22 0.86" }, { scale:"0.95 1.06" }, { scale:"1" }], { duration:300, easing:"ease-out" }); });
   }
@@ -8405,8 +8435,10 @@
     else host.innerHTML = "";
     function key(x, y, f){ return Math.round(x*2)+","+Math.round(y*2)+(f ? "f" : "h"); }
     want.push({ k:key(R.S[0], R.S[1], false), hk:CLIMB_HOLD_HAND[8], p:R.S, rot:R.lean + climbJit(R.S[0], R.S[1], 8), foot:false });
-    R.hold.forEach(function(p, i){ if(R.st[i].real) return; want.push({ k:key(p[0], p[1], false), hk:R.st[i].hk, p:p, rot:R.st[i].th + R.st[i].hrot, foot:false }); }); // a real decoration is its own hold
-    R.foot.forEach(function(f, i){ f.forEach(function(q, j){ want.push({ k:key(q[0], q[1], true), hk:CLIMB_HOLD_FOOT[(i+j)%2], p:q, rot:R.st[i].th*0.5 + climbJit(q[0], q[1], 8), foot:true }); }); });
+    R.hold.forEach(function(p, i){ if(R.st[i].real) return; want.push({ k:key(p[0], p[1], false), hk:R.st[i].hk, p:p, rot:climbLook(R.st[i].th) + R.st[i].hrot, foot:false }); }); // a real decoration is its own hold
+    R.foot.forEach(function(f, i){ f.forEach(function(q, j){ want.push({ k:key(q[0], q[1], true), hk:CLIMB_HOLD_FOOT[(i+j)%2], p:q, rot:climbLook(R.st[i].th)*0.5 + climbJit(q[0], q[1], 8), foot:true }); }); });
+    var real = perchTargets(c.envId, perchSceneBox()).filter(function(t){ return t.kind==="hang"; }); // where a hold of the room already is, he uses that one: no second hold on top of it
+    want = want.filter(function(wn){ return !real.some(function(t){ return Math.abs(wn.p[0]-t.x-t.w/2)<t.w*0.4 && Math.abs(wn.p[1]-t.y-t.h/2)<t.h*0.4; }); });
     want.forEach(function(wn){
       if(keep[wn.k]) return; keep[wn.k] = true;
       if(old[wn.k]) return;
@@ -8438,7 +8470,7 @@
     if(c.pend) climbRunPending(c); // a tap that came while he was mounting
   }
   function climbShowChalk(c){ // chalk rest: the chalk frame's high hand is its right, so the frame is mirrored when the high hand is the left (RL)
-    var i = c.idx, r = c.R.st[i], sp = { key:"CH", a:CLIMB_A.CH.hi, P:c.R.hold[i], th:r.th, s:c.s, mir:r.key==="RL" };
+    var i = c.idx, r = c.R.st[i], sp = { key:"CH", a:CLIMB_A.CH.hi, P:c.R.hold[i], th:climbLook(r.th), s:c.s, mir:r.key==="RL" };
     c.mode = "chalk"; climbDraw(sp);
     climbSwing(0, 3, 0.03); climbPuff.apply(null, climbScr(sp, CLIMB_A.CH.torso).concat([5, 0.8])); // a dip in the bag
     [CLIMB_A.CH.fa, CLIMB_A.CH.fb].forEach(function(q, j){
@@ -8450,23 +8482,24 @@
   function climbCanMove(c, dir){ return c.idx+dir>=0 && c.idx+dir<c.R.n; }
   function climbDrift(c, pin){ if(!window.__cruxTest) return; climbDriftMax = Math.max(climbDriftMax, climbDist(climbDom(c.cur.a), pin)/(c.s*1024)); } // how far the holding fist slips, as a part of his frame width
   function climbStepTo(c, dir, p0){
-    c.busy = true; c.led = null; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir], r = c.R.st[i];
+    c.busy = true; c.led = null; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir], r = c.R.st[i], kind = climbMoveKind(c, i, dir), m = CLIMB_MOVES[kind], dx = climbHeadAt(c, i+dir)[0] - climbHeadAt(c, i)[0];
+    c.kind = kind;
     function landed(){
       var before = c.cur; c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx));
-      climbLatch(c, before); if(dir>0 && c.idx===c.R.n-1 && c.desired===c.idx && !c.pend && !prefersReducedMotion) climbTopOut(c);
+      climbLatch(c, before, false, kind, dx); if(dir>0 && c.idx===c.R.n-1 && c.desired===c.idx && !c.pend && !prefersReducedMotion) climbTopOut(c);
       climbPump(c);
     }
     if(prefersReducedMotion){ landed(); return; }               // no swing: the new stance is placed directly
     // Load, then launch. Loading he sinks and stretches off the fist that holds on (a finger that already dragged him part way has done that bit); launching he springs up and is a little short at full speed.
-    var load = CLIMB_LOAD_MS*Math.max(0, 1-p0*4), go = CLIMB_TWEEN_MS*(1 - p0*0.5), ms = load+go, side = (dir>0 ? 1 : -1)*(r.key==="RL" ? -1 : 1), turn = climbFxTurn(), e = "cubic-bezier(.35,0,.35,1)";
+    var load = m.load*Math.max(0, 1-p0*4), go = m.go*(1 - p0*0.5), ms = load+go, side = (dir>0 ? 1 : -1)*(r.key==="RL" ? -1 : 1), turn = climbFxTurn(), e = "cubic-bezier(.35,0,.35,1)";
     var fx = [{ rotate:turn+"deg", scale:"1 1", easing:e }];
-    if(load) fx.push({ rotate:(side*6)+"deg", scale:"0.965 1.06", offset:load/ms, easing:e });
-    fx.push({ rotate:(-side*3)+"deg", scale:"1.035 0.95", offset:(load+go*0.55)/ms, easing:e }, { rotate:"0deg", scale:"0.985 1.025" });
+    if(load) fx.push(dir>0 ? { rotate:(side*m.turn)+"deg", scale:(1-m.sink*0.6)+" "+(1+m.sink), offset:load/ms, easing:e } : { rotate:"0deg", scale:"1 1", offset:load/ms, easing:e }); // going back down he changes the hand he hangs from, so he must be still and straight at that moment
+    fx.push({ rotate:(-side*m.turn/2)+"deg", scale:kind==="lower" ? "1 1" : "1.035 0.95", offset:(load+go*0.55)/ms, easing:e }, { rotate:"0deg", scale:"0.985 1.025" });
     climbFx(fx, ms);
     climbAnim(c, ms, function(t){
       var q = t*ms-load;
-      if(q<0){ climbDraw({ key:r.key, a:dir>0 ? r.a.hi : r.a.lo, P:pin, th:r.th, s:c.s, mir:false }); return; } // still the old pose, held by the fist that stays
-      var u = climbClamp(q/go, 0, 1); u = u*u*(3-2*u); climbDraw(climbPreviewSpec(c, i, dir, p0 + (1-p0)*u)); climbDrift(c, pin);
+      if(q<0){ climbDraw(climbStanceSpec(c, i)); return; } // still the old pose on the old hold
+      var u = climbClamp(q/go, 0, 1); u = u*u*(3-2*u); climbDraw(climbPreviewSpec(c, i, dir, p0 + (1-p0)*u)); if(kind!=="leap") climbDrift(c, pin);
     }, landed);
   }
   function climbShowPreview(c){
@@ -8485,7 +8518,7 @@
     if(c.idx!==c.desired){
       var wait = c.lastStep + gap - now;
       if(wait>0){ if(!c.pumpT) c.pumpT = climbLater(c, function(){ c.pumpT = 0; climbPump(c); }, wait+1); return; } // one wait timer at a time
-      var dir = c.desired>c.idx ? 1 : -1; climbStepTo(c, dir, climbLed(c, dir)); return;
+      var dir = c.desired>c.idx ? (climbCanLeap(c) ? 2 : 1) : -1; climbStepTo(c, dir, climbLed(c, dir)); return;
     }
     if(c.dragging){ climbShowPreview(c); return; }
     c.goal = null; // arrived (or no goal)
@@ -8760,7 +8793,7 @@
       c.idx = mk.length;
     }
     R.n = R.st.length;
-    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:s.th, s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
+    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:climbLook(s.th), s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
     climbDrawHolds(c, true);
     return idxT;
   }
@@ -8787,7 +8820,7 @@
     climbDisarmRest(c); if(c.mode==="chalk") climbExitChalk(c);
     c.drag = null; c.dragging = false; c.f = 0; c.led = null; c.pend = null;
     var j = pl.kind==="here" || pl.kind==="route" ? pl.idx : climbSplice(c, pl, T);
-    c.goal = { id:t.id, idx:j };
+    c.goal = { id:t.id, idx:j, leap:j-c.idx>=3 }; // far enough for a run-up: he leaps the end of it (climbCanLeap)
     if(prefersReducedMotion){ climbShowStance(c, j); c.goal = null; return true; } // placed directly: no swing, no waiting
     c.desired = j;
     if(j===c.idx){ c.goal = null; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c); } else climbPump(c);
@@ -8863,7 +8896,7 @@
   climbPreload(function(){}); // warm the frames at start (mid frames only when they can be drawn)
   if(window.__cruxTest) window.__cruxClimb = { // dev/tests.html only
     mount:climbMount, fall:climbFall, goTo:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbGoTo(t); }, tap:climbTap, wallTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbWallTarget(t); }, nearest:function(id){ var c = homeClimb, t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return c && t ? climbNearest(c, t) : -1; }, jumpTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbJumpTarget(t); }, act:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbAct(t); }, smooth:perchSmoother, mountMs:CLIMB_MOUNT_MS, fallMs:CLIMB_FALL_MIN_MS, end:function(){ climbEnd(); }, finish:climbFinishNow, relayout:function(){ climbRelayout(selectedEnvironment()); }, chalk:function(){ if(homeClimb && homeClimb.mode==="wall") climbShowChalk(homeClimb); },
-    state:function(){ var c = homeClimb; return c ? { pend:c.pend||null, mode:c.mode, idx:c.idx, desired:c.desired, goal:c.goal || null, pumpT:!!c.pumpT, since:Math.round(performance.now()-c.lastStep), busy:c.busy, dragging:c.dragging, n:c.R.n, key:c.cur ? c.cur.key : null, spec:c.cur, mid:c.mid, s:c.s, drag:!!c.drag } : null; },
+    state:function(){ var c = homeClimb; return c ? { pend:c.pend||null, mode:c.mode, idx:c.idx, desired:c.desired, goal:c.goal || null, pumpT:!!c.pumpT, since:Math.round(performance.now()-c.lastStep), busy:c.busy, kind:c.kind || null, dragging:c.dragging, n:c.R.n, key:c.cur ? c.cur.key : null, spec:c.cur, mid:c.mid, s:c.s, drag:!!c.drag } : null; },
     route:function(){ return homeClimb && homeClimb.R; }, geo:function(){ return homeClimb ? homeClimb.g : climbGeo(); }, drift:function(){ return climbDriftMax; }, resetDrift:function(){ climbDriftMax = 0; },
     pending:function(){ return climbTimerCount; }, midOn:climbMidOn, outfitted:climbOutfitted, scr:climbScr, dom:climbDom, hit:climbHit, boardPx:function(){ return climbBoardPx(selectedEnvironment(), climbGeo()); },
     span:function(y){ return climbSpan(climbBoardPx(selectedEnvironment(), climbGeo()), climbLimits(climbGeo()), y); }, pathLean:function(y){ return climbPathLean(climbBoardPx(selectedEnvironment(), climbGeo()), climbLimits(climbGeo()), y); }, follow:CLIMB_FOLLOW, minHolds:CLIMB_MIN_HOLDS,

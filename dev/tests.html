@@ -4342,6 +4342,37 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/^(none|0deg)?$/.test(W.getComputedStyle(b).rotate), "he is still turned: "+W.getComputedStyle(b).rotate);
   });
 
+  test("Climb motion: every room's painted wall can be climbed, with the whole route on the wall", async function(){
+    for(var env of PERCH_ENVS){
+      await climbBoot(function(s){ s.character.selectedEnvironmentId = env; });
+      var C = W.__cruxClimb; expect(C.mount()===true, env+": no climb");
+      await until(function(){ var s = C.state(); return s && s.mode==="wall"; }, 4000, env+": the first hold");
+      var R = C.route(), g = C.geo(); expect(R.n>=3, env+": only "+R.n+" holds");
+      R.hold.concat([R.S]).forEach(function(p){ expect(C.inside(C.boardPx(), p)>4 && p[1]<g.floorY, env+": a hold is off the wall"); });
+      C.stance(R.n-1); await wait(30);
+      var f = C.dom(C.anchors[C.state().key].hi); expect(Math.hypot(f[0]-R.hold[R.n-1][0], f[1]-R.hold[R.n-1][1])<0.6, env+": the fist is off the top hold");
+      C.fall(); await until(function(){ return !C.state(); }, 4000, env+": the fall");
+    }
+  });
+
+  test("Climb motion: the holds decide the move: a leap to one far above, a swing across to one at the side, a slow climb down; always near upright, always ending on the hold", async function(){
+    await climbBoot(function(s){
+      s.character.selectedEnvironmentId = "local"; s.character.decorations = ["holdred", "holdgreentri", "holdblue", "holdwood", "jug"];
+      s.character.decorPositionsByEnv = { local:{ holdred:{ x:34, y:14 }, holdgreentri:{ x:12, y:34 }, holdblue:{ x:34, y:32 }, jug:{ x:22, y:20 }, holdwood:{ x:14, y:48 } } };
+    });
+    var C = W.__cruxClimb, P = W.__cruxPerch, kinds = {}, maxTh = 0, on = true; C.mount();
+    await until(function(){ var s = C.state(); return s && s.mode==="wall"; }, 4000, "the first hold");
+    (async function(){ while(on){ var s = C.state(); if(s && s.busy && s.kind){ kinds[s.kind] = 1; } if(s && s.spec) maxTh = Math.max(maxTh, Math.abs(s.spec.th)); await wait(8); } })();
+    for(var id of ["holdred", "holdgreentri", "holdblue", "holdwood", "jug", "holdred"]){
+      var t = P.targets("local", P.sceneBox()).filter(function(x){ return x.id===id; })[0];
+      expect(C.goTo(id), "refused "+id); await settleClimb();
+      expect(fistDist(C, t)<4.6, id+": the fist ends "+fistDist(C, t).toFixed(1)+" px away");
+    }
+    on = false;
+    ["up", "across", "lower", "leap"].forEach(function(k){ expect(kinds[k], "never made the move: "+k+" ("+Object.keys(kinds)+")"); });
+    expect(maxTh<52, "he was turned "+maxTh.toFixed(0)+" degrees");
+  });
+
   test("Home climb: the in-between frames are used for the default climber with no outfit, and skipped for another colour or any outfit", async function(){
     async function runMove(){ // drag halfway up and then let go, sampling the frame every ~12 ms
       var C = W.__cruxClimb; await climbOn(); var seen = {}, running = true;
@@ -4447,10 +4478,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.state()===null && $("characterWander").style.transformOrigin==="", "a level-up didn't dismount the climb");
     await wait(2200);
     expect(P.state()===null && C.pending()===0, "state after the level-up jump");
-    // a different room: no board, no climb; same drop is a plain tap
+    // another room (they all have a wall now): a drop beside its wall is a plain tap
     await climbBoot(function(s){ s.character.selectedEnvironmentId = "garage"; });
-    var c4 = stageCenter(); ptr("pointerdown", "mouse", c4.x, c4.y); await wait(420); ptr("pointermove", "mouse", 40, 200); await wait(30); ptr("pointerup", "mouse", 40, 200); await wait(80);
-    expect(W.__cruxClimb.state()===null && !D.getElementById("climbHolds") && !P.running(), "the Garage has no board but a climb started");
+    var c4 = stageCenter(); ptr("pointerdown", "mouse", c4.x, c4.y); await wait(420); var gs = $("characterScene").getBoundingClientRect(), gx = Math.min(gs.right, W.innerWidth)-30; ptr("pointermove", "mouse", gx, 200); await wait(30); ptr("pointerup", "mouse", gx, 200); await wait(80);
+    expect(W.__cruxClimb.state()===null && !D.getElementById("climbHolds") && !P.running(), "a drop beside the Garage's wall started a climb");
   });
 
   test("Home climb: dropping on a decoration or hold still perches; a drop off the board is a tap; a decoration near the finger wins over the board", async function(){
@@ -5055,7 +5086,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   function fistDist(C, t){ var st = C.state(), hi = C.dom(C.anchors[st.key].hi); return Math.hypot(hi[0]-(t.x+t.w/2), hi[1]-(t.y+t.h/2)); }
   function watchClimb(C){ // records what he does while a climb to a hold runs
     var w = { modes:{}, frames:{}, idxs:[], gone:false, on:true, jumps:0 }, last = C.state().idx; w.idxs.push(last);
-    (async function(){ while(w.on){ var st = C.state(); if(!st){ w.gone = true; break; } w.modes[st.mode] = 1; if(st.idx!==last){ if(Math.abs(st.idx-last)!==1) w.jumps++; last = st.idx; w.idxs.push(last); } w.frames[dev_frameName().replace(/^.*\//, "")] = 1; await wait(8); } })();
+    (async function(){ while(w.on){ var st = C.state(); if(!st){ w.gone = true; break; } w.modes[st.mode] = 1; if(st.idx!==last){ if(Math.abs(st.idx-last)!==(st.kind==="leap" ? 2 : 1)) w.jumps++; last = st.idx; w.idxs.push(last); } w.frames[dev_frameName().replace(/^.*\//, "")] = 1; await wait(8); } })();
     return w;
   }
 

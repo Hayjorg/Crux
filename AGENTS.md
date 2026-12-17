@@ -360,11 +360,16 @@ The Home climber's jump, tap / ambient step, in-place react and breathing move o
 
 The owner asked for climbing that wows people. Same drawings, new motion, all in the `HOME CLIMB` block (branch `feat/climb-motion`).
 - **A move** (`climbPreviewSpec`): his HEAD rides one smooth line from the old stance to the new one and the drawings change under it, so he stays upright (lean at most `CLIMB_TILT`).
-  The holding fist is exactly on its hold at both ends but slips for a few frames in between (tests: under 0.3 of his frame width; 0.26 at most on a 390 px phone, where the drawings change at `CLIMB_SWAP`). This **replaces** the old rule "the pinned fist never moves", which turned him
+  The holding fist is exactly on its hold at both ends but slips for a few frames in between (tests: under 0.3 of his frame width; about 0.22 at most on a 390 px phone, where the drawings change at `CLIMB_SWAP`). This **replaces** the old rule "the pinned fist never moves", which turned him
   nearly flat on every move; the "Home climb" drift test was changed for that reason.
 - **Timing** (`climbStepTo`): load (`CLIMB_LOAD_MS`, he sinks off the fist), launch (`CLIMB_TWEEN_MS`), catch. A drag leads the move directly, and the step goes on from where the finger left him (`c.led`).
 - **Weight** (`climbFx`): a cosmetic layer, the CSS `rotate` / `scale` of `#characterBody` about the pinned point, through WAAPI. `climbLatch` = swing, chalk (`climbPuff`) and the hold's give on a catch;
   `climbSway` while he hangs; `climbTopOut` on the last hold. Cancelling it (`climbFxStop`) leaves him exactly where the route says. None of it with reduced motion.
+- **Kinds of move** (`CLIMB_MOVES`, `climbMoveKind`): read off where his head has to go. `up` = the ordinary reach, `across` = a pendulum swing to a hold at the side, `lower` = slow climb down,
+  `leap` = the last two holds of a climb to a tapped hold 3 or more moves away, when they are roughly above him (`climbCanLeap`): both hands let go and one hold is skipped. Tune the numbers in that table.
+- **Near upright:** a route stance may be turned up to 80 degrees so both fists meet holds; `climbLook` draws it at most about 37, holding fist exact, low hand free. Keep using it wherever a stance is drawn.
+- **Every room:** all five rooms have a `climbBoard` (the Garage also a `climbMap`, its painting has another size). The "Home Wall only" wording in older sections is out of date.
+- A route hold that would sit on one of the room's own holds is not drawn (`climbDrawHolds`).
 - **Tests:** "Climb motion:" in `dev/tests.html`. Not verified on a real phone.
 
 ## Projects (climb tracking)
