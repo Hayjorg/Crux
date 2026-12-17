@@ -356,6 +356,15 @@ The Home climber's jump, tap / ambient step, in-place react and breathing move o
 - **Unchanged:** reduced motion (old small blink / react), `perchTravel` (it still reads the stepped `frames` of the jump clip), the climbing board, the Wall, games.
 - **Tests:** "Smooth motion:" in `dev/tests.html`, through `window.__cruxMotion`. Not verified on a real phone.
 
+## Motion polish (2026-12-17)
+
+App-wide motion in one CSS block (`MOTION POLISH` ... `END MOTION POLISH`) plus small helpers in the script (branch `feat/motion-polish`). The timer, XP maths and mascot motion are untouched.
+- **Screens:** `switchView` calls `playViewIn`; the screen fades in and its blocks rise in one after another. The mascot card and the Wall only fade (they measure their own position).
+- **Pop-ups:** backdrops fade in. On close, each `.modal-overlay` eases out through its own `hidden` property (reads true at once, so Escape and "is anything open?" checks behave as before; setting it false mid-exit cancels). Celebration and Wall sheets leave through `removeSheet(box)`.
+- **Loading:** `setBusy(btn, on)` shows a spinner on the upload and coach buttons; the coach box shimmers while it thinks; photos fade in.
+- **Reduced motion:** none of this moves; content appears instantly.
+- Built on the desktop and rebuilt from that session's recorded edits on top of Smooth motion; not verified on a real phone.
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.

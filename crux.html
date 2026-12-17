@@ -1790,6 +1790,86 @@
   .wl-restbuddy .wl-mvbox{width:100%;animation:none;}
   @media (prefers-reduced-motion: reduce){ #view-wall *, .wl-sheet *, .wl-card *{animation:none !important;transition:none !important;} }
   /* ==== END THE WALL ==== */
+
+  /* ================= MOTION POLISH =================
+     One set of timings and curves for every screen, so nothing feels like it belongs to a
+     different app: fast things (press, hover) .12-.15s, entrances .22-.34s on --ease-out, springy
+     overshoot only on small playful bits. Everything here is skipped for reduced-motion (bottom). */
+  :root{--ease-out:cubic-bezier(.22,.9,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);}
+
+  /* Screen changes: the screen fades in and its blocks rise in one after another (--d is each
+     block's delay). The mascot card and the Wall are left out of the rise because they measure
+     their own position, so they only fade with the screen. */
+  @keyframes viewFade{from{opacity:0;}to{opacity:1;}}
+  @keyframes riseIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+  .view-enter, .view-enter-back{animation:viewFade .22s ease-out both;}
+  .view-enter > :not(.garage-hero):not(.wl-hud):not(.wl-wall){animation:riseIn .34s var(--ease-out) var(--d,0s) both;}
+  .view-enter-back > :not(.garage-hero):not(.wl-hud):not(.wl-wall){animation:riseIn .26s var(--ease-out) both;}
+  .view-enter > :nth-child(2){--d:.04s;} .view-enter > :nth-child(3){--d:.08s;}
+  .view-enter > :nth-child(4){--d:.12s;} .view-enter > :nth-child(5){--d:.16s;}
+  .view-enter > :nth-child(6){--d:.2s;}  .view-enter > :nth-child(n+7){--d:.24s;}
+  .view-enter .session-card{animation:riseIn .34s var(--ease-out) var(--d,0s) both;}
+  .view-enter .session-card:nth-child(1){--d:.1s;} .view-enter .session-card:nth-child(2){--d:.14s;}
+  .view-enter .session-card:nth-child(3){--d:.18s;} .view-enter .session-card:nth-child(n+4){--d:.22s;}
+
+  /* Modals and sheets: the dim backdrop fades rather than snapping on. */
+  @keyframes overlayIn{from{opacity:0;}to{opacity:1;}}
+  .modal-overlay:not([hidden]), .cel-sheet, .wl-sheet{animation:overlayIn .2s ease-out both;}
+
+  /* Press feedback for any button that has no feel of its own (icon buttons, toggles, tab-like
+     controls). :where() keeps this at zero specificity so every existing .btn/.chip rule still wins. */
+  :where(button){transition:transform .14s var(--ease-out), background-color .15s ease, border-color .15s ease, opacity .15s ease;}
+  :where(button:not(:disabled)):active{transform:scale(0.96);}
+  @media (hover:hover){
+    .session-card:hover{transform:translateY(-1px);}
+    .btn:not(:disabled):not(:active):hover{transform:translateY(-1px);}
+  }
+
+  /* Text fields ease into their focus state instead of jumping. */
+  .note-input, .notes-card textarea, input[type="text"], input[type="number"], select, textarea{transition:border-color .15s ease, box-shadow .15s ease, background-color .15s ease;}
+  .note-input:focus, .notes-card textarea:focus, input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus{
+    border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);}
+
+  /* Loading: a soft sweep across the coach box while it thinks, then the answer fades in. */
+  @keyframes sweep{to{transform:translateX(100%);}}
+  @keyframes softPulse{0%,100%{opacity:1;}50%{opacity:0.6;}}
+  .coach-text.thinking{position:relative;overflow:hidden;animation:softPulse 1.4s ease-in-out infinite;}
+  .coach-text.thinking::after{content:"";position:absolute;inset:0;transform:translateX(-100%);pointer-events:none;
+    background:linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text) 9%, transparent) 50%, transparent 70%);animation:sweep 1.3s ease-in-out infinite;}
+  .coach-text:not([hidden]):not(.thinking){animation:viewFade .3s ease-out both;}
+
+  /* Loading: pictures show a shimmering placeholder, then fade in once they arrive. */
+  @keyframes shimmer{from{background-position:200% 0;}to{background-position:-200% 0;}}
+  .photo-thumb{background:linear-gradient(100deg, var(--surface-2) 30%, color-mix(in srgb, var(--text) 8%, var(--surface-2)) 50%, var(--surface-2) 70%);background-size:200% 100%;animation:shimmer 1.6s linear infinite;}
+  .photo-thumb img, .photo-thumb video{animation:viewFade .35s ease-out both;}
+
+  /* Loading: a button that is working shows a small spinner (class set by setBusy below). */
+  @keyframes spin{to{transform:rotate(360deg);}}
+  button.is-busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border-radius:50%;
+    border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite;}
+
+  /* Exits: a pop-up eases closed (set by the exit helpers in the script). While .is-closing it
+     ignores taps so a double-tap can't close it twice. */
+  @keyframes overlayOut{to{opacity:0;}}
+  @keyframes modalOut{to{opacity:0;transform:scale(0.96) translateY(6px);}}
+  @keyframes sheetOut{to{transform:translateY(100%);}}
+  .modal-overlay.is-closing{animation:overlayOut .18s ease-in both;pointer-events:none;}
+  .modal-overlay.is-closing .modal-card{animation:modalOut .18s ease-in both;}
+  .cel-sheet.is-closing, .wl-sheet.is-closing{animation:overlayOut .22s ease-in both;pointer-events:none;}
+  .cel-sheet.is-closing .cel-card, .wl-sheet.is-closing .wl-sheet-card{animation:sheetOut .22s ease-in both;}
+
+  /* The collapsible plan eases open rather than appearing. */
+  #planBody:not([hidden]){animation:riseIn .26s var(--ease-out) both;}
+
+  /* Reduced motion: no movement and no looping shimmer. Content still appears, just instantly. */
+  @media (prefers-reduced-motion: reduce){
+    .view-enter, .view-enter-back, .view-enter > *, .view-enter-back > *, .view-enter .session-card,
+    .modal-overlay, .cel-sheet, .wl-sheet, .coach-text, .coach-text::after, .photo-thumb, .photo-thumb img, .photo-thumb video,
+    #planBody, button.is-busy::before{animation:none !important;}
+    :where(button){transition:none;}
+    :where(button:not(:disabled)):active, .session-card:hover, .btn:hover{transform:none !important;}
+  }
+  /* ==== END MOTION POLISH ==== */
 </style>
 
 <div class="app">
@@ -4711,7 +4791,7 @@
       + '<button type="button" class="cel-btn" data-go>'+escapeHtml(c.primary)+'</button>'
       + (c.secondary ? '<button type="button" class="cel-link" data-close>'+escapeHtml(c.secondary)+'</button>' : "")
       + '</div>';
-    function close(go){ box.remove(); document.removeEventListener("keydown", esc); if(cleanup) cleanup(); if(go && c.onPrimary) c.onPrimary(); showNextCelebration(); }
+    function close(go){ removeSheet(box); document.removeEventListener("keydown", esc); if(cleanup) cleanup(); if(go && c.onPrimary) c.onPrimary(); showNextCelebration(); }
     function esc(e){ if(e.key==="Escape") close(false); }
     box.addEventListener("click", function(e){ if(e.target.closest("[data-go]")) close(true); else if(e.target===box || e.target.closest("[data-close]")) close(false); });
     document.addEventListener("keydown", esc);
@@ -4921,7 +5001,7 @@
     if(!coachAvailable()) return;
     if(coachCtl) coachCtl.abort();
     var ctl = coachCtl = new AbortController();
-    btn.disabled = true;
+    btn.disabled = true; setBusy(btn, true);
     out.hidden = false; out.classList.add("thinking"); out.textContent = "Thinking…";
     // An aborted call (summary closed, another session opened, a newer ask) leaves the screen alone.
     coachNS(prompt, { signal:ctl.signal, cache: fresh ? false : true, onText:function(u){ if(ctl.signal.aborted) return; out.classList.remove("thinking"); out.textContent = u.text; } })
@@ -4933,7 +5013,7 @@
         if(COACH_HIDE.indexOf(code)>=0){ coachOff = true; refreshCoachUI(); return; }
         out.textContent = ((e && e.text) ? e.text+"\n\n" : "")+(COACH_SAYS[code] || "Couldn't reach the coach. Try again.");
       })
-      .then(function(){ if(coachCtl===ctl) coachCtl = null; btn.disabled = false; });
+      .then(function(){ if(coachCtl===ctl) coachCtl = null; btn.disabled = false; setBusy(btn, false); });
   }
   function coachSavedHtml(c){ return escapeHtml(c.text)+'<span class="coach-when">'+coachDate(c.ts)+'</span>'; }
   // The debrief is kept with the session, so it can be reread later without asking again.
@@ -6057,7 +6137,7 @@
     if(!assetsNS || !fileList || !fileList.length) return;
     holder.photos = holder.photos || [];
     var files = Array.prototype.slice.call(fileList);
-    btn.disabled = true;
+    btn.disabled = true; setBusy(btn, true);
     var original = btn.textContent;
     btn.textContent = "Uploading…";
     var chain = Promise.resolve();
@@ -6070,7 +6150,7 @@
         }).catch(function(){ showToast("Couldn't upload — try again"); });
       });
     });
-    chain.then(function(){ btn.disabled=false; btn.textContent=original; });
+    chain.then(function(){ btn.disabled=false; setBusy(btn, false); btn.textContent=original; });
   }
   function openLightbox(url, isVideo){
     var content = document.getElementById("lightboxContent");
@@ -9305,7 +9385,7 @@
   function wallSheet(inner, onClose){
     var box = document.createElement("div"); box.className = "wl-sheet";
     box.innerHTML = '<div class="wl-sheet-card" role="dialog" aria-modal="true">'+inner+'</div>';
-    function close(){ box.remove(); document.removeEventListener("keydown", esc); if(onClose){ var f = onClose; onClose = null; f(); } }
+    function close(){ removeSheet(box); document.removeEventListener("keydown", esc); if(onClose){ var f = onClose; onClose = null; f(); } }
     function esc(e){ if(e.key==="Escape") close(); }
     box.addEventListener("click", function(e){ if(e.target===box || e.target.closest("[data-close]")) close(); });
     document.addEventListener("keydown", esc);
@@ -11198,7 +11278,62 @@
     document.getElementById("trainPlanWhy").textContent = p.why;
     document.getElementById("trainPlanText").textContent = main.title+": "+main.text;
   }
+  // Motion: the screen you arrive on fades in and its blocks rise in (CSS: MOTION POLISH).
+  // Going back to Home is a lighter version. Reduced-motion users get no class at all.
+  var currentViewName = "home", viewEnterT = null;
+  function playViewIn(name, back){
+    var el = document.getElementById("view-"+name);
+    if(!el || prefersReducedMotion) return;
+    clearTimeout(viewEnterT);
+    ["home","session","detail","wall"].forEach(function(n){ var v = document.getElementById("view-"+n); if(v) v.classList.remove("view-enter","view-enter-back"); });
+    void el.offsetWidth; // restart even when you bounce between screens quickly
+    el.classList.add(back ? "view-enter-back" : "view-enter");
+    viewEnterT = setTimeout(function(){ el.classList.remove("view-enter","view-enter-back"); }, 700);
+  }
+  // A working button shows a small spinner (CSS .is-busy).
+  function setBusy(btn, busy){
+    if(!btn) return;
+    btn.classList.toggle("is-busy", !!busy);
+    btn.setAttribute("aria-busy", busy ? "true" : "false");
+  }
+  // Exit motion for pop-ups. The app closes them in many places (`overlay.hidden = true` in
+  // closeX() functions, backdrop taps, Escape; celebration/Wall sheets call box.remove()), so
+  // instead of touching each one, the two ways of closing are intercepted here.
+  //  - Each .modal-overlay gets its own `hidden` property. Setting it true plays the exit, then
+  //    really hides it. Reading it says true straight away, so "is anything open?" checks
+  //    (Escape handling, re-render guards) behave exactly as before; setting it false mid-exit
+  //    cancels the exit. Reduced motion, or an overlay that's already hidden, closes instantly.
+  //  - Sheets are removed through removeSheet(), which plays the exit first.
+  var EXIT_MS = 200;
+  (function installOverlayExit(){
+    var base = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "hidden");
+    document.querySelectorAll(".modal-overlay").forEach(function(el){
+      var closing = false, timer = null;
+      function cancel(){ clearTimeout(timer); timer = null; closing = false; el.classList.remove("is-closing"); }
+      Object.defineProperty(el, "hidden", {
+        configurable:true,
+        get:function(){ return closing ? true : base.get.call(this); },
+        set:function(v){
+          v = !!v;
+          if(!v){ cancel(); base.set.call(this, false); return; }
+          if(closing) return;                                   // already easing closed
+          if(base.get.call(this) || prefersReducedMotion){ cancel(); base.set.call(this, true); return; }
+          closing = true; el.classList.add("is-closing");
+          timer = setTimeout(function(){ cancel(); base.set.call(el, true); }, EXIT_MS);
+        }
+      });
+    });
+  })();
+  function removeSheet(box){
+    if(!box.parentNode) return;
+    if(prefersReducedMotion){ box.remove(); return; }
+    box.classList.add("is-closing");
+    setTimeout(function(){ box.remove(); }, EXIT_MS + 30);
+  }
+  playViewIn("home"); // first paint eases in too
   function switchView(name){
+    var wasView = currentViewName; currentViewName = name;
+    if(wasView!==name) playViewIn(name, name==="home");
     editingAttemptId = null; // leaving a view always closes any open attempt editor in it
     if(name!=="home" && arrangeMode) setArrangeMode(false);
     if(name!=="home") dismountHome();
