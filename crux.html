@@ -11307,7 +11307,9 @@
   var EXIT_MS = 200;
   (function installOverlayExit(){
     var base = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "hidden");
-    document.querySelectorAll(".modal-overlay").forEach(function(el){
+    // The Games overlay is left out: it already eases closed itself (gm-closing) and then sets
+    // hidden, so a second exit here would flash an empty card.
+    document.querySelectorAll(".modal-overlay:not(.games-overlay)").forEach(function(el){
       var closing = false, timer = null;
       function cancel(){ clearTimeout(timer); timer = null; closing = false; el.classList.remove("is-closing"); }
       Object.defineProperty(el, "hidden", {
