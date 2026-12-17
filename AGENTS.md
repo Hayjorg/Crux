@@ -343,6 +343,19 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 - **Honest looks:** a hold far to the side of him is reached by zigzag stances with the body turned up to 55 (rarely 80) degrees; the mid-move swing is the old one (near horizontal at the end of some moves); a small distance (5 to 20 px) is an excursion of two moves away and back because the fist spacing is fixed; the old holds above / below him disappear when he is re-routed. At the grab the jump frame swaps to the hang frame in one step (position and size continuous, the pose changes); the hang pose is larger than the jump frame at that moment. Not verified on a real phone.
 - **To remove:** replace `climbPlan` / `climbSplice` use in `climbGoTo` with the old nearest-stance goal, delete `climbJumpTarget` / `climbAct` / `c.pend`, and the `direct` / `fromWall` lines in `perchTravel`.
 
+## Smooth motion (2026-12-16)
+
+The Home climber's jump, tap / ambient step, in-place react and breathing move on every display frame, with no new art (branch `feat/smooth-motion`).
+- **How:** a clip in `mascotClip()` may carry `play { total, at(ms) }` (`jumpCurve`, `stepCurve`, `reactCurve`). `playMotion` draws it with rAF from the clock (a timer ends it in a hidden tab).
+  The drawn frames still swap cleanly. **Never cross-fade two poses:** the owner saw the see-through double head as "odd extra frames".
+- **One continuous head path:** `MOTION_H` is each drawing's height (soles to head top, master px, measured from the art). Squash / stretch = target height / drawn height, so a pose swap barely moves his head
+  (the old jump popped up to 156 px). New art for these frames needs new `MOTION_H` numbers.
+- **The step's `prog` still jumps with the drawing** because the planted foot is drawn in (STEP-SPEC.md); a lean about the soles (`skewX`, under 3 degrees) carries the head smoothly instead.
+- **Transforms:** all on `#characterBody` (origin = the soles), so variants, outfit layers and the face follow. Breathing uses the CSS `scale` property (about 1%), synced to the drawn chest frames by `mascotTick`;
+  it is off on a perch, on the climbing board and in any clip, because hands and seats are pinned there.
+- **Unchanged:** reduced motion (old small blink / react), `perchTravel` (it still reads the stepped `frames` of the jump clip), the climbing board, the Wall, games.
+- **Tests:** "Smooth motion:" in `dev/tests.html`, through `window.__cruxMotion`. Not verified on a real phone.
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.

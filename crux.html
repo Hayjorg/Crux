@@ -478,7 +478,7 @@
   }
   /* A jump's vertical lift is applied here, not on .character-wander, so the ground shadow
      (a sibling) only follows the climber sideways and stays on the floor through the jump. */
-  .character-body{position:relative;transition:transform .15s ease-out;}
+  .character-body{position:relative;transform-origin:50% 87.4%;transition:transform .15s ease-out;} /* origin = the soles, so squash, lean and breathing never move the feet */
   /* While a grounded motion clip plays, the drawn frames carry the movement: no easing. */
   .character-wander.in-motion, .character-wander.in-motion .character-body,
   .character-wander.in-motion .character-shadow{transition:none;}
@@ -7228,6 +7228,61 @@
   var prefersReducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var autoHopTimerId = null;
 
+  // ---- mascot motion curves ----
+  // Smooth movement for the drawn frames, with no new art and no blending: the picture still swaps cleanly, and the
+  // body is lifted, squashed and leaned about his soles so his head follows ONE continuous path across the swaps.
+  // Units are master canvas px (1024 x 1536). `h` is how tall each drawing stands (soles to head top), measured from
+  // the art; a target height curve divided by it gives the squash / stretch. at(ms) returns
+  // { src, lift (fraction of the box height, negative = up), prog, sx, sy, lean (degrees), up (0..1, drives the shadow), spread }.
+  var MOTION_H = { idle:958, jump:[930, 1058, 934], land:[912, 942], step:[955, 947, 961] };
+  var MOTION_HEAD = 740; // soles to the middle of the head: the lever a lean works on
+  function motionKeys(keys, t){ // [[ms, value]...], eased between keys (flat at every key)
+    if(t<=keys[0][0]) return keys[0][1];
+    for(var i=1;i<keys.length;i++) if(t<keys[i][0]){
+      var a = keys[i-1], b = keys[i], u = (t-a[0])/(b[0]-a[0]);
+      return a[1] + (b[1]-a[1])*u*u*(3-2*u);
+    }
+    return keys[keys.length-1][1];
+  }
+  function motionPose(src, o){ // fills the defaults; he gets wider as he gets shorter
+    var sy = o.sy || 1;
+    return { src:src, lift:(o.lift || 0)/1536, prog:o.prog || 0, sy:sy, sx:1+(1-sy)*0.6,
+      lean:o.shift ? -Math.atan(o.shift/MOTION_HEAD)*180/Math.PI : 0, up:o.up || 0, spread:o.spread || 1 };
+  }
+  // f = jump-01..03, land-01, land-02. Crouch, spring, a real arc, then a landing that gives and settles.
+  function jumpCurve(f, rest){
+    var OFF = 215, DOWN = 575, H = MOTION_H;
+    return { total:960, at:function(t){
+      if(t<170) return motionPose(f[0], { sy:motionKeys([[0, 958], [130, 878]], t)/H.jump[0] });
+      if(t<OFF) return motionPose(f[1], { sy:motionKeys([[170, 932], [OFF, 1095]], t)/H.jump[1] });
+      if(t<DOWN){
+        // The head follows a parabola (115 px up and back); the lift is whatever puts this drawing's head on it.
+        var u = (t-OFF)/(DOWN-OFF), arc = 4*u*(1-u), head = 285 - 115*arc, tuck = t>=285 && t<505;
+        return motionPose(tuck ? f[2] : f[1], { lift:head - (tuck ? 384 : 285), up:arc,
+          sy:motionKeys([[OFF, 1.035], [350, 1], [480, 1], [DOWN, 1.03]], t) });
+      }
+      var h = motionKeys([[DOWN, 1030], [645, 862], [775, 972], [870, 952], [960, 958]], t);
+      var spread = 1 + 0.12*Math.max(0, 1-(t-DOWN)/220);
+      return t<725 ? motionPose(f[3], { sy:h/H.land[0], spread:spread })
+        : t<860 ? motionPose(f[4], { sy:h/H.land[1], spread:spread }) : motionPose(rest, { sy:h/H.idle });
+    } };
+  }
+  // The feet are drawn planted (STEP-SPEC.md), so `prog` must jump with the drawing or they would slide. The lean carries
+  // the head smoothly over them instead: `headAt` is where each drawing puts it, the curve where it should be.
+  function stepCurve(step, rest){
+    var headAt = [-22, -6, 42, 50], prog = [0, 0.26, 1, 1], hs = MOTION_H.step.concat(MOTION_H.idle), srcs = step.concat(rest);
+    return { total:440, at:function(t){
+      var i = t<120 ? 0 : t<220 ? 1 : t<370 ? 2 : 3;
+      var x = motionKeys([[0, 0], [85, -14], [310, 56], [440, 50]], t), h = motionKeys([[0, 958], [100, 936], [215, 966], [325, 940], [440, 958]], t);
+      return motionPose(srcs[i], { prog:prog[i], shift:x-headAt[i], sy:h/hs[i] });
+    } };
+  }
+  function reactCurve(b1, b2, rest){ // no room to step: a blink with a small dip and spring back
+    return { total:380, at:function(t){
+      return motionPose(t<60 || (t>=150 && t<210) ? b1 : t<150 ? b2 : rest, { sy:motionKeys([[0, 958], [110, 930], [255, 968], [380, 958]], t)/MOTION_H.idle });
+    } };
+  }
+
   // ---- mascot motion clips ----
   // A clip is { frames, travel, stride, fallback }. Each frame is [src, ms, lift, progress, shadow]:
   //   lift     vertical offset of the body (negative = up) as a fraction of the mascot box
@@ -7237,6 +7292,8 @@
   // travel [0, 0] plays in place (facing kept); a drawn step sets travel [1, 1] and an exact
   // stride (fraction of the box width), plus an in-place fallback when there's no room.
   // The drawn frames carry the movement, so CSS easing is off while a clip plays.
+  // A clip may also have `play` { total, at(ms) } (see motionCurves): the same drawn frames, but moved on every
+  // display frame. playMotion uses it unless reduced motion is on; perchTravel still reads `frames`.
   function mascotClip(kind){
     var rest = climberFrame(IMG.mascot.idle[0]), b1 = climberFrame(IMG.mascot.blink[0]), b2 = climberFrame(IMG.mascot.blink[1]);
     var step = IMG.mascot.step.map(climberFrame), jump = IMG.mascot.jump.map(climberFrame);
@@ -7244,11 +7301,11 @@
       [b1, 60, 0, 0], [b2, 90, 0, 0], [b1, 60, 0, 0], [rest, 1, 0, 0]] };
     // Step art (art-source STEP-SPEC.md): the stride is 50 of the 1024 canvas px, and the
     // progress values keep the planted trail foot still through step-01 and step-02.
-    if(kind==="tap") return { travel:[1, 1], stride:50/1024,
+    if(kind==="tap") return { travel:[1, 1], stride:50/1024, play:stepCurve(step, rest),
       fallback:mascotClip("react"), frames:[
       [step[0], 120, 0, 0], [step[1], 100, 0, 0.26], [step[2], 140, 0, 1], [rest, 1, 0, 1]] };
     // In place: a blink with a 1-2 px settle (no room to step, or reduced motion).
-    if(kind==="react") return { travel:[0, 0], frames:[
+    if(kind==="react") return { travel:[0, 0], play:reactCurve(b1, b2, rest), frames:[
       [b1, 60, 0.002, 0], [b2, 90, 0.003, 0], [b1, 60, 0.002, 0], [rest, 120, 0, 0], [rest, 1, 0, 0]] };
     if(kind==="auto") return mascotClip("tap");
     if(kind==="jump"){
@@ -7256,7 +7313,7 @@
       // takeoff frame tall on its toes, so the body's arc is stepped in ~40ms slices, with the
       // apex high enough that the head clearly rises past that tiptoe pose (dev/jump-lab.html, B).
       var f = jump.concat(IMG.mascot.land.map(climberFrame)), up = function(px){ return -px/1536; };
-      return { travel:[0, 0], frames:[
+      return { travel:[0, 0], play:jumpCurve(f, rest), frames:[
         [f[0], 120, 0, 0],             // jump-01 crouch
         [f[1], 50, 0, 0],              // jump-02 takeoff (toes still down)
         [f[1], 40, up(30), 0],         //   leaving the ground
@@ -7289,6 +7346,7 @@
     if(!clip || motionPlaying) return;
     motionPlaying = true;
     var tok = motionToken;
+    mascotBreathStop();
     syncFace(); // motion frames draw their own eyes
     mascotAnim.queue = []; // the breathing player restarts from the rest pose afterwards
     var img = document.getElementById("characterStage");
@@ -7314,6 +7372,37 @@
     var endX = moves ? Math.max(-maxX, Math.min(maxX, startX + dir*dist)) : startX;
     var boxH = wander.offsetHeight || wander.offsetWidth*1.5 || 1; // sprite not laid out yet: 2:3 box
     wander.classList.add("in-motion");
+    function finish(){
+      wanderOffsetX = endX;
+      wanderFacing = dir;
+      wander.style.transform = "translate("+endX+"px,"+wanderOffsetY+"px) scaleX("+(dir<0?-1:1)+")";
+      body.style.transform = "translateY(0)";
+      shadow.style.transform = "";
+      shadow.style.opacity = "";
+      void wander.offsetWidth; // commit the rest position before easing comes back on
+      wander.classList.remove("in-motion");
+      img.src = climberFrame(IMG.mascot.idle[0]);
+      motionPlaying = false;
+      syncFace();
+    }
+    if(clip.play && !prefersReducedMotion){ // every display frame; the clock, not the frame count, sets the pose
+      var t0 = performance.now(), done = false;
+      var end = function(){ if(done) return; done = true; clearTimeout(guard); if(tok===motionToken) finish(); };
+      var guard = setTimeout(end, clip.play.total + 250); // animation frames pause in a hidden tab: always end
+      (function draw(){
+        if(done) return;
+        var t = Math.max(0, performance.now()-t0);
+        if(tok!==motionToken || t>=clip.play.total){ end(); return; }
+        var p = clip.play.at(t);
+        if(img.getAttribute("src")!==p.src) img.src = p.src;
+        wander.style.transform = "translate("+(startX + (endX-startX)*p.prog)+"px,"+wanderOffsetY+"px) scaleX("+(dir<0?-1:1)+")";
+        body.style.transform = "translateY("+(p.lift*boxH).toFixed(2)+"px) skewX("+p.lean.toFixed(3)+"deg) scale("+p.sx.toFixed(4)+","+p.sy.toFixed(4)+")";
+        shadow.style.transform = "translateX(-50%) scale("+(p.spread*(1-0.3*p.up)).toFixed(4)+")";
+        shadow.style.opacity = (1-0.36*p.up).toFixed(3);
+        requestAnimationFrame(draw);
+      })();
+      return;
+    }
     var frame = 0;
     (function step(){
       if(tok!==motionToken) return; // a perch pose took over
@@ -7334,21 +7423,10 @@
       frame++;
       if(frame<clip.frames.length){
         setTimeout(step, f[1]);
-      } else {
-        wanderOffsetX = endX;
-        wanderFacing = dir;
-        wander.style.transform = "translate("+endX+"px,"+wanderOffsetY+"px) scaleX("+(dir<0?-1:1)+")";
-        body.style.transform = "translateY(0)";
-        shadow.style.transform = "";
-        shadow.style.opacity = "";
-        void wander.offsetWidth; // commit the rest position before easing comes back on
-        wander.classList.remove("in-motion");
-        img.src = climberFrame(IMG.mascot.idle[0]);
-        motionPlaying = false;
-        syncFace();
-      }
+      } else finish();
     })();
   }
+  if(window.__cruxTest) window.__cruxMotion = { clip:mascotClip, H:MOTION_H, play:function(k){ playMotion(mascotClip(k)); }, playing:function(){ return motionPlaying; }, breathing:function(){ return !!(mascotBreath && mascotBreath.playState==="running"); } }; // dev/tests.html only
   // Level-ups happen mid-session, off the Home view, so the jump waits until the Garage is on screen.
   function celebrateLevelUp(){
     dismountHome();
@@ -7667,6 +7745,7 @@
     document.getElementById("characterBody").style.transform = "translateY(0)";
     shadow.style.transform = "";
     wanderOffsetY = r.dy; mascotAnim.queue = [];
+    mascotBreathStop();
     motionToken++; motionPlaying = false; // an unfinished playMotion must not paint over this pose
     if(r.kind==="beside"){
       homePerch = null; perchEnvId = null; perchPose = null;
@@ -7813,7 +7892,7 @@
     var fromPerch = homePerch && perchPose;
     var run = { id:id, envId:env.id, t:t0, r:perchLive(t0), began:false, timers:[], raf:0, phase:null, clock:null, Wx:0, Wy:0,
       fromWall:!!fromClimb, x:fromPerch ? perchPose.dx : fromClimb ? fromClimb.x : wanderOffsetX, y:fromPerch ? perchPose.dy : fromClimb ? fromClimb.y : 0, face:fromPerch || fromClimb ? 1 : wanderFacing, s:fromPerch ? (perchPose.s || 1) : fromClimb ? fromClimb.s : 1 };
-    perchRun = run;
+    perchRun = run; mascotBreathStop();
     function later(fn, ms){
       var h = setTimeout(function(){ perchTimerCount--; var i = run.timers.indexOf(h); if(i>-1) run.timers.splice(i, 1); if(perchRun===run) fn(); }, ms);
       perchTimerCount++; run.timers.push(h);
@@ -8365,7 +8444,7 @@
   function climbFloorX(c){ return c.g.W/2 + wanderOffsetX; } // where the climber's body centre stands on the floor
   function climbPrepare(c){ // take over the sprite: no easing, own height, drag-friendly, shadow stays on the floor
     var wander = document.getElementById("characterWander");
-    motionToken++; motionPlaying = true; mascotAnim.queue = []; syncFace();
+    mascotBreathStop(); motionToken++; motionPlaying = true; mascotAnim.queue = []; syncFace();
     document.getElementById("characterBody").style.transform = "translateY(0)";
     wander.classList.add("in-motion", "climbing"); wander.style.height = c.g.boxH+"px";
   }
@@ -8824,6 +8903,19 @@
     var seq = pendingMascotMoods; pendingMascotMoods = null;
     setTimeout(function(){ playMascotMoods(seq); }, 350);
   }
+  // Breathing: the chest is drawn (idle-02..04); this adds the slow rise of the whole body under it, about 1% taller at
+  // the fullest chest, as one continuous curve per breath. It is the CSS `scale` property, so it never touches the
+  // `transform` the motion clips and the perch write. Floor climber only: perches and climbs are pinned to the pixel.
+  var mascotBreath = null;
+  function mascotBreathe(hold, total){ // hold = ms of rest pose before the chest starts to fill
+    mascotBreathStop();
+    var body = document.getElementById("characterBody");
+    if(prefersReducedMotion || homePerch || homeClimb || perchRun || !body.animate) return;
+    var peak = (hold + 500)/total, ease = "cubic-bezier(.45,0,.55,1)";
+    mascotBreath = body.animate([{ scale:"1 1", easing:ease }, { scale:"1 1", offset:hold*0.6/total, easing:ease },
+      { scale:"0.998 1.011", offset:peak, easing:ease }, { scale:"1 1" }], { duration:total });
+  }
+  function mascotBreathStop(){ if(mascotBreath){ mascotBreath.cancel(); mascotBreath = null; } }
   function scheduleMascotBlink(){ mascotAnim.nextBlinkAt = Date.now() + 3000 + Math.random()*3500; }
   function mascotTick(){
     mascotAnim.timer = null;
@@ -8848,6 +8940,8 @@
         ? [[rest[0], 300]].concat(MASCOT_CLIPS.blink, [[rest[0], rest[1] - 300]], idle.slice(1))
         : idle.slice();
       if(blinkDue) scheduleMascotBlink();
+      var breathMs = mascotAnim.queue.reduce(function(a, f){ return a + f[1]; }, 0);
+      mascotBreathe(breathMs - idle.slice(1).reduce(function(a, f){ return a + f[1]; }, 0), breathMs);
     }
     var frame = mascotAnim.queue.shift();
     var img = document.getElementById("characterStage");
