@@ -4278,7 +4278,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!$("characterFace") || $("characterFace").hidden, "face overlay over a climb frame");
   });
 
-  test("Home climb: dragging up climbs one hold per 48 px; the pinned fist stays on its hold (maths and real DOM); down climbs back", async function(){
+  test("Home climb: dragging up climbs one hold per 48 px; the fist is on its hold at every stance (maths and real DOM) and slips only a little during a move; down climbs back", async function(){
     await climbBoot();
     var C = W.__cruxClimb; await climbOn();
     var R = C.route(), g = C.geo();
@@ -4298,7 +4298,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await climbDragUp(100); await wait(500);
     expect(C.state().idx===2, "100 px of drag should climb two holds, on hold "+C.state().idx);
     var key2 = C.state().key; expect(key2==="RL", "stance 2 is a left-hand stance, got "+key2);
-    expect(C.drift()<0.6, "the pinned fist moved: max drift "+C.drift().toFixed(3)+" px");
+    expect(C.drift()>0 && C.drift()<0.3, "the holding fist slips too far in a move: "+C.drift().toFixed(3)+" of his frame");
     // a long pull stops at the top; and a pull down (slowly) climbs back
     await climbDragUp((R.n-3)*48+40); await wait(900);
     expect(C.state() && C.state().idx===R.n-1, "didn't stop on the top hold: "+C.state().idx+" of "+R.n);
@@ -4306,8 +4306,40 @@ and the project rules. It runs on its own private copy of the data, never your r
     for(var k=1;k<=5;k++){ ptr("pointermove", "mouse", c.x, c.y+k*8); await wait(40); }
     ptr("pointerup", "mouse", c.x, c.y+40); await wait(800);
     expect(C.state().mode==="wall" && C.state().idx<R.n-1 && C.state().idx>=R.n-2, "a slow pull down should climb back one hold: "+JSON.stringify(C.state().idx));
-    expect(C.drift()<0.6, "the pinned fist moved on the way down: "+C.drift().toFixed(3));
+    expect(C.drift()<0.3, "the holding fist slips too far on the way down: "+C.drift().toFixed(3));
     expect(C.pending()<=1, "timers left running: "+C.pending()); // (only the rest timer)
+  });
+
+  test("Climb motion: every move carries his head along one smooth line, upright, with no jump where the drawings change; up and down", async function(){
+    await climbBoot(); await climbOn();
+    var C = W.__cruxClimb, R = C.route(), w = C.state().s*1024;
+    [[0, 1], [1, 1], [2, -1], [1, -1]].forEach(function(m){
+      var last = null;
+      for(var k=0;k<=50;k++){
+        var sp = C.preview(m[0], m[1], k/50), h = C.scr(sp, C.anchors[sp.key].head), base = Math.max(Math.abs(R.st[m[0]].th), Math.abs(R.st[m[0]+m[1]].th));
+        expect(Math.abs(sp.th)<=base+15, "he is turned "+sp.th.toFixed(0)+" degrees in move "+m);
+        var pin = R.hold[m[1]>0 ? m[0] : m[0]+m[1]]; expect(Math.hypot(sp.P[0]-pin[0], sp.P[1]-pin[1])<0.3*w, "the holding fist slips too far at "+k+" of move "+m);
+        if(last) expect(Math.hypot(h[0]-last[0], h[1]-last[1])<0.03*w, "his head jumps at "+k+" of move "+m);
+        last = h;
+      }
+      var j = m[0]+m[1], e = C.preview(m[0], m[1], 1), f = C.scr(e, C.anchors[e.key].hi);
+      expect(Math.hypot(f[0]-R.hold[j][0], f[1]-R.hold[j][1])<1, "move "+m+" doesn't end with the fist on the hold");
+    });
+  });
+
+  test("Climb motion: a catch swings him about the fist and puffs chalk; a fall leaves no swing, chalk or turn behind; reduced motion has none", async function(){
+    await climbBoot(); await climbOn();
+    var C = W.__cruxClimb, b = $("characterBody"); C.stance(0); await wait(40);
+    expect(b.getAnimations().length===0, "a placed stance should be still");
+    await climbDragUp(56);
+    await until(function(){ var s = C.state(); return s && s.idx===1 && !s.busy; }, 2000, "the catch");
+    await wait(40);
+    expect(qa(".climb-puff").length>0, "no chalk on the catch"); expect(b.getAnimations().length===1, "no swing on the catch");
+    var s = C.state(), hi = C.anchors[s.key].hi, o = W.getComputedStyle(b).transformOrigin.split(" ").map(parseFloat), k = C.geo().k;
+    expect(Math.hypot(o[0]-hi[0]*k, o[1]-hi[1]*k)<0.6, "the swing isn't about the fist: "+o);
+    C.fall(); await until(function(){ return !C.state(); }, 4000, "the fall to end"); await wait(900);
+    expect(!qa(".climb-puff").length, "chalk left on screen"); expect(b.style.transformOrigin==="", "the body still turns about the wall point");
+    expect(/^(none|0deg)?$/.test(W.getComputedStyle(b).rotate), "he is still turned: "+W.getComputedStyle(b).rotate);
   });
 
   test("Home climb: the in-between frames are used for the default climber with no outfit, and skipped for another colour or any outfit", async function(){
@@ -4324,9 +4356,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(seen.some(function(f){ return /climb-mid-reach-right-v2\.png$/.test(f); }) && seen.some(function(f){ return /climb\/climb-reach-right\.png$/.test(f); }), "default: no right-hand mid frame during a two-hold climb: "+seen.join());
     expect(seen.every(function(f){ return CLIMB_FRAME_RE.test(f); }), "a frame outside the climber art was shown: "+seen.join());
     C.end(); await wait(100);
-    var sp = (await (async function(){ await climbOn(); return C.preview(0, 1, 0.5); })()), f1 = dev_frameName();
+    var sp = (await (async function(){ await climbOn(); return C.preview(0, 1, 0.3); })()), f1 = dev_frameName();
     expect(sp.key==="M2" && /climb-mid-reach-right-v2\.png$/.test(f1), "preview of a right-hand move should be the right mid frame: "+sp.key+" "+f1);
-    sp = C.preview(1, 1, 0.5); expect(sp.key==="M3" && /climb-mid-reach-left-v2\.png$/.test(dev_frameName()), "preview of a left-hand move should be the left mid frame: "+sp.key);
+    sp = C.preview(1, 1, 0.3); expect(sp.key==="M3" && /climb-mid-reach-left-v2\.png$/.test(dev_frameName()), "preview of a left-hand move should be the left mid frame: "+sp.key);
     expect(qa("#characterBody img.outfit-layer").every(function(l){ return l.hidden; }), "outfit layer on a mid frame");
     // another colour: no mid frame, the variant's own stance frames
     await climbBoot(function(s){ s.character.variant = "slate"; });

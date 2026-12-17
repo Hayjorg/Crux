@@ -356,6 +356,17 @@ The Home climber's jump, tap / ambient step, in-place react and breathing move o
 - **Unchanged:** reduced motion (old small blink / react), `perchTravel` (it still reads the stepped `frames` of the jump clip), the climbing board, the Wall, games.
 - **Tests:** "Smooth motion:" in `dev/tests.html`, through `window.__cruxMotion`. Not verified on a real phone.
 
+## Climb motion (2026-12-17)
+
+The owner asked for climbing that wows people. Same drawings, new motion, all in the `HOME CLIMB` block (branch `feat/climb-motion`).
+- **A move** (`climbPreviewSpec`): his HEAD rides one smooth line from the old stance to the new one and the drawings change under it, so he stays upright (lean at most `CLIMB_TILT`).
+  The holding fist is exactly on its hold at both ends but slips for a few frames in between (tests: under 0.3 of his frame width; 0.26 at most on a 390 px phone, where the drawings change at `CLIMB_SWAP`). This **replaces** the old rule "the pinned fist never moves", which turned him
+  nearly flat on every move; the "Home climb" drift test was changed for that reason.
+- **Timing** (`climbStepTo`): load (`CLIMB_LOAD_MS`, he sinks off the fist), launch (`CLIMB_TWEEN_MS`), catch. A drag leads the move directly, and the step goes on from where the finger left him (`c.led`).
+- **Weight** (`climbFx`): a cosmetic layer, the CSS `rotate` / `scale` of `#characterBody` about the pinned point, through WAAPI. `climbLatch` = swing, chalk (`climbPuff`) and the hold's give on a catch;
+  `climbSway` while he hangs; `climbTopOut` on the last hold. Cancelling it (`climbFxStop`) leaves him exactly where the route says. None of it with reduced motion.
+- **Tests:** "Climb motion:" in `dev/tests.html`. Not verified on a real phone.
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.
