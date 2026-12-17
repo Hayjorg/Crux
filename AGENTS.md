@@ -231,11 +231,16 @@ to upload before publishing, works offline, no licence. They were designed and p
   (`settings.gameSound` via `gmSoundOk`, counts as one beep for the tests); music `musicSync()` (`settings.music`, default off, only while
   Play or Customize is open, ducked near timer beeps). One compressor and a small reverb; levels in `SFX_LEVEL`.
 - **Timer meaning:** the work bell plays when work starts, the rest gong when rest starts (the old beeps were 440 Hz for work and 880 Hz for rest).
-  `beep()` is unchanged and still used by the retired Reach Timer and the timer volume test.
+  The cue follows the phase that comes next (`timerPhaseCue`), because work can follow work when the rest between reps is 0. At the end of a program
+  a work phase ends on the gong and a lone rest on the bell. `beep()` is unchanged and still used by the retired Reach Timer and `gmBeep`.
+- **Audio clock:** browsers start audio only from a tap or key press. While the clock is stopped nothing is scheduled: `sfxWhenRunning` holds a sound for
+  at most 400 ms (the tap that woke the audio still gets its sound) and drops older ones, so a launch from a shortcut or a restored timer can't pile them up.
+- **Delayed app sounds** (`sfx(id, step, delayMs)`: the level and badge after a log) are checked again when due, and dropped when App sounds goes off (`sfxAppMute`).
 - **Rules:** app sounds never play within 350 ms of a timer sound or in the last 3.5 s of a running phase (`timerQuietNow`). Game notes sit in
   C major pentatonic from C6 up, away from the timer's pitches. Every new gain node starts with `.value` set low (`sfxEnv`), or it clicks.
 - **Adding a sound:** add it to `SFX`, call `sfx("id")` (or `gmSfx`), and try it in the lab first if the owner wants to hear options.
-- **Tests:** "Sounds:" block in `dev/tests.html` (defaults and migration, every id plays, logging sounds, App sounds off, timer volume 0, music only in Play/Customize).
+- **Tests:** "Sounds:" block in `dev/tests.html` (defaults and migration, every id plays, logging sounds, App sounds off, timer volume 0, cue by next phase, stopped audio clock, delayed badge, music schedule, music only in Play/Customize).
+  They need a browser that lets audio start: click the page first, or run Chrome with `--autoplay-policy=no-user-gesture-required`.
 
 ## Home perch (2026-10-16)
 

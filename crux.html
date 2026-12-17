@@ -3891,10 +3891,14 @@
 
   function ensureAudio(){
     if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx=null; } }
-    // iOS suspends the context whenever the page is backgrounded; it only comes back via resume().
-    if(audioCtx && audioCtx.state==="suspended" && audioCtx.resume){ audioCtx.resume().catch(function(){}); }
+    // iOS suspends the context whenever the page is backgrounded (or "interrupted" by a call); it only comes back via resume().
+    if(audioCtx && audioCtx.state!=="running" && audioCtx.state!=="closed" && audioCtx.resume){ try{ var rp = audioCtx.resume(); if(rp && rp.catch) rp.catch(function(){}); }catch(e){} }
     return audioCtx;
   }
+  // Browsers only let audio start from a tap or key press. A timer restored on launch has had neither, so wake the audio on the next one.
+  ["pointerup","click","keydown"].forEach(function(ev){
+    document.addEventListener(ev, function(){ if(audioCtx ? audioCtx.state!=="running" : timer.running) ensureAudio(); }, true);
+  });
   var lastTimerBeepAt = 0;   // when a non-game beep last started: game sounds stay clear of it (see gmSoundOk)
   function beep(freq, dur, vol, fromGame){
     if(!fromGame){
@@ -4070,18 +4074,44 @@
     t_count:function(c, o, t){ sfxTok(c, o, t, 660, 0.6); },
     t_skip:function(c, o, t){ sfxTok(c, o, t, 520, 0.35); }
   };
-  function sfxPlay(group, level, id, step, delayMs){
+  // While the audio clock is stopped (no tap yet, or the phone suspended it) currentTime stands still, so anything scheduled would
+  // pile up and play all at once later. Wait instead, and play only what is still fresh when the clock starts: the tap that woke it.
+  var SFX_FRESH_MS = 400, sfxWaiting = [];
+  function sfxWhenRunning(c, fn){
+    if(c.state==="running") return fn();
+    sfxWaiting.push({ at:Date.now(), fn:fn }); if(sfxWaiting.length>8) sfxWaiting.shift();
+    c.onstatechange = function(){
+      if(c.state!=="running") return;
+      var now = Date.now(), list = sfxWaiting; sfxWaiting = [];
+      list.forEach(function(w){ if(now-w.at<=SFX_FRESH_MS) w.fn(); });
+    };
+    return true;
+  }
+  function sfxPlay(group, level, id, step){   // true = played, or waiting for the audio clock to start
     var fn = SFX[id]; if(!fn) return false;
-    var o = sfxGroupOut(group, level); if(!o) return false;
-    try{ fn(sfxBus.c, o, sfxBus.c.currentTime+0.01+(delayMs||0)/1000, step||0); sfxPlayed++; sfxLastId = id; sfxHist.push(id); if(sfxHist.length>20) sfxHist.shift(); return true; }catch(e){ return false; }
+    var b = sfxOut(); if(!b) return false;
+    return sfxWhenRunning(b.c, function(){
+      var o = sfxGroupOut(group, level); if(!o) return false;
+      try{ fn(b.c, o, b.c.currentTime+0.01, step||0); sfxPlayed++; sfxLastId = id; sfxHist.push(id); if(sfxHist.length>20) sfxHist.shift(); return true; }catch(e){ return false; }
+    });
   }
   function timerQuietNow(now, lead){   // a timer beep just played, or the running timer is about to beep
     if(now-lastTimerBeepAt<350) return true;
     return !!(getActiveSession() && timer.running && timerRemainingMs(now)<=(lead||3500));
   }
+  var sfxLater = [];   // delayed app sounds (the level and badge after a log): checked again when due, dropped when App sounds goes off
   function sfx(id, step, delayMs){
-    if(state.settings.appSound===false || timerQuietNow(Date.now())) return false;
-    return sfxPlay("app", SFX_LEVEL.app, id, step, delayMs);
+    if(state.settings.appSound===false) return false;
+    if(delayMs>0){
+      var h = setTimeout(function(){ sfxLater.splice(sfxLater.indexOf(h), 1); sfx(id, step); }, delayMs);
+      sfxLater.push(h); return true;
+    }
+    if(timerQuietNow(Date.now())) return false;
+    return sfxPlay("app", SFX_LEVEL.app, id, step);
+  }
+  function sfxAppMute(){   // App sounds was just switched off: drop what is waiting and cut what is ringing
+    sfxLater.forEach(clearTimeout); sfxLater = [];
+    var g = sfxBus && sfxBus.groups.app; if(g) g.gain.value = 0;   // the next app sound sets the level again
   }
   function timerTone(kind){
     lastTimerBeepAt = Date.now();
@@ -4128,6 +4158,11 @@
     try{ var t = m.c.currentTime; m.bus.gain.cancelScheduledValues(t); m.bus.gain.setValueAtTime(m.bus.gain.value, t); m.bus.gain.linearRampToValueAtTime(0, t+0.4); }catch(e){}
     setTimeout(function(){ try{ m.bus.disconnect(); }catch(e){} }, 600);
   }
+  // Which eighth notes to schedule now: every one that starts inside the 250 ms lookahead. After a stall, the missed ones are skipped.
+  function musicDue(k, now, t0, e8){
+    var from = Math.max(k, Math.ceil((now-t0)/e8));
+    return { from:from, to:Math.max(from, Math.floor((now+0.25-t0)/e8)+1) };
+  }
   function musicStart(id){
     var b = sfxOut(); if(!b) return;
     var c = b.c, s = MUSIC[id], bus = c.createGain(), lp = sfxLowpass(c, b.dry, 2800);
@@ -4137,8 +4172,10 @@
       if(musicWanted()!==m.id){ musicSync(); return; }
       var want = timerQuietNow(Date.now(), 4500) ? 0.02 : SFX_LEVEL.music;   // duck under the timer's beeps
       if(want!==m.level){ m.level = want; bus.gain.setTargetAtTime(want, c.currentTime, want<0.05 ? 0.08 : 0.6); }
-      var upto = Math.floor((c.currentTime+0.25-m.t0)/e8);
-      if(upto>m.k){ try{ musicSteps(c, bus, s, m.k, upto, m.t0, m.st); }catch(e){} m.k = upto; }
+      if(c.state!=="running") return;
+      var due = musicDue(m.k, c.currentTime, m.t0, e8);
+      if(due.to>due.from){ try{ musicSteps(c, bus, s, due.from, due.to, m.t0, m.st); }catch(e){} }
+      m.k = due.to;
     }, 60);
     music = m;
   }
@@ -4242,6 +4279,12 @@
   }
   function setNumOf(tag){ var m = /SET (\d+)\/\d+(?! DONE)/.exec(tag||""); return m && !/DONE/.test(tag) ? +m[1] : 0; }
   function phaseWord(label){ label = String(label||""); return label.charAt(0).toUpperCase()+label.slice(1).toLowerCase(); }
+  // The bell always means "work starts" and the gong "work is over", so the cue follows the phase that comes NEXT (work can follow
+  // work when the rest between reps is 0). After the last phase there is no next: a work phase ends on the gong, a lone rest on the bell.
+  function timerPhaseCue(ended, next){
+    var kind = next ? next.kind : (ended.kind==="work" ? "rest" : "work");
+    timerTone(kind); timerBuzz(kind==="rest" ? [40,60,40] : 120);
+  }
   // Walk through every phase boundary that has already passed. Only a boundary crossed within
   // the last second gets its beep — catching up after the screen was off shouldn't fire a burst
   // of stale beeps. Returns whether the phase changed.
@@ -4252,7 +4295,7 @@
       var fresh = now - timer.phaseEndsAt < 1000;
       if(timer.program){
         var ended = timer.program[timer.pIndex];
-        if(fresh){ if(ended.kind==="work"){ timerTone("rest"); timerBuzz([40,60,40]); } else { timerTone("work"); timerBuzz(120); } }
+        if(fresh) timerPhaseCue(ended, timer.program[timer.pIndex+1]);
         if(ended.kind==="work"){ timer.round += 1; setLogOfferWork(ended, timer.programMeta, now, timer.phaseEndsAt); }
         else if(timer.pIndex >= timer.program.length-1) setLogDismiss(); // program over on a rest: an older offer goes with it
         changed = true;
@@ -4353,7 +4396,7 @@
     timer.phaseEndsAt = timer.running ? t.phaseEndsAt : null;
     if(timer.running){
       if(syncTimer(Date.now())) persistTimer();
-      startTimerTicking();
+      if(timer.running) startTimerTicking();   // the program may have ended while the app was closed
     }
   }
 
@@ -5624,7 +5667,7 @@
     }
     return out;
   }
-  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz, sfx:sfx, timerTone:timerTone, played:function(){ return sfxPlayed; }, last:function(){ return sfxLastId; }, hist:function(){ return sfxHist.slice(); }, ids:function(){ return Object.keys(SFX); }, music:function(){ return music ? music.id : null; } }; // dev/tests.html only
+  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz, sfx:sfx, timerTone:timerTone, played:function(){ return sfxPlayed; }, last:function(){ return sfxLastId; }, hist:function(){ return sfxHist.slice(); }, ids:function(){ return Object.keys(SFX); }, music:function(){ return music ? music.id : null; }, musicDue:musicDue, whenRunning:sfxWhenRunning, ticking:function(){ return !!timerTickId; } }; // dev/tests.html only
   if(window.__cruxTest) window.__cruxTimer = { compile:compileTimerConfig, norm:normTimerConfig, skip:timerSkip, add:timerAddMs, get:function(){ return timer; }, load:loadTimerProgram, next:timerNextText, counters:timerCounters, saved:function(){ return state.customTimers; } }; // dev/tests.html only
   function restProgram(sec, tag){ return [{ kind:"rest", label:"REST", ms:sec*1000, tag:tag||"" }]; }
 
@@ -11690,6 +11733,7 @@
       renderSettingsModal();
       if(key==="timerSetLog") renderTimer();
       if(key==="music") musicSync();
+      if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
     });

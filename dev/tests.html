@@ -3168,6 +3168,12 @@ and the project rules. It runs on its own private copy of the data, never your r
       g.gain.setValueAtTime = function(v, t){ rec.gains.push(v); return sv(v, t); }; return g; };
     return rec;
   }
+  async function audioRunning(){   // a new audio clock needs a moment to start; sounds wait for it
+    var c = W.__cruxSound.ensureAudio(); expect(!!c, "no audio context in this browser");
+    for(var i=0;i<30 && c.state!=="running";i++) await wait(100);
+    expect(c.state==="running", "the browser is blocking audio: click this page first, or start it with --autoplay-policy=no-user-gesture-required");
+    return c;
+  }
   function stubSpeech(){
     var rec = { spoken:[], cancels:0 };
     Object.defineProperty(W, "speechSynthesis", { configurable:true, value:{ speak:function(u){ rec.spoken.push(u && u.text); }, cancel:function(){ rec.cancels++; } } });
@@ -3228,7 +3234,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Sounds: every sound plays without errors, logging plays send / flash / fall, and App sounds off is silent", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     await boot(seed); var S = W.__cruxSound;
-    expect(!!S.ensureAudio(), "no audio context in this browser");
+    await audioRunning();
     var bad = S.ids().filter(function(id){ return !S.sfx(id, 3); });
     expect(!bad.length, "these didn't play: "+bad.join());
     await startOrResume();
@@ -3243,12 +3249,71 @@ and the project rules. It runs on its own private copy of the data, never your r
 
   test("Sounds: the timer bell follows the timer volume, and 0 makes no sound at all", async function(){
     await boot(workoutSave());
+    await audioRunning();
     var rec = spyAudio(), S = W.__cruxSound;
     expect(S.timerTone("work") && rec.osc>0, "the work bell made no sound");
     await click("openSettingsBtn"); setTimerSetting("timerVolume", 0);
     var n = rec.osc;
     expect(!S.timerTone("work") && !S.timerTone("rest") && !S.timerTone("count") && rec.osc===n, "volume 0 still made sound: "+(rec.osc-n));
     await click("closeSettingsBtn");
+  });
+
+  test("Sounds: the timer cue matches the phase that starts (work after work rings the bell, not the gong)", async function(){
+    await boot(workoutSave()); await startOrResume(); await audioRunning(); var S = W.__cruxSound;
+    function cues(){ return S.hist().filter(function(x){ return x==="t_work" || x==="t_rest"; }).join(); }
+    function ph(kind, ms){ return { kind:kind, label:kind.toUpperCase(), ms:ms, tag:"" }; }
+    loadCustom([ph("work", 500), ph("work", 500), ph("rest", 500), ph("work", 500)]); await click("startBtn", 2900);
+    expect(T().phase==="done" && cues()==="t_work,t_rest,t_work,t_rest", "work, work, rest, work gave: "+T().phase+" "+cues());
+    await boot(workoutSave()); await startOrResume(); await audioRunning(); S = W.__cruxSound;
+    loadCustom([ph("rest", 500)]); await click("startBtn", 1100);
+    expect(T().phase==="done" && cues()==="t_work", "a lone rest should end on the bell: "+cues());
+  });
+
+  test("Sounds: nothing piles up while the audio clock is stopped; only a fresh sound plays when it starts", async function(){
+    await boot(workoutSave()); var S = W.__cruxSound, c = { state:"suspended", onstatechange:null }, got = [];
+    S.whenRunning(c, function(){ got.push("old"); });
+    await wait(700);
+    S.whenRunning(c, function(){ got.push("tap"); });
+    expect(!got.length, "played before the clock started: "+got.join());
+    c.state = "running"; c.onstatechange();
+    expect(got.join()==="tap", "after the clock started: "+got.join());
+    c.onstatechange(); S.whenRunning(c, function(){ got.push("now"); });
+    expect(got.join()==="tap,now", "running clock: "+got.join());
+  });
+
+  test("Sounds: a delayed badge is dropped when App sounds goes off or the timer is about to beep", async function(){
+    await boot(workoutSave()); await startOrResume(); await audioRunning(); var S = W.__cruxSound;
+    function badges(){ return S.hist().filter(function(x){ return x==="badge"; }).length; }
+    S.sfx("badge", 0, 300); await wait(600);
+    expect(badges()===1, "a delayed badge didn't play: "+S.hist().join());
+    S.sfx("badge", 0, 900);
+    await click("openSettingsBtn", 100); await click(q('.switch[data-setting="appSound"]'), 1200);
+    expect(badges()===1, "the badge played after App sounds went off");
+    await click(q('.switch[data-setting="appSound"]')); await click("closeSettingsBtn");
+    loadCustom([{ kind:"rest", label:"REST", ms:4400, tag:"" }]); await click("startBtn", 50);
+    S.sfx("badge", 0, 1500); await wait(1900);
+    expect(badges()===1, "the badge played over the countdown");
+    await click("resetBtn", 100);
+  });
+
+  test("Sounds: music schedules each note ahead of time and skips what a stall missed", async function(){
+    await boot(workoutSave()); var due = W.__cruxSound.musicDue;
+    [60/74/2, 60/96/2].forEach(function(e8){
+      var k = 0, t0 = 0.1, late = 0, seen = [];
+      for(var now=0; now<6; now+=0.06){ var d = due(k, now, t0, e8); for(var i=d.from;i<d.to;i++){ seen.push(i); if(t0+i*e8<now) late++; } k = d.to; }
+      expect(!late && seen[0]===0 && seen.every(function(v, n){ return v===n; }), "late "+late+", steps "+seen.join());
+      var j = due(k, 60, t0, e8);
+      expect(t0+j.from*e8>=60 && j.to-j.from<=2, "after a stall: "+JSON.stringify(j));
+    });
+  });
+
+  test("Timer: a program that ended while the app was closed doesn't leave the timer ticking", async function(){
+    await boot(workoutSave()); await startOrResume();
+    loadCustom([{ kind:"work", label:"WORK", ms:600000, tag:"" }]); await click("startBtn", 200);
+    expect(W.__cruxSound.ticking(), "the timer isn't ticking while it runs");
+    var s = saved(); active(s).timerState.phaseEndsAt = Date.now()-5000;
+    await boot(s);
+    expect(T().phase==="done" && !W.__cruxSound.ticking(), "still ticking after the end: "+T().phase);
   });
 
   test("Sounds: music plays only in Play or Customize with Music on, and stops when they close", async function(){
