@@ -3793,6 +3793,65 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/^translate\(-?[\d.]+px, ?0px\)/.test($("characterWander").style.transform), "dismount transform: "+$("characterWander").style.transform);
   });
 
+  // ---- smooth motion (motionCurves in crux.html) ----
+  test("Smooth motion: the head follows one continuous path through every drawing of the jump, step and react", async function(){
+    await perchBoot("garage");
+    var M = W.__cruxMotion, H = M.H, height = {};
+    function keyOf(src){ return fileOf(src).split("/").slice(-2).join("/").replace(/\.png.*$/, ""); } // "jump/jump-01"
+    [["jump/jump-0", H.jump], ["land/land-0", H.land], ["step/step-0", H.step]].forEach(function(g){ g[1].forEach(function(h, i){ height[g[0]+(i+1)] = h; }); });
+    ["jump", "tap", "react"].forEach(function(kind){
+      var clip = M.clip(kind), P = clip.play, prev = null, worst = 0, at = 0;
+      var drawn = {}; clip.frames.forEach(function(f){ drawn[f[0]] = 1; });
+      for(var ms=0;ms<=P.total;ms++){
+        var p = P.at(ms), k = keyOf(p.src), feetUp = k==="jump/jump-03" ? 24 : 0;
+        expect(drawn[p.src], kind+" at "+ms+" ms uses a picture the clip doesn't have: "+k);
+        expect(p.sy>0.87 && p.sy<1.14 && Math.abs(p.lean)<3 && p.lift<=0.0001, kind+" at "+ms+" ms is out of range: "+JSON.stringify(p));
+        var head = -p.lift*1536 + p.sy*((height[k] || H.idle) + feetUp);
+        if(prev!==null && Math.abs(head-prev)>worst){ worst = Math.abs(head-prev); at = ms; }
+        prev = head;
+      }
+      expect(worst<70, kind+": the head pops "+worst.toFixed(0)+" master px at "+at+" ms (the old clips popped up to 156)");
+      var e = P.at(P.total), b = P.at(0);
+      expect(Math.abs(e.lift)<1e-6 && Math.abs(e.sy-1)<0.002 && Math.abs(e.lean)<0.05 && /idle-01/.test(keyOf(e.src)), kind+" doesn't end in the rest pose: "+JSON.stringify(e));
+      expect(Math.abs(b.sy*(height[keyOf(b.src)] || H.idle)-H.idle)<2, kind+" doesn't start at the rest height");
+    });
+  });
+
+  test("Smooth motion: a jump moves on every display frame, lands clean, and its feet stay put on the ground", async function(){
+    await perchBoot("garage");
+    var M = W.__cruxMotion, body = $("characterBody"), seen = {}, n = 0, minY = 0;
+    for(var i=0;i<50 && (M.playing());i++) await wait(100);
+    M.play("jump"); expect(M.playing() && !M.breathing(), "the jump didn't start, or he still breathes in it");
+    var t0 = performance.now();
+    while(M.playing() && performance.now()-t0<3000){
+      await new Promise(function(r){ W.requestAnimationFrame(r); });
+      if(!M.playing()) break;
+      seen[body.style.transform] = 1; n++;
+      minY = Math.min(minY, parseFloat(/translateY\((-?[\d.]+)px/.exec(body.style.transform)[1]));
+    }
+    expect(n>15 && Object.keys(seen).length>n*0.8, "only "+Object.keys(seen).length+" poses in "+n+" display frames");
+    var boxH = $("characterWander").offsetHeight; expect(minY<-0.1*boxH, "he never left the ground: "+minY+" of "+boxH); // (a fraction: the pictures may be missing here, and the box is then tiny)
+    expect(body.style.transform==="translateY(0px)" && $("characterShadow").style.transform==="" && $("characterShadow").style.opacity==="" && !$("characterWander").classList.contains("in-motion"), "the clip left something behind: "+body.style.transform);
+    expect(/idle-01/.test(fileOf(stageSrc())), "didn't end on the rest pose");
+  });
+
+  test("Smooth motion: he breathes on the floor, and stops for a step, a perch and the first frame of a travel", async function(){
+    await perchBoot("homewall");
+    var M = W.__cruxMotion, P = W.__cruxPerch;
+    async function untilBreath(){ for(var i=0;i<60 && !M.breathing();i++) await wait(100); return M.breathing(); }
+    expect(await untilBreath(), "no breathing at rest");
+    M.play("tap"); expect(!M.breathing() && W.getComputedStyle($("characterBody")).scale==="none", "still breathing in a step");
+    for(var i=0;i<30 && M.playing();i++) await wait(50);
+    expect(await untilBreath(), "breathing didn't come back after the step");
+    P.to("wallshelf"); await wait(300);
+    expect(P.state() && !M.breathing(), "a perched climber breathes (his hands and seat are pinned)");
+    await wait(3000); expect(!M.breathing(), "the breath came back on a perch");
+    P.dismount();
+    expect(await untilBreath(), "breathing didn't come back on the floor");
+    P.travel("wallshelf"); expect(!M.breathing(), "still breathing when a travel starts");
+    P.dismount();
+  });
+
   test("Home perch: mascotTick and auto-hop leave the perch pose alone; level-up dismounts first", async function(){
     await perchBoot("homewall");
     var P = W.__cruxPerch;
