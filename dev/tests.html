@@ -929,7 +929,20 @@ and the project rules. It runs on its own private copy of the data, never your r
   // the app may load an image from assets/ or from its uploaded copy (/_blob/<id>); match either
   function artIs(src, re){
     if(re.test(src)) return true;
-    return (SRC.match(/asset\("[^"]+",\s*"[0-9a-f]{32}"\)/g) || []).some(function(c){ var m = c.match(/asset\("([^"]+)",\s*"([0-9a-f]{32})"\)/); return re.test(m[1]) && src.indexOf(m[2])>=0; });
+    if((SRC.match(/asset\("[^"]+",\s*"[0-9a-f]{32}"\)/g) || []).some(function(c){ var m = c.match(/asset\("([^"]+)",\s*"([0-9a-f]{32})"\)/); return re.test(m[1]) && src.indexOf(m[2])>=0; })) return true;
+    // ids that come from a blob map (CLIMBER_VARIANT_BLOB, OUTFIT_BLOB) rather than a literal asset() call
+    return blobMapFiles().some(function(e){ return re.test(e[0]) && src.indexOf("/_blob/"+e[1])>=0; });
+  }
+  var BLOB_MAP_FILES = null;
+  function blobMapFiles(){
+    if(BLOB_MAP_FILES) return BLOB_MAP_FILES;
+    var out = [], maps = [["CLIMBER_VARIANT_BLOB", "mascot/climber/variants/"], ["OUTFIT_BLOB", "outfit/"]];
+    maps.forEach(function(mp){
+      var i = SRC.indexOf("var "+mp[0]+" = {"); if(i<0) return;
+      var body = SRC.slice(i, SRC.indexOf("};", i)), re = /"([a-z0-9\/-]+)":\s*"([0-9a-f]{32})"/g, m;
+      while((m = re.exec(body))) out.push([mp[1]+m[1]+".png", m[2]]);
+    });
+    return (BLOB_MAP_FILES = out);
   }
   function climberArt(){ var s = $("wallClimberImg").src; return s.split("/").pop(); }
 
@@ -1414,6 +1427,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   // ---- Head items: the painted beanie (kind "hats") + headlamps (neutral-grey art, colourised at run time; cap/bandana/bucket/beret are parked, see AGENTS.md) ----
+  var HEADLAMP_SKIP = ["climb/climb-pull"]; // owner-approved: the headlamp isn't drawn on the climb-pull frame
   var BEANIE_SKIP = ["climb/climb-pull", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-reach-right", "climb/climb-hang-two"]; // painted beanie is not fitted to turned/back-facing heads
   var HAT_FRAMES = ["blink/blink-01", "blink/blink-02", "cheer/cheer-1", "cheer/cheer-2", "cheer/cheer-3", "climb/climb-chalk-up", "climb/climb-hang-two", "climb/climb-pull", "climb/climb-reach-left", "climb/climb-reach-right", "idle/idle-01", "idle/idle-02", "idle/idle-03", "idle/idle-04", "jump/jump-01", "jump/jump-02", "jump/jump-03", "land/land-01", "land/land-02", "move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3", "move/move-dance-1", "move/move-dance-2", "move/move-dance-3", "move/move-dance-4", "move/move-fist-pump-1", "move/move-fist-pump-2", "move/move-fist-pump-3", "move/move-wave-1", "move/move-wave-2", "move/move-wave-3", "move/move-wave-4", "rest/rest-day", "sit/ledge-sit-look", "sit/ledge-sit", "step/step-01", "step/step-02", "step/step-03", "summit/summit-flag-1", "summit/summit-flag-2"];
   test("Hats: every head item has its art folder with all 40 frames, valid unlock fields and a valid tint", async function(){
@@ -1432,7 +1446,7 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(u.holds==null || (u.holds>=1 && u.holds<=100 && u.holds%1===0), id+": holds "+u.holds);
       expect(u.level!=null, id+": needs a level rule");
       expect(it.tint && /^#[0-9a-f]{6}$/i.test(it.tint.color), id+": tint "+JSON.stringify(it.tint));
-      expect(it.frames===null && Array.isArray(it.skip) && it.skip.join()===(painted ? BEANIE_SKIP.join() : ""), id+": frames/skip "+it.skip.join());
+      expect(it.frames===null && Array.isArray(it.skip) && it.skip.join()===(painted ? BEANIE_SKIP.join() : it.kind==="headlamp" ? HEADLAMP_SKIP.join() : ""), id+": frames/skip "+it.skip.join());
       arts[it.art] = it;
     });
     var WANT = { hats:9, headlamp:6 };
@@ -1472,7 +1486,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var L = O.layersFor(O.idle[0], { headband:"headlamp-red", chalkbag:"teal", shoes:"blue" }, 40, 0);
     expect(L.map(function(l){ return l.slot; }).join()==="shoes,chalkbag,headband", "stack order with a hat");
     expect(L[2].art==="headlamp" && L[2].filter===O.filterCSS(O.items["headlamp-red"].tint) && !L[0].filter, "layer tint/filter");
-    expect(L[2].url.indexOf("outfit/headlamp/idle/idle-01.png")>=0, "hat layer address: "+L[2].url);
+    expect(artIs(L[2].url, /outfit\/headlamp\/idle\/idle-01\.png/), "hat layer address: "+L[2].url);
     expect(!O.layersFor(O.idle[0], { headband:"headlamp-cream" }, 31, 0).length, "headlamp-cream drew while locked");
     expect(O.layersFor(O.idle[0], { headband:"headlamp-cream" }, 32, 0).length===1, "headlamp-cream: level 32");
     expect(!O.layersFor(O.idle[0], { headband:"cap-navy" }, 40, 0).length, "a parked hat id drew");
@@ -1483,7 +1497,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var bo = O.tintCanvas(bc, B.tint).getContext("2d").getImageData(0, 0, 1, 1).data;
     expect(Math.abs(bo[0]-0xc8)<=1 && Math.abs(bo[1]-0x32)<=1 && Math.abs(bo[2]-0x2d)<=1, "beanie-red canvas tint: "+Array.prototype.join.call(bo, ","));
     var BL = O.layersFor(O.idle[0], { headband:"beanie-red" }, 40, 0);
-    expect(BL.length===1 && BL[0].url.indexOf("outfit/painted-beanie/idle/idle-01.png")>=0 && BL[0].filter===O.filterCSS(B.tint), "painted beanie layer");
+    expect(BL.length===1 && artIs(BL[0].url, /outfit\/painted-beanie\/idle\/idle-01\.png/) && BL[0].filter===O.filterCSS(B.tint), "painted beanie layer");
     expect(!O.layersFor(O.idle[0], { headband:"beanie-red" }, 2, 0).length && O.layersFor(O.idle[0], { headband:"beanie-red" }, 3, 0).length===1, "beanie-red unlocks at level 3");
     expect(!O.layersFor(O.idle[0], { headband:"beanie-cream" }, 28, 57).length && O.layersFor(O.idle[0], { headband:"beanie-cream" }, 28, 58).length===1 && O.layersFor(O.idle[0], { headband:"beanie-cream" }, 29, 0).length===1, "beanie-cream: level 29 or 58 holds");
     expect(O.items["beanie-grey"].tint.color==="#949494" && parseInt("94", 16)===O.grey, "plain grey is the art's own grey");
@@ -1535,7 +1549,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await boot(mg);
     expect(saved().character.outfit.headband==="beanie-red", "beanie-red id dropped on load");
     var ml = qa("#characterBody img.outfit-layer");
-    expect(ml.length===1 && /painted-beanie/.test(ml[0].getAttribute("src")), "beanie-red should draw the painted beanie: "+ml.map(function(i){ return i.getAttribute("src"); }).join());
+    expect(ml.length===1 && artIs(ml[0].getAttribute("src"), /outfit\/painted-beanie\//), "beanie-red should draw the painted beanie: "+ml.map(function(i){ return i.getAttribute("src"); }).join());
     var mj = await exportJson(); await boot(clone(TEMPLATE)); await importText(mj);
     expect(saved().character.outfit.headband==="beanie-red", "beanie-red lost in a backup round trip");
     for(var parked of ["beanie-navy", "cap-navy", "bandana-orange", "bucket-cream", "beret-black"]){
@@ -1561,7 +1575,7 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(it.art===g && it.tint && /^#[0-9a-f]{6}$/i.test(it.tint.color), id+": art/tint");
       expect(it.unlock && it.unlock.level>=3 && it.unlock.level<=34, id+": level "+JSON.stringify(it.unlock));
       expect(it.name.indexOf(" · ")>0 && !names[it.name], id+": name "+it.name); names[it.name] = 1;
-      expect(it.frames===null && it.skip.join()===(ACC_SKIP[it.slot]||[]).join(), id+": skip "+it.skip.join());
+      expect(it.frames===null && it.skip.join()===(ACC_SKIP[it.slot]||(it.kind==="headlamp" ? HEADLAMP_SKIP : [])).join(), id+": skip "+it.skip.join());
     });
     Object.keys(want).forEach(function(g){ expect(counts[g]===want[g], g+": expected "+want[g]+", got "+counts[g]); });
     for(var art of Object.keys(arts)){
@@ -1678,7 +1692,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(O.layersFor(src, all, 40, 0).map(function(l){ return l.slot; }).join()==="shoes,chalkbag,headband", "outfit didn't stack on the variant frame");
     expect(O.layersFor(O.variantFrame(O.cheer[1], "sandstone"), all, 40, 0).length===3, "outfit missing on a variant cheer frame");
     var wide = O.variantFrame(W.__cruxOutfit.cheer[0], "moss");
-    expect(/moss/.test(wide) || O.blob["moss/cheer/cheer-1"], "cheer not resolved: "+wide);
+    expect(artIs(wide, /variants\/moss\/cheer\/cheer-1\.png/), "cheer not resolved: "+wide);
     expect(!("night" in O.variants), "night is held back");
     expect(O.variantOrder.join()==="default,slate,sandstone,moss", "order: "+O.variantOrder.join());
   });
@@ -1712,7 +1726,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var s = clone(TEMPLATE); s.settings.devLevel = 20; s.character.variant = "moss"; await boot(s);
     expect(W.__cruxOutfit.variantId()==="moss", "moss not equipped at level 20 (variantId "+W.__cruxOutfit.variantId()+")");
     var f = $("characterFace");
-    if(!f.hidden) expect(/variants\/moss\/face\//.test(f.getAttribute("src")||""), "Home face overlay: "+f.getAttribute("src"));
+    if(!f.hidden) expect(artIs(f.getAttribute("src")||"", /variants\/moss\/face\//), "Home face overlay: "+f.getAttribute("src"));
   });
   test("Character variant: locked ones can't be equipped, unlocks come from level, equipping persists and the climber changes everywhere", async function(){
     await boot(TEMPLATE); // level 1
@@ -1733,28 +1747,28 @@ and the project rules. It runs on its own private copy of the data, never your r
     var s = clone(TEMPLATE); s.character.variant = "moss";
     await boot(s); await goHome();
     expect(W.__cruxOutfit.variantId()==="default", "locked choice resolved");
-    expect(!/variants\//.test($("characterStage").getAttribute("src")), "Home drew a locked variant: "+$("characterStage").getAttribute("src"));
+    expect(!artIs($("characterStage").getAttribute("src"), /variants\//), "Home drew a locked variant: "+$("characterStage").getAttribute("src"));
     // level 10: slate and sandstone open, moss still locked
     var s2 = clone(TEMPLATE); s2.settings.devLevel = 10;
     await boot(s2); await openCustomize();
     expect(qa("#characterPickerGrid .picker-item.locked").length===1, "level 10 locked count: "+qa("#characterPickerGrid .picker-item.locked").length);
     await click(q('#characterPickerGrid [data-character-variant="sandstone"]'), 250);
     expect(saved().character.variant==="sandstone", "choice not saved: "+saved().character.variant);
-    expect(/variants\/sandstone\/idle\//.test($("characterStage").getAttribute("src")) || /sandstone/.test($("characterStage").getAttribute("src")||""), "Home climber: "+$("characterStage").getAttribute("src"));
-    expect(/sandstone/.test($("heroAvatarImg").getAttribute("src")), "level-chip avatar: "+$("heroAvatarImg").getAttribute("src"));
+    expect(artIs($("characterStage").getAttribute("src")||"", /variants\/sandstone\/idle\//), "Home climber: "+$("characterStage").getAttribute("src"));
+    expect(artIs($("heroAvatarImg").getAttribute("src"), /variants\/sandstone\//), "level-chip avatar: "+$("heroAvatarImg").getAttribute("src"));
     expect(q('#characterPickerGrid .picker-item.selected').getAttribute("data-character-variant")==="sandstone", "selected state");
     // outfit layers stack over the variant on Home
     for(var id of ["teal-knit", "teal", "blue"]){ await click(q('#outfitPickerGrid [data-outfit-item="'+id+'"]'), 200); }
     var layers = qa("#characterBody img.outfit-layer");
     expect(layers.length===3 && layers[0].previousElementSibling.id==="characterStage", "outfit over the variant: "+layers.length);
     await click(q('#characterPickerGrid [data-character-variant="default"]'), 250);
-    expect(saved().character.variant==="default" && !/variants\//.test($("characterStage").getAttribute("src")), "back to default");
+    expect(saved().character.variant==="default" && !artIs($("characterStage").getAttribute("src"), /variants\//), "back to default");
   });
   test("Character variant: the Wall climber and the share card use the equipped variant", async function(){
     var s = wallSave([{ daysAgo:2 }, { daysAgo:1 }]); s.character.variant = "slate"; s.settings.devLevel = 10;
     await boot(s); await openWallView(); closeSheet(); await wait(1200);
     var src = $("wallClimberImg").getAttribute("src")||"";
-    expect(/variants\/slate\//.test(src) || /slate/.test(src), "Wall climber: "+src);
+    expect(artIs(src, /variants\/slate\//), "Wall climber: "+src);
     var O = W.__cruxOutfit;
     expect(O.layersFor(src, { headband:"teal-knit", chalkbag:null, shoes:null }, 40, 0).length===1, "Wall climber outfit layer key");
     expect(/climberFrame\(a\.result==="flash"/.test(SRC), "share card doesn't resolve the variant");
@@ -3819,7 +3833,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     var b = /_blob\/([0-9a-f]{32})/.exec(src||"");
     if(!b) return (src||"").replace(/^.*?assets\//, "");
     var m = (SRC.match(/asset\("[^"]+",\s*"[0-9a-f]{32}"\)/g) || []).map(function(c){ return c.match(/asset\("([^"]+)",\s*"([0-9a-f]{32})"\)/); }).filter(function(x){ return x[2]===b[1]; })[0];
-    return m ? m[1] : "";
+    if(m) return m[1];
+    var e = blobMapFiles().filter(function(x){ return x[1]===b[1]; })[0]; // ids from a blob map
+    return e ? e[0] : "";
   }
 
   test("Home perch: every perch id exists in ACCESSORIES, with a known kind; non-targets have none", async function(){
