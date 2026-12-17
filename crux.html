@@ -2365,6 +2365,18 @@
       </div>
     </div>
 
+    <div class="settings-section" id="soundsSection">
+      <p class="settings-section-title">Sounds</p>
+      <div class="switch-row">
+        <div><div class="switch-label">App sounds</div><div class="switch-desc">Sends, level ups, badges and your climber at Home. Games have their own switch in Play.</div></div>
+        <button type="button" class="switch" data-setting="appSound" aria-pressed="false" aria-label="App sounds"><span class="switch-thumb"></span></button>
+      </div>
+      <div class="switch-row">
+        <div><div class="switch-label">Music</div><div class="switch-desc">Quiet music in Play and Customize. It fades out before timer beeps.</div></div>
+        <button type="button" class="switch" data-setting="music" aria-pressed="false" aria-label="Music"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
+
     <div class="settings-section" id="timerLogSection" hidden>
       <p class="settings-section-title">Timer logging</p>
       <div class="switch-row">
@@ -3051,7 +3063,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -3235,6 +3247,9 @@
     merged.settings.timerVibrate = merged.settings.timerVibrate !== false;
     merged.settings.timerVoice = merged.settings.timerVoice === true;
     merged.settings.timerSetLog = merged.settings.timerSetLog === true;
+    // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
+    merged.settings.appSound = merged.settings.appSound !== false;
+    merged.settings.music = merged.settings.music === true;
     // Per-set log (session.setLog): older sessions and backups have none. Only adds the key and tidies bad rows.
     merged.sessions.forEach(function(se){ if(se && typeof se==="object") se.setLog = normSetLog(se.setLog); });
     // One-time upgrades, each gated on its own settingsVersion so a person's later choice
@@ -3610,8 +3625,8 @@
     document.getElementById("roomLabSection").hidden = !state.settings.devRoomLab;
     renderRoomLabList();
   }
-  function openCustomize(){ renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; }
-  function closeCustomize(){ document.getElementById("customizeOverlay").hidden = true; }
+  function openCustomize(){ renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; musicSync(); }
+  function closeCustomize(){ document.getElementById("customizeOverlay").hidden = true; musicSync(); }
 
   /* ---------------- climb name & location autocomplete ---------------- */
   function refreshClimbNameList(){
@@ -3903,6 +3918,239 @@
     }catch(e){}
   }
 
+  /* ==== SOUNDS BEGIN (2026-12) ====
+     Every sound is made in code with Web Audio on the shared audioCtx: no audio files, nothing to upload, works offline.
+     Designed and play-tested in the sound lab (a separate page: "Crux sound lab"); the ids below match its cards.
+     Groups, each with its own level into one compressor (+ a small room reverb):
+       "timer"  timerTone(kind): the work bell, the rest gong, the wood 3-2-1; follows settings.timerVolume, marks lastTimerBeepAt.
+       "app"    sfx(id): logging, celebrations, Home, Customize; settings.appSound; never over a timer beep or the last 3.5 s of a phase.
+       "game"   gmSfx(id) (games block): settings.gameSound through gmSoundOk().
+       music    musicSync(): settings.music, only while Play or Customize is open, ducked near timer beeps.
+     Removable: delete this block, the sfx(/gmSfx(/timerTone(/musicSync( calls, the "Sounds" settings section and appSound/music. */
+  var sfxBus = null, sfxPlayed = 0, sfxLastId = "", sfxHist = [];   // counters and the last ids played: for dev/tests.html
+  var SFX_LEVEL = { timer:0.55, app:0.25, game:0.3, music:0.22 };
+  function sfxOut(){
+    var c = ensureAudio(); if(!c) return null;
+    if(sfxBus && sfxBus.c===c) return sfxBus;
+    try{
+      var comp = c.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15; comp.connect(c.destination);
+      var len = Math.floor(c.sampleRate*1.1), ir = c.createBuffer(2, len, c.sampleRate);
+      for(var ch=0; ch<2; ch++){ var d = ir.getChannelData(ch); for(var i=0;i<len;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 3.2); }
+      var conv = c.createConvolver(); conv.buffer = ir;
+      var wet = c.createGain(); wet.gain.value = 0.16; conv.connect(wet); wet.connect(comp);
+      var dry = c.createGain(); dry.connect(comp); dry.connect(conv);
+      var nb = c.createBuffer(1, c.sampleRate*2, c.sampleRate), nd = nb.getChannelData(0);
+      for(var k=0;k<nd.length;k++) nd[k] = Math.random()*2-1;
+      sfxBus = { c:c, dry:dry, noise:nb, groups:{} };
+    }catch(e){ sfxBus = null; }
+    return sfxBus;
+  }
+  function sfxGroupOut(name, level){
+    var b = sfxOut(); if(!b) return null;
+    var g = b.groups[name]; if(!g){ g = b.c.createGain(); g.connect(b.dry); b.groups[name] = g; }
+    g.gain.value = level; return g;
+  }
+  // -- voices (t is in audio-clock seconds; o is the node to play into) --
+  function sfxMidi(m){ return 440*Math.pow(2, (m-69)/12); }
+  var SFX_PENT = [84, 86, 88, 91, 93, 96, 98, 100, 103, 105];   // C major pentatonic from C6: above the timer's 440-880 Hz
+  function sfxPent(step){ step = Math.max(0, Math.floor(step||0)); return sfxMidi(SFX_PENT[step % SFX_PENT.length]); }
+  function sfxEnv(g, t, a, d, v){
+    g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);   // the .value line matters: without it a new node starts at full gain for a block (a click)
+    g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t+a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+a+d);
+  }
+  function sfxTone(c, o, t, p){
+    var s = c.createOscillator(), g = c.createGain(), a = p.a||0.002, d = p.d||0.2;
+    s.type = p.type||"sine"; s.frequency.setValueAtTime(p.f, t);
+    if(p.f2) s.frequency.exponentialRampToValueAtTime(p.f2, t+(p.glide||a+d));
+    sfxEnv(g, t, a, d, p.v||0.3); s.connect(g); g.connect(o); s.start(t); s.stop(t+a+d+0.05);
+  }
+  function sfxNz(c, o, t, p){
+    var s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), a = p.a||0.002, d = p.d||0.1;
+    s.buffer = sfxBus.noise; fl.type = p.type||"bandpass"; fl.frequency.value = p.f||1000; fl.frequency.setValueAtTime(p.f||1000, t);
+    if(p.f2) fl.frequency.exponentialRampToValueAtTime(p.f2, t+a+d);
+    fl.Q.value = p.q||1; sfxEnv(g, t, a, d, p.v||0.3);
+    s.connect(fl); fl.connect(g); g.connect(o); s.start(t, Math.random()*1.5); s.stop(t+a+d+0.05);
+  }
+  function sfxWob(c, o, t, p){   // a tone with vibrato: slide whistle, springs
+    var s = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain(), d = p.d||0.3;
+    s.type = p.type||"sine"; s.frequency.setValueAtTime(p.f, t);
+    if(p.f2) s.frequency.exponentialRampToValueAtTime(p.f2, t+(p.glide||d));
+    l.frequency.value = p.rate||12; lg.gain.setValueAtTime(p.f*(p.depth||0.03), t);
+    if(p.settle) lg.gain.exponentialRampToValueAtTime(p.f*0.002, t+d);
+    l.connect(lg); lg.connect(s.frequency); sfxEnv(g, t, p.a||0.005, d, p.v||0.2); s.connect(g); g.connect(o);
+    s.start(t); l.start(t); s.stop(t+d+0.05); l.stop(t+d+0.05);
+  }
+  function sfxVoice(c, o, t, p){   // a tiny cartoon vowel: a buzzy tone through two moving formant filters
+    var s = c.createOscillator(), g = c.createGain(), d = p.d||0.15;
+    s.type = "sawtooth"; s.frequency.setValueAtTime(p.f, t); s.frequency.exponentialRampToValueAtTime(p.f2||p.f, t+d);
+    sfxEnv(g, t, 0.012, d, p.v||0.5);
+    [[p.F1, p.F1b, 7], [p.F2, p.F2b, 9]].forEach(function(fm){
+      var bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = fm[2]; bp.frequency.value = fm[0];
+      bp.frequency.setValueAtTime(fm[0], t); bp.frequency.linearRampToValueAtTime(fm[1]||fm[0], t+d); s.connect(bp); bp.connect(g);
+    });
+    g.connect(o); s.start(t); s.stop(t+d+0.05);
+  }
+  function sfxLowpass(c, o, f){ var x = c.createBiquadFilter(); x.type = "lowpass"; x.frequency.value = f; x.connect(o); return x; }
+  function sfxChime(c, o, t, f, v, d){ d = d||1; v = v||0.2;
+    sfxTone(c, o, t, { f:f, v:v, d:d }); sfxTone(c, o, t, { f:f*2, v:v*0.22, d:d*0.5 }); sfxTone(c, o, t, { f:f*3.01, v:v*0.08, d:d*0.3 });
+    sfxNz(c, o, t, { type:"highpass", f:6000, d:0.012, v:v*0.25 }); }
+  function sfxMarimba(c, o, t, f, v){ v = v||0.25;
+    sfxTone(c, o, t, { f:f, v:v, d:0.38 }); sfxTone(c, o, t, { f:f*3.93, v:v*0.22, d:0.07 }); sfxNz(c, o, t, { f:f*2, q:3, d:0.012, v:v*0.3 }); }
+  function sfxMetal(c, o, t, f, v){
+    [[1,1,0.55],[1.47,0.6,0.42],[2.09,0.45,0.3],[2.56,0.35,0.22],[3.22,0.25,0.16],[4.1,0.18,0.12]].forEach(function(p){
+      sfxTone(c, o, t, { f:f*p[0]*(1+(Math.random()-0.5)*0.006), v:v*p[1], d:p[2] }); });
+    sfxNz(c, o, t, { type:"highpass", f:5000, d:0.012, v:v*0.6 }); }
+  function sfxEp(c, o, t, f, v, d){ d = d||1.5;   // a soft electric piano (FM)
+    var car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), g = c.createGain();
+    car.frequency.value = f; mod.frequency.value = f;
+    mg.gain.setValueAtTime(f*2.2, t); mg.gain.exponentialRampToValueAtTime(f*0.04, t+0.7);
+    mod.connect(mg); mg.connect(car.frequency); sfxEnv(g, t, 0.006, d, v); car.connect(g); g.connect(o);
+    car.start(t); mod.start(t); car.stop(t+d+0.1); mod.stop(t+d+0.1); }
+  function sfxSparkle(c, o, t, n, v){ for(var i=0;i<n;i++) sfxTone(c, o, t+Math.random()*0.35, { f:3000+Math.random()*3500, v:v*(0.5+Math.random()*0.5), d:0.05+Math.random()*0.05 }); }
+  function sfxSlap(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { f:2200, q:0.9, d:0.05, v:0.6*k }); sfxNz(c, o, t, { type:"lowpass", f:350, d:0.07, v:0.45*k }); sfxTone(c, o, t, { f:160, f2:90, d:0.07, v:0.35*k }); }
+  function sfxThud(c, o, t, k){ k = k||1;
+    sfxTone(c, o, t, { f:95, f2:48, d:0.28, v:0.55*k }); sfxNz(c, o, t, { type:"lowpass", f:500, f2:120, a:0.004, d:0.2, v:0.5*k }); }
+  function sfxFwump(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { type:"lowpass", f:700, f2:180, a:0.012, d:0.28, v:0.45*k }); sfxTone(c, o, t, { f:120, f2:70, d:0.2, v:0.25*k }); }
+  function sfxClink(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { type:"highpass", f:4500, d:0.01, v:0.15*k }); sfxMetal(c, o, t, 2350, 0.18*k); sfxMetal(c, o, t+0.075, 2620, 0.09*k); }
+  function sfxTok(c, o, t, f, k){ k = k||1;
+    sfxTone(c, o, t, { f:f, f2:f*0.9, d:0.1, v:0.35*k }); sfxTone(c, o, t, { f:f*3.9, d:0.03, v:0.07*k }); sfxNz(c, o, t, { f:2500, q:2, d:0.008, v:0.2*k }); }
+  function sfxBlock(c, o, t, f, k){ k = k||1; f = f||150;
+    sfxTone(c, o, t, { f:f, f2:f*0.7, d:0.12, v:0.45*k }); sfxNz(c, o, t, { type:"lowpass", f:1500, d:0.04, v:0.35*k }); sfxNz(c, o, t, { f:3200, q:2, d:0.006, v:0.15*k }); }
+  function sfxPuff(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { f:600, f2:2600, q:0.6, a:0.05, d:0.45, v:0.4*k }); sfxNz(c, o, t+0.03, { type:"highpass", f:5000, a:0.03, d:0.3, v:0.07*k }); }
+  function sfxClap(c, o, t, k){ k = k||1;
+    [0, 0.008, 0.017].forEach(function(dt){ sfxNz(c, o, t+dt, { f:1300, q:1.2, d:0.02, v:0.35*k }); }); sfxNz(c, o, t+0.02, { f:1300, q:1, d:0.09, v:0.2*k }); }
+  function sfxBoing(c, o, t, k){ k = k||1;
+    sfxWob(c, o, t, { f:230, f2:420, glide:0.05, d:0.45, rate:17, depth:0.22, settle:true, v:0.28*k }); sfxTone(c, o, t, { f:110, f2:70, d:0.1, v:0.25*k }); }
+  function sfxChord(c, o, t, notes, v, d, strum){ notes.forEach(function(m, i){ sfxEp(c, o, t+i*(strum||0), sfxMidi(m), v, d); }); }
+  // -- the sounds (lab card ids). Change-pending picks are marked "pick:" with the lab's other options --
+  var SFX = {
+    // logging
+    send:function(c, o, t){ sfxSlap(c, o, t); sfxChime(c, o, t+0.04, sfxMidi(84), 0.22, 0.8); sfxChime(c, o, t+0.12, sfxMidi(91), 0.25, 1); },
+    flash:function(c, o, t){ sfxSlap(c, o, t); [84, 88, 91, 96].forEach(function(m, i){ sfxChime(c, o, t+0.04+i*0.06, sfxMidi(m), 0.2, 0.9); }); sfxSparkle(c, o, t+0.25, 6, 0.05); },
+    fall:function(c, o, t){   // pick: "Fall: oof!" (lab also has pad bounce, slide whistle)
+      sfxVoice(c, o, t, { f:240, f2:160, d:0.2, v:1.6, F1:650, F1b:520, F2:1050, F2b:900 }); sfxThud(c, o, t+0.05, 0.7); sfxPuff(c, o, t+0.08, 0.4); },
+    undo:function(c, o, t){ sfxTone(c, o, t, { type:"triangle", f:1400, f2:1000, d:0.1, v:0.3 }); },
+    start:function(c, o, t){ [84, 91, 96].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.09, sfxMidi(m), 0.22); }); },
+    finish:function(c, o, t){ sfxChord(c, o, t, [65, 69, 72, 76], 0.09, 2.2, 0.03); sfxChime(c, o, t+0.15, sfxMidi(96), 0.12, 1.4); },
+    // celebrations
+    level:function(c, o, t){ sfxChord(c, o, t, [72, 76, 79], 0.09, 1.6); [84, 88, 91, 96].forEach(function(m, i){ sfxChime(c, o, t+0.05+i*0.06, sfxMidi(m), 0.2, 0.9); }); sfxChime(c, o, t+0.35, sfxMidi(100), 0.15, 1.4); sfxSparkle(c, o, t+0.4, 8, 0.05); },
+    badge:function(c, o, t){ sfxClink(c, o, t); sfxChime(c, o, t+0.1, sfxMidi(91), 0.22, 1.2); sfxSparkle(c, o, t+0.15, 5, 0.05); },
+    unlock:function(c, o, t){ sfxFwump(c, o, t, 0.45); sfxClink(c, o, t+0.08, 0.6); [86, 91, 98].forEach(function(m, i){ sfxChime(c, o, t+0.18+i*0.09, sfxMidi(m), 0.13, 1); }); },
+    wallhold:function(c, o, t){ sfxChime(c, o, t, sfxMidi(86), 0.2, 0.9); sfxChime(c, o, t+0.1, sfxMidi(93), 0.22, 1.2); sfxSparkle(c, o, t+0.15, 4, 0.04); },
+    ledge:function(c, o, t){ sfxChord(c, o, t, [65, 69, 72], 0.07, 1.8); [84, 88, 91, 96, 100].forEach(function(m, i){ sfxChime(c, o, t+0.05+i*0.07, sfxMidi(m), 0.2, 1); });
+      for(var i=0;i<10;i++) sfxNz(c, o, t+0.4+Math.random()*0.6, { f:1500+Math.random()*2500, q:4, d:0.04, v:0.12 }); sfxSparkle(c, o, t+0.4, 10, 0.05); },
+    // Home and Customize
+    pick:function(c, o, t){ sfxTone(c, o, t, { f:320, f2:640, d:0.12, v:0.3 }); sfxNz(c, o, t, { type:"highpass", f:3000, d:0.02, v:0.15 }); },
+    drop:function(c, o, t){ sfxFwump(c, o, t); },
+    grab:function(c, o, t, step){ sfxSlap(c, o, t, 0.5); sfxMarimba(c, o, t+0.01, sfxPent(step), 0.14); },   // pick: "Grab: musical" (also crisp, chalky)
+    chalk:function(c, o, t){ sfxClap(c, o, t, 0.8); sfxClap(c, o, t+0.16, 0.9); sfxPuff(c, o, t+0.2, 0.8); },   // pick: "Chalk: clap and puff" (also pat pat poof, big cloud)
+    equip:function(c, o, t){ sfxNz(c, o, t, { f:900, f2:3200, q:0.8, a:0.05, d:0.16, v:0.25 }); sfxMetal(c, o, t+0.15, 2900, 0.08); },
+    decor:function(c, o, t){ sfxTok(c, o, t, 300); },
+    // games
+    latch:function(c, o, t, step){ sfxSlap(c, o, t, 0.8); sfxMarimba(c, o, t+0.02, sfxPent(step), 0.25); },
+    dynodrop:function(c, o, t){ sfxBoing(c, o, t, 0.8); },   // pick: "Dyno drop: boing" (also whistle, whoops)
+    routetap:function(c, o, t, step){ sfxMarimba(c, o, t, sfxPent(step), 0.28); },
+    routedone:function(c, o, t){ [84, 88, 91, 96].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.07, sfxMidi(m), 0.16); }); sfxSparkle(c, o, t+0.25, 4, 0.04); },
+    routewrong:function(c, o, t){ sfxTok(c, o, t, 190); },
+    stack:function(c, o, t){ sfxBlock(c, o, t); },
+    perfect:function(c, o, t, step){ sfxBlock(c, o, t); sfxChime(c, o, t+0.02, sfxPent(6+Math.min(step||0, 3)), 0.18, 0.8); },
+    topple:function(c, o, t){ [150, 125, 100].forEach(function(f, i){ sfxBlock(c, o, t+[0, 0.12, 0.26][i], f, 0.5); }); sfxNz(c, o, t, { f:1800, f2:400, d:0.4, v:0.15 }); },
+    runhit:function(c, o, t, step){ sfxSlap(c, o, t, 0.7); sfxMarimba(c, o, t, sfxPent(step), 0.18); },
+    slip:function(c, o, t){ sfxNz(c, o, t, { f:1600, f2:300, q:1.5, a:0.01, d:0.22, v:0.3 }); sfxTone(c, o, t, { f:220, f2:150, d:0.15, v:0.12 }); },
+    best:function(c, o, t){ [84, 88, 91].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.08, sfxMidi(m), 0.22); }); sfxChord(c, o, t+0.26, [72, 76, 79, 84], 0.07, 1.2); sfxChime(c, o, t+0.26, sfxMidi(96), 0.15, 1.1); sfxSparkle(c, o, t+0.3, 6, 0.04); },
+    // timer (same pitches as the old beeps: work 880, rest 440, 3-2-1 660, skip 520)
+    t_work:function(c, o, t){ sfxChime(c, o, t, 880, 0.3, 1.1); sfxMetal(c, o, t, 1760, 0.04); },
+    t_rest:function(c, o, t){ sfxMetal(c, sfxLowpass(c, o, 1800), t, 220, 0.25); sfxChime(c, o, t, 440, 0.2, 1.6); },   // pick: "Rest: soft gong" (also bells down, wood double)
+    t_count:function(c, o, t){ sfxTok(c, o, t, 660, 0.6); },
+    t_skip:function(c, o, t){ sfxTok(c, o, t, 520, 0.35); }
+  };
+  function sfxPlay(group, level, id, step, delayMs){
+    var fn = SFX[id]; if(!fn) return false;
+    var o = sfxGroupOut(group, level); if(!o) return false;
+    try{ fn(sfxBus.c, o, sfxBus.c.currentTime+0.01+(delayMs||0)/1000, step||0); sfxPlayed++; sfxLastId = id; sfxHist.push(id); if(sfxHist.length>20) sfxHist.shift(); return true; }catch(e){ return false; }
+  }
+  function timerQuietNow(now, lead){   // a timer beep just played, or the running timer is about to beep
+    if(now-lastTimerBeepAt<350) return true;
+    return !!(getActiveSession() && timer.running && timerRemainingMs(now)<=(lead||3500));
+  }
+  function sfx(id, step, delayMs){
+    if(state.settings.appSound===false || timerQuietNow(Date.now())) return false;
+    return sfxPlay("app", SFX_LEVEL.app, id, step, delayMs);
+  }
+  function timerTone(kind){
+    lastTimerBeepAt = Date.now();
+    var tvol = state.settings.timerVolume;
+    tvol = (typeof tvol==="number" && isFinite(tvol)) ? Math.max(0, Math.min(100, tvol)) : 70;
+    if(tvol<=0) return false;   // 0 is silent and makes no sound at all
+    return sfxPlay("timer", SFX_LEVEL.timer*tvol/70, "t_"+kind);
+  }
+  // -- music: two short generated loops, different every time. Off by default (settings.music). --
+  var MUSIC = {
+    rest:{ bpm:74, voice:"ep", hats:true, mel:0.32, chords:[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]] },   // "Rest loop": Play
+    chalk:{ bpm:96, voice:"mar", hats:false, mel:0.45, chords:[[48,55,64],[45,52,60],[41,48,57],[43,50,59]] }            // "Chalk-up": Customize
+  };
+  var MUSIC_MEL = [72, 74, 76, 79, 81, 84, 86, 88];
+  var music = null;
+  function musicSteps(c, o, s, from, to, t0, st){
+    var e8 = 60/s.bpm/2;
+    for(var k=from; k<to; k++){
+      var t = t0+k*e8+(k%2 ? e8*0.16 : 0), ch = s.chords[Math.floor(k/8) % s.chords.length];
+      if(k%8===0){
+        if(s.voice==="ep") sfxChord(c, o, t, ch, 0.045, e8*8, 0.025);
+        else ch.forEach(function(m, i){ sfxMarimba(c, o, t+i*0.02, sfxMidi(m+12), 0.07); });
+        sfxTone(c, o, t, { f:sfxMidi(ch[0]-12), d:e8*3.5, v:0.14, a:0.02 });
+      }
+      if(s.voice==="mar" && k%8===4) ch.forEach(function(m){ sfxMarimba(c, o, t, sfxMidi(m+12), 0.05); });
+      if(s.hats && k%2) sfxNz(c, o, t, { type:"highpass", f:7000, d:0.03, v:0.03 });
+      if(s.voice==="mar" && k%4===2) sfxTok(c, o, t, 1200, 0.25);
+      if(Math.random()<s.mel){
+        st.i = Math.max(0, Math.min(MUSIC_MEL.length-1, st.i+[-2,-1,1,2][Math.floor(Math.random()*4)]));
+        if(s.voice==="ep") sfxEp(c, o, t, sfxMidi(MUSIC_MEL[st.i]), 0.035, e8*3); else sfxMarimba(c, o, t, sfxMidi(MUSIC_MEL[st.i]+12), 0.06);
+      }
+    }
+  }
+  function musicWanted(){
+    if(!state.settings.music || document.hidden) return null;
+    var gmO = document.getElementById("gamesOverlay"), cuO = document.getElementById("customizeOverlay");
+    if(gmO && !gmO.hidden && !gmO.classList.contains("gm-closing")) return "rest";
+    if(cuO && !cuO.hidden) return "chalk";
+    return null;
+  }
+  function musicStop(){
+    if(!music) return;
+    var m = music; music = null; clearInterval(m.timer);
+    try{ var t = m.c.currentTime; m.bus.gain.cancelScheduledValues(t); m.bus.gain.setValueAtTime(m.bus.gain.value, t); m.bus.gain.linearRampToValueAtTime(0, t+0.4); }catch(e){}
+    setTimeout(function(){ try{ m.bus.disconnect(); }catch(e){} }, 600);
+  }
+  function musicStart(id){
+    var b = sfxOut(); if(!b) return;
+    var c = b.c, s = MUSIC[id], bus = c.createGain(), lp = sfxLowpass(c, b.dry, 2800);
+    bus.gain.value = 0; bus.gain.setValueAtTime(0, c.currentTime); bus.connect(lp);
+    var m = { id:id, c:c, bus:bus, k:0, t0:c.currentTime+0.1, st:{ i:3 }, level:-1 }, e8 = 60/s.bpm/2;
+    m.timer = setInterval(function(){
+      if(musicWanted()!==m.id){ musicSync(); return; }
+      var want = timerQuietNow(Date.now(), 4500) ? 0.02 : SFX_LEVEL.music;   // duck under the timer's beeps
+      if(want!==m.level){ m.level = want; bus.gain.setTargetAtTime(want, c.currentTime, want<0.05 ? 0.08 : 0.6); }
+      var upto = Math.floor((c.currentTime+0.25-m.t0)/e8);
+      if(upto>m.k){ try{ musicSteps(c, bus, s, m.k, upto, m.t0, m.st); }catch(e){} m.k = upto; }
+    }, 60);
+    music = m;
+  }
+  function musicSync(){
+    var want = musicWanted();
+    if(music && music.id===want) return;
+    musicStop();
+    if(want) musicStart(want);
+  }
+  document.addEventListener("visibilitychange", function(){ musicSync(); });
+  /* ==== SOUNDS END ==== */
+
   // Timer-only vibrate and voice. The games and celebrations keep using buzz() directly.
   function timerBuzz(pattern){ if(state.settings.timerVibrate !== false) buzz(pattern); }
   // Optional spoken cue. Additive only: the beeps stay the source of truth (iOS may keep speech silent).
@@ -4004,7 +4252,7 @@
       var fresh = now - timer.phaseEndsAt < 1000;
       if(timer.program){
         var ended = timer.program[timer.pIndex];
-        if(fresh){ if(ended.kind==="work"){ beep(880,220,0.1); timerBuzz([40,60,40]); } else { beep(440,220,0.1); timerBuzz(120); } }
+        if(fresh){ if(ended.kind==="work"){ timerTone("rest"); timerBuzz([40,60,40]); } else { timerTone("work"); timerBuzz(120); } }
         if(ended.kind==="work"){ timer.round += 1; setLogOfferWork(ended, timer.programMeta, now, timer.phaseEndsAt); }
         else if(timer.pIndex >= timer.program.length-1) setLogDismiss(); // program over on a rest: an older offer goes with it
         changed = true;
@@ -4022,8 +4270,8 @@
         timer.phaseEndsAt += timer.program[timer.pIndex].ms;
         continue;
       }
-      if(timer.phase==="work"){ timer.round += 1; if(fresh){ beep(880,220,0.1); timerBuzz([40,60,40]); } }
-      else if(fresh){ beep(440,220,0.1); timerBuzz(120); }
+      if(timer.phase==="work"){ timer.round += 1; if(fresh){ timerTone("rest"); timerBuzz([40,60,40]); } }
+      else if(fresh){ timerTone("work"); timerBuzz(120); }
       if(fresh) timerSpeak(timer.phase==="work" ? "Rest" : "Work");
       timer.phase = timer.phase==="work" ? "rest" : "work";
       timer.phaseEndsAt += phaseDurationMs(timer.phase);
@@ -4062,7 +4310,7 @@
     }
     timer.pIndex = to; timer.phase = prog[to].kind; timer.round = workPhasesBefore(to); timer.extraMs = 0;
     if(timer.running) timer.phaseEndsAt = now + prog[to].ms; else timer.remainingMs = prog[to].ms;
-    beep(520, 80, 0.05);
+    timerTone("skip");
     persistTimer(); renderTimer();
   }
   function timerAddMs(ms){
@@ -4152,7 +4400,7 @@
     var phaseChanged = syncTimer(now);
     var secs = Math.ceil(timerRemainingMs(now)/1000);
     if(phaseChanged) persistTimer();
-    else if(timer.running && secs!==timer.lastShownSec && secs>=1 && secs<=3){ beep(660,90,0.06); timerSpeak(String(secs)); }
+    else if(timer.running && secs!==timer.lastShownSec && secs>=1 && secs<=3){ timerTone("count"); timerSpeak(String(secs)); }
     if(phaseChanged || secs!==timer.lastShownSec) renderTimer();
   }
   function fmtClock(sec){
@@ -4637,6 +4885,9 @@
 
     buddyReact(result==="fall" ? "sheepish" : (outcome.leveledUpTo ? "surprised" : "stoked"));
     buzz(outcome.leveledUpTo ? [30,70,30,70,60] : (result==="fall" ? 10 : 18));
+    sfx(result==="flash" ? "flash" : result==="fall" ? "fall" : "send");
+    if(outcome.leveledUpTo) sfx("level", 0, 450);
+    if(outcome.newlyUnlocked.length) sfx("badge", 0, outcome.leveledUpTo ? 1500 : 600);
 
     if(session.workout){ workoutOnLog(session, attempt); render(); }
     showComposer(attempt);
@@ -4700,7 +4951,7 @@
   function showNextCelebration(){
     var c = celebrations.shift();
     if(!c){ celebrationOpen = false; return; }
-    celebrationOpen = true; buzz([30,50,60]);
+    celebrationOpen = true; buzz([30,50,60]); if(c.sound) sfx(c.sound);
     var cleanup = null;
     var box = document.createElement("div"); box.className = "cel-sheet";
     box.innerHTML = '<div class="cel-card" role="dialog" aria-modal="true" aria-label="'+escapeHtml(c.title)+'">'
@@ -4738,7 +4989,7 @@
     return CHARACTER_STAGES.some(function(s){ return s.minLevel===n; }) || ENVIRONMENTS.some(function(e){ return e.minLevel===n; });
   }
   function celebrateRoom(env){
-    celebrate({ kicker:"New gym unlocked", title:env.name, tag:state.level>=env.minLevel ? "Gym · Level "+env.minLevel : "Gym · Wall reward", stand:false,
+    celebrate({ sound:"unlock", kicker:"New gym unlocked", title:env.name, tag:state.level>=env.minLevel ? "Gym · Level "+env.minLevel : "Gym · Wall reward", stand:false,
       pic:'<img class="cel-photo" src="'+env.thumb+'" alt="">',
       text:"Your climber can train here now, and it brings five decorations of its own.", primary:"Take a look", secondary:"Not now",
       onPrimary:function(){ state.character.selectedEnvironmentId = env.id; saveState(); renderCharacterCard(); } });
@@ -4746,7 +4997,7 @@
   function celebrateGear(stage){
     var last = stage.props[stage.props.length-1];
     var pics = { pad:IMG.gear.crashPadUnfolded, holds:IMG.wall.r2_hold_yellow, plant:IMG.gear.pottedPlant, lights:IMG.wall.r2_lights };
-    celebrate({ kicker:"Level "+stage.minLevel+" reached", title:stage.gear.charAt(0).toUpperCase()+stage.gear.slice(1), tag:"New gear", stand:true,
+    celebrate({ sound:"unlock", kicker:"Level "+stage.minLevel+" reached", title:stage.gear.charAt(0).toUpperCase()+stage.gear.slice(1), tag:"New gear", stand:true,
       pic:'<img class="cel-item" src="'+(pics[last]||pics.pad)+'" alt="">',
       text:"It's set up in your room now.", primary:"Nice" });
   }
@@ -4776,10 +5027,12 @@
     resetTimer();
     updateWakeLock();
     switchView("session");
+    sfx("start");
   }
   function finishSession(){
     var s = getActiveSession();
     if(!s) return;
+    sfx("finish");
     flushPendingSaves();
     pauseTimer();
     setLogDismiss();
@@ -5371,7 +5624,7 @@
     }
     return out;
   }
-  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz }; // dev/tests.html only
+  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz, sfx:sfx, timerTone:timerTone, played:function(){ return sfxPlayed; }, last:function(){ return sfxLastId; }, hist:function(){ return sfxHist.slice(); }, ids:function(){ return Object.keys(SFX); }, music:function(){ return music ? music.id : null; } }; // dev/tests.html only
   if(window.__cruxTest) window.__cruxTimer = { compile:compileTimerConfig, norm:normTimerConfig, skip:timerSkip, add:timerAddMs, get:function(){ return timer; }, load:loadTimerProgram, next:timerNextText, counters:timerCounters, saved:function(){ return state.customTimers; } }; // dev/tests.html only
   function restProgram(sec, tag){ return [{ kind:"rest", label:"REST", ms:sec*1000, tag:tag||"" }]; }
 
@@ -6147,7 +6400,7 @@
     render();
     clearTimeout(buddyTimer); buddyTimer = null;
     setBuddy("logBuddy", "focused");
-    buzz(8);
+    buzz(8); sfx("undo");
     showToast("Removed");
   }
 
@@ -7141,7 +7394,7 @@
       var envId = selectedEnvironment().id;
       var byEnv = state.character.decorPositionsByEnv || (state.character.decorPositionsByEnv = {});
       var positions = byEnv[envId] || (byEnv[envId] = {});
-      positions[el.getAttribute("data-decor-id")] = { x:x, y:y };
+      positions[el.getAttribute("data-decor-id")] = { x:x, y:y }; sfx("decor");
       saveState();
     }
   });
@@ -7888,7 +8141,7 @@
             later(function(){
               show(IMG.wall.cl_pull); shadow.style.opacity = "0";
               var tp = performance.now(), landed = false;
-              function land(){ if(landed) return; landed = true; perchFinishRun(); }
+              function land(){ if(landed) return; landed = true; perchFinishRun(); sfx("drop"); }
               later(land, PULL + 250); // animation frames pause in the background, so a timer makes sure the pull always finishes
               run.phase = function(now){ if(landed) return;
                 var u = Math.min(1, (now-tp)/PULL), e = u<0.5 ? 2*u*u : 1 - Math.pow(-2*u+2, 2)/2;
@@ -7955,7 +8208,7 @@
     g.state = "armed"; g.targets = perchTargets(selectedEnvironment().id, perchSceneBox());
     perchPreload(function(){});
     if(!g.climb) document.getElementById("characterBody").style.transform = "translateY(-"+Math.round((document.getElementById("characterWander").offsetHeight||0)*0.02)+"px)"; // a small lift: picked up
-    buzz(12);
+    buzz(12); sfx("pick");
     perchAim();
   }
   function perchAbort(){
@@ -8304,7 +8557,7 @@
     if(c.restTimer){ clearTimeout(c.restTimer); c.restTimer = 0; climbTimerCount--; }
     if(prefersReducedMotion) return;
     climbTimerCount++;
-    c.restTimer = setTimeout(function(){ c.restTimer = 0; climbTimerCount--; if(homeClimb===c && c.mode==="wall" && !c.busy && !c.dragging) climbShowChalk(c); }, CLIMB_REST_MS);
+    c.restTimer = setTimeout(function(){ c.restTimer = 0; climbTimerCount--; if(homeClimb===c && c.mode==="wall" && !c.busy && !c.dragging){ climbShowChalk(c); sfx("chalk"); } }, CLIMB_REST_MS);
   }
   function climbShowStance(c, i){
     climbDisarmRest(c); c.mode = "wall"; c.idx = i; c.desired = i; c.goal = null; c.f = 0; c.busy = false; c.loadT0 = 0;
@@ -8325,7 +8578,7 @@
   function climbDrift(c, i, dir, pin){ if(!window.__cruxTest) return; climbDriftMax = Math.max(climbDriftMax, climbDist(climbDom(climbPinAnchor(c, i, dir)), pin)); }
   function climbStepTo(c, dir, p0){
     c.busy = true; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
-    function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); climbPump(c); }
+    function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); sfx("grab", c.idx); climbPump(c); }
     if(prefersReducedMotion){ landed(); return; }               // no swing: the new stance is placed directly
     climbAnim(c, CLIMB_TWEEN_MS*(1 - p0*0.5), function(t){ var p = p0 + (1-p0)*t; climbDraw(climbPreviewSpec(c, i, dir, p)); climbDrift(c, i, dir, pin); }, landed);
   }
@@ -8392,7 +8645,7 @@
     var from = climbScr(cur, [bb0.cx, bb0.cy]), maxX = Math.max(0, (g.W - 2*g.vis.x/100*g.W)/2 - g.boxW/2 - 6);
     var x1 = climbClamp(from[0], g.W/2 - maxX, g.W/2 + maxX), bb = CLIMB_A.J2.bb, shadow = document.getElementById("characterShadow");
     function land(){
-      if(c.landed) return; c.landed = true;
+      if(c.landed) return; c.landed = true; sfx("drop");
       if(prefersReducedMotion){ climbEnd(x1); return; }
       shadow.style.opacity = ""; climbDraw(climbFloorSpec(c, "L1", x1));
       climbLater(c, function(){ climbDraw(climbFloorSpec(c, "L2", x1)); climbLater(c, function(){ climbEnd(x1); }, 110); }, 90);
@@ -9223,7 +9476,7 @@
     var r = WALL_REWARDS[i], big = i % WALL_LEDGE===0, conf = "", w = wallInfo(), rest = w.map[w.days[i-1]]==="rest";
     if(big && !prefersReducedMotion){ var cols = ["var(--accent)","var(--flash)","var(--send)","var(--fall)","var(--wl-gold)","var(--wl-purple)"];
       for(var k=0;k<26;k++) conf += '<i style="background:'+cols[k%cols.length]+';--dx:'+Math.round(Math.random()*340-170)+'px;--dy:'+Math.round(Math.random()*260-60)+'px;--r:'+Math.round(Math.random()*700-350)+'deg;animation-delay:'+(Math.random()*0.2).toFixed(2)+'s"></i>'; }
-    buzz(big ? [40,60,40,60,90] : [25,40,45]);
+    buzz(big ? [40,60,40,60,90] : [25,40,45]); sfx(big ? "ledge" : "wallhold");
     wallSheet('<img class="wl-rays" src="'+IMG.wall.rays+'" alt=""><img class="wl-sparkle" src="'+IMG.wall.sparkle+'" alt=""><div class="wl-confetti">'+conf+'</div>'+
       '<div class="wl-kicker">'+(big ? "Ledge "+(i/WALL_LEDGE)+" · hold "+i : "Hold "+i+" unlocked")+'</div>'+
       '<div class="wl-prize'+(r.kind==="gym" ? " gym" : "")+'">'+(r.kind==="gym" ? "" : '<img class="wl-plinth" src="'+IMG.wall.r2_plinth+'" alt="">')+wallPic(r, true)+(rest ? '<span class="wl-restbuddy"><span class="wl-mvbox"><img src="'+climberFrame(IMG.wall.cl_rest)+'" alt=""></span></span>' : "")+'</div>'+
@@ -9494,6 +9747,12 @@
     beep(freq, Math.min(dur||60, 120), Math.min(vol||0.08, 0.12), true); gmBeeps++;
     return true;
   }
+  // SOUNDS: a made-in-code game sound (SFX ids); counts as one beep for the tests, gated exactly like gmBeep
+  function gmSfx(id, step){
+    if(!gmSoundOk()) return false;
+    gmBeeps++; sfxPlay("game", SFX_LEVEL.game, id, step);
+    return true;
+  }
   function gmBuzz(pattern){ if(state.settings.gameSound) buzz(pattern); }       // buzz() already skips reduced motion
 
   // -- pause on hidden (design doc 4.4): the round waits; a tap resumes it with the clock shifted --
@@ -9605,6 +9864,7 @@
     extra = extra || {};
     var rec = recordRound(state.games, id, { score:score, actions:extra.actions, extra:extra.extra });
     if(rec.counted){ state.games = rec.games; saveState(); }
+    if(rec.counted && rec.newBest) gmSfx("best");
     var f = gm && gm.frames;
     gm = null;
     var low = gmRestLow();   // no "Play again" in the last 10 s of rest
@@ -9813,7 +10073,7 @@
         });
         later(flightEnd+DY_LATCH_MS-60, function(){ gmSetSrc(img, f.idle[0]); });
         say(j.clean ? "Latched, clean" : "Latched", t, 900);
-        gmBeep(440+Math.min(g.run, 8)*28, 70, 0.08); gmBuzz(8);
+        gmSfx("latch", g.h); gmBuzz(8);
         gmSay("Latched. Height "+g.h+".");
       } else {
         host.style.transform = "translateY("+(-j.m*DY_PX).toFixed(1)+"px)";
@@ -9828,7 +10088,7 @@
         later(flightEnd+DY_FALL_MS-260, function(){ place(g.h); still(host, "transform", "none"); ensureLedges(); });
         later(flightEnd+DY_FALL_MS-80, function(){ gmSetSrc(img, f.idle[0]); });
         say(DY_LABEL[j.kind], t, 1000);
-        gmBeep(220, 90, 0.05);
+        gmSfx("dynodrop");
         gmSay((j.kind==="short" ? "Short" : "Over")+(h0>0 ? ". Down a ledge, height "+g.h+"." : ". Try again."));
       }
       gmHud(g.peak, "Height "+g.h+" · Best "+Math.max(g.peak, state.games.dyno.best));
@@ -10143,7 +10403,7 @@
         cell.querySelector(".rr-badge").textContent = "";
         cell.classList.remove("rr-pop"); void cell.offsetWidth; cell.classList.add("rr-pop");
         g.step++; pipsTo(g.step);
-        gmBeep(routeTone(g.step), 45, 0.06); gmBuzz(8);
+        gmSfx("routetap", g.step-1); gmBuzz(8);
         if(g.step>=g.N){
           g.score += g.N; g.done++; if(g.N>g.longest) g.longest = g.N;
           var wasMax = g.N===RR_MAX;
@@ -10152,7 +10412,7 @@
           pose(wasMax ? g.frames.flag[0] : g.frames.cheer[0]);
           label(wasMax ? "Top of the wall." : "Nice. Next route.");
           gmHud(g.score, lineText()); gmSay("Route complete. "+g.score+" points.");
-          [440, 554, 659].forEach(function(fq, i){ gmLater(function(){ gmBeep(fq, 80, 0.1); }, i*90); });
+          gmSfx("routedone");
         } else {
           inputLabel(); pose(reachFor(g.route[g.step]));
           gmSay("Good. "+g.step+" of "+g.N+".");
@@ -10166,7 +10426,7 @@
         gmSay("Not that one. Here is the route, next one is shorter.");
         label("Look, that route is gone");
         pose(g.frames.hit);
-        gmBeep(262, 90, 0.05);
+        gmSfx("routewrong");
         var wrong = cell;
         paint(true); wrong.setAttribute("data-state", "wrong"); pipsTo(0); barOn(true);
         gmHud(g.score, lineText());
@@ -10388,6 +10648,7 @@
         g.fallY = ty-SS_BLOCK_H; g.phase = "fall"; g.fallAt = now; g.streak = 0;
         var lost = g.n>0;
         if(lost) loseTier(now);
+        gmSfx("topple");
         say(lost ? "Toppled. Down a block" : "Missed. Next block", false);
         gmSay(lost ? "Toppled. Down one block, "+g.n+" left." : "Missed the tower. Next block.");
         hud(); gmBuzz(14); return;
@@ -10405,10 +10666,9 @@
       if(g.score>g.peak) g.peak = g.score; if(g.n>g.peakN) g.peakN = g.n;
       if(r.perfect){ g.perfects++; g.streak++; } else g.streak = 0;
       hud();
-      gmBeep(110, 70, 0.12);
+      gmSfx(r.perfect ? "perfect" : "stack", g.streak);
       if(r.perfect){
-        var fq = stackStreakFreq(g.streak);
-        gmLater(function(){ if(gm===g) gmBeep(fq, 60, 0.08); }, 75); gmBuzz(8);
+        gmBuzz(8);
         burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, false);
         say(g.streak>=2 ? "Perfect ×"+g.streak : "Perfect", true);
       } else say("Good", false);
@@ -10864,8 +11124,7 @@
     }
     function onHit(i, lane){
       g.peak = g.st.peak; g.bestRun = g.st.bestRun; g.shown[i] = performance.now();
-      var fq = 440+lane*70+Math.min(g.st.streak, 8)*8;
-      gmLater(function(){ if(gm===g){ gmBeep(fq, 50, 0.08); gmBuzz(8); } }, 30);
+      gmLater(function(){ if(gm===g){ gmSfx("runhit", g.st.streak); gmBuzz(8); } }, 30);
       var tok = pose(lane===0 ? g.frames.reachL : lane===2 ? g.frames.reachR : g.frames.pull, 380);
       lean(lane);
       gmLater(function(){ if(gm===g && g.pose===tok) lean(1); }, 200);
@@ -10874,7 +11133,7 @@
     }
     function onSlip(why, noteIdx){
       if(noteIdx!=null && noteIdx>=0) g.shown[noteIdx] = performance.now();
-      gmLater(function(){ if(gm===g) gmBeep(250, 70, 0.05); }, 30);
+      gmLater(function(){ if(gm===g) gmSfx("slip"); }, 30);
       pose(g.frames.hit, 420); lean(1);
       climber.style.setProperty("--ry", "22px");
       gmLater(function(){ if(gm===g) climber.style.setProperty("--ry", "0px"); }, 300);
@@ -11008,6 +11267,7 @@
     renderGamesMenu();
     gamesWatch();
     if(!gmWatchId) gmWatchId = setInterval(gamesWatch, 250);
+    musicSync();
   }
   // Leaving a round by hand keeps what you scored, unless it is paused and never resumed (that records nothing).
   function gmBankRound(){
@@ -11024,6 +11284,7 @@
     var finish = function(){ gmCloseTimer = null; o.classList.remove("gm-closing"); o.hidden = true; gmEl("gmStage").innerHTML = ""; };
     if(now===true || prefersReducedMotion){ finish(); }
     else { o.classList.add("gm-closing"); gmCloseTimer = setTimeout(finish, 110); }
+    musicSync();
     if(gmOpener && gmOpener.focus && gmOpener.isConnected && !gmOpener.hidden){ try{ gmOpener.focus({ preventScroll:true }); }catch(e){} }
     gmOpener = null; gmFromRest = false;
   }
@@ -11281,6 +11542,7 @@
     var slot = btn.getAttribute("data-outfit-slot");
     if(!slot || OUTFIT_SLOTS.indexOf(slot)<0) return;
     state.character.outfit[slot] = btn.getAttribute("data-outfit-item") || null;
+    sfx("equip");
     saveState();
     outfitRefresh();
     renderCustomizeModal();
@@ -11296,6 +11558,7 @@
     var on = state.character.decorations||[];
     var idx = on.indexOf(id);
     if(idx>-1) on.splice(idx,1); else on.push(id);
+    sfx(idx>-1 ? "undo" : "decor");
     state.character.decorations = on;
     saveState();
     renderCharacterCard();
@@ -11426,6 +11689,7 @@
       saveState();
       renderSettingsModal();
       if(key==="timerSetLog") renderTimer();
+      if(key==="music") musicSync();
       if(key==="devRoomLab") renderRoomLab();
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
     });
@@ -11437,7 +11701,7 @@
     saveState();
   });
   document.getElementById("timerTestSound").addEventListener("click", function(){
-    beep(880,220,0.1); timerBuzz([40,60,40]); timerSpeak("Work");
+    timerTone("work"); timerBuzz([40,60,40]); timerSpeak("Work");
   });
 
   document.getElementById("startBtn").addEventListener("click", function(){

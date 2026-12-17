@@ -221,6 +221,22 @@ A small, optional play area for rest times, using the player's own climber. Remo
   focus to the game's card, Tab is trapped inside the sheet; the whole sound row toggles and states On/Off in words. The end screen puts Play again first.
 - **Reduced motion:** every game has a still variant (Dyno: flat bar, no wobble; Wall Run: fixed rows and fuse bar; bar instead of ring scale elsewhere, no scroll, crossfades <= 120 ms).
 
+## Sounds (2026-12-17)
+
+Every sound is made in code with Web Audio (the `SOUNDS BEGIN/END` block next to `beep()` in `crux.html`): no audio files, nothing
+to upload before publishing, works offline, no licence. They were designed and play-tested in a separate page, the "Crux sound lab"
+(a private Artifact the owner listens to; source kept outside this repo), and the owner picked which to keep. The `SFX` ids match the lab's cards.
+- **Groups:** `timerTone(kind)` (work bell, rest gong, wood 3-2-1, skip; follows `timerVolume`, 0 = no sound, marks `lastTimerBeepAt`);
+  `sfx(id)` app sounds (logging, celebrations, Home, Customize; `settings.appSound`, default on); `gmSfx(id)` game sounds
+  (`settings.gameSound` via `gmSoundOk`, counts as one beep for the tests); music `musicSync()` (`settings.music`, default off, only while
+  Play or Customize is open, ducked near timer beeps). One compressor and a small reverb; levels in `SFX_LEVEL`.
+- **Timer meaning:** the work bell plays when work starts, the rest gong when rest starts (the old beeps were 440 Hz for work and 880 Hz for rest).
+  `beep()` is unchanged and still used by the retired Reach Timer and the timer volume test.
+- **Rules:** app sounds never play within 350 ms of a timer sound or in the last 3.5 s of a running phase (`timerQuietNow`). Game notes sit in
+  C major pentatonic from C6 up, away from the timer's pitches. Every new gain node starts with `.value` set low (`sfxEnv`), or it clicks.
+- **Adding a sound:** add it to `SFX`, call `sfx("id")` (or `gmSfx`), and try it in the lab first if the owner wants to hear options.
+- **Tests:** "Sounds:" block in `dev/tests.html` (defaults and migration, every id plays, logging sounds, App sounds off, timer volume 0, music only in Play/Customize).
+
 ## Home perch (2026-10-16)
 
 Press and hold the Home climber, drag to a decoration, let go: he travels there and perches. All in the `HOME PERCH` block in `crux.html`.
@@ -387,7 +403,7 @@ only), and a runner that steps through a workout inside a normal session. The co
 Built on the timestamp engine and `loadTimerProgram()`; free mode (no program) is unchanged apart from the small "Next:" line.
 - **Builder:** `compileTimerConfig(cfg)` turns `{work,reps,repRest,sets,setRest,leadIn}` into a phase list (GET READY lead-in is phase 0, set rest replaces rep rest, no trailing rest, tags "REP r/R · SET s/S"). Loaded with `meta {kind:"custom"}`; `timerProgramDoneHook` ignores custom. Only the Reset *button* keeps a custom program (`resetTimer({keepCustom:true})`); every other caller clears it.
 - **Controls:** `timerSkip(dir)` and `timerAddMs(15000)` work on programs only (custom and workout steps); `timer.extraMs` tracks +15s so Back and the progress bar stay right. Skipping past the end uses the same `finishTimerProgram()` as a natural end.
-- **Sound:** `settings.timerVolume` (70 = original loudness), `timerVibrate`, `timerVoice`. Timer-only: games use `gmBeep`/`gmBuzz` and are not affected. Beeps stay the source of truth; speech is additive.
+- **Sound:** `settings.timerVolume` (70 = original loudness), `timerVibrate`, `timerVoice`. Timer-only: games use `gmSfx`/`gmBuzz` and are not affected. The tones themselves are `timerTone()` (see Sounds). Beeps stay the source of truth; speech is additive.
 - **Full screen:** `timer-full` CSS overlay on `#timerCard` (no Fullscreen API). Escape/Exit leaves; it also leaves when the session view hides.
 - **Saved timers:** `state.customTimers` (cap 30, normalised by `normCustomTimers()`); pinned ones are chips at the start of `#presets` in Simple and Advanced, the builder and save/rename/delete are Advanced only. Reset progress keeps them; Reset all data clears them. `planFor()` never reads them.
 - **Per-set log:** see the Workouts section above. Off by default, Advanced only.
