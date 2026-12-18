@@ -196,16 +196,24 @@ A small, optional play area for rest times, using the player's own climber. Remo
      sequence; tap a hold's lane as it reaches the climber's hands, each hit plays the next note of a pentatonic tune (same C-major-pentatonic-from-C6 as the game sounds).
      **Difficulty** is a segmented control injected into the shell's intro (`wrIntroSeg`, via the def's `intro` getter; the shell has no hook): Easy = 3 lanes, Normal = 4
      (default), Hard = 5. Choice saved in `state.games.wallRun.lanes` (3..5, else 4, clamped in `gamesNormalize`). Score is still peak height; `best` is the overall best, and
-     `bestL3/bestL4/bestL5` (flat fields, Math.max extras) are the best per difficulty. Pacing per lane count (`WR_MODES`, start -> top speed at 25 s then a plateau):
+     `bestL3/bestL4/bestL5` (flat fields, Math.max extras) are the best per difficulty. Pacing per lane count (`WR_MODES`, **progressive difficulty, 2026-12-18: one linear ramp over the whole 45 s round, no plateau**, `WR_RAMP_MS` = 45 s; past 45 s the end values hold):
      window early/late 360/260 -> 270/160 (430 ms) Easy, 350/250 -> 260/140 (400 ms) Normal, 330/230 -> 210/110 (320 ms) Hard (the only level under 400 ms; never under ~300);
-     a hold is on the wall 2.1 -> 1.0 / 2.0 -> 0.9 / 1.85 -> 0.85 s (>= 580 ms of sight before its window); mean gap 1000 -> 480 / 950 -> 420 / 860 -> 340 ms with doubles and
-     short runs (2-4 holds); floors by lane distance (280/340/420/470/510 ms), same lane <= 3 in a row, next-door lanes preferred. A hit climbs one move; a miss, a late tap or a
+     a hold is on the wall 2.1 -> 0.95 / 2.0 -> 0.86 / 1.85 -> 0.80 s (>= 590 ms of sight before its window); mean gap 1000 -> 440 / 950 -> 380 / 860 -> 300 ms. The pattern mix tightens
+     with the same clock (`wallMix(u)`, u 0..1): quick runs of 2-4 holds start at 8 % per hold and reach 46 %, short cells (doubles) 20 % -> 60 % of gaps, long lane jumps (weight 0.7 -> 2.0 for
+     2 lanes, 0.4 -> 1.6 for 3+) rise while next-door lanes (2 -> 1.4) and same-lane repeats (1 -> 0.7) fall; runs reach 4 holds only after 40 % of the round. **Five levels** of 9 s (`wallLevel(t)`, 0..4,
+     shown as "Level 1..5"): a plaque with five pips top right (`#wrLvl`), the iron hands bar's lamp glow brightens (`.wr-line[data-lv]`), a short cheer ("Level 3 / Rolling", `SFX.wrlevel` rising
+     marimba, `#wrCheer`, shown static in reduced motion) at each new level, and the music steps up with it (see Music). Floors by lane distance (280/340/420/470/510 ms), same lane <= 3 in a row, next-door lanes preferred. A hit climbs one move; a miss, a late tap or a
      stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on; the slip sound is a soft thud). Keys: 1..N, A S D F G, arrows at 3 (left, up/down, right) and 4 lanes.
-     Lanes are laid out inline (left %), pads 56 px, the pads under the climber are dimmed. Reduced motion: next three holds in fixed rows with a fuse bar (any lane count).
+     Lanes are laid out inline (left %), pads 56 px, the pads under the climber are dimmed.
+     **Look (2026-12-18, "stylize the games to match the characters and backgrounds"):** the stage is the player's painted gym (`.gm-painted`); each lane is a dark timber rail (`.wr-rail`) bolted to it with
+     chalk streaks, scrolling bolt heads and a wood grain; the hands line is an iron bar with bolt heads and a warm lamp glow; the falling pieces are **real painted holds**, one per lane, so a lane is readable
+     from its hold alone: red jug, yellow, blue pyramid, green jug, purple sloper (`WR_HOLD_ART` = `r2_hold_red`, `r2_hold_yellow`, `r2_hold_blue`, `h2_jug`, `h2_sloper`), registered with `gmArtRegister` into the new
+     GAME_ART slots `wr.hold0..4` (the generic `wr.hold` stays a plain default); the live hold glows warm, a hit pops with a chalk puff and a warm glow, a miss greys with a cream X; pads are 56 px round wooden
+     buttons that sink when pressed; labels are cream Bebas Neue with a dark outline. **No new image files** (all five holds already have uploaded blob ids). Reduced motion: next three holds in fixed rows with a fuse bar (any lane count).
      **Music:** a code-made backing loop (Am-F-C-G pad and bass, marimba arpeggio and hats that come in as the wall speeds up; 88 / 104 / 120 bpm by difficulty) lives in Wall Run's own region
-     (`wrMusicStart/Stop`), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.gameSound` on
+     (`wrMusicStart/Stop`; **tiers:** the layers come in by level, 2 hats / 3 marimba arpeggio / 4 woodblock / 5 pulsing bass and a high shimmer, and the tempo steps +3.5 % per level, the beat grid re-based so it stays continuous), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.gameSound` on
      (the app-wide Music switch is off by default and does not matter here, owner asked for Wall Run music); silent in the last 3.5 s of a timer phase, ducked near timer beeps, silent when paused or hidden, stops with the round.
-     `{best, plays, longestRun, lanes, bestL3, bestL4, bestL5}`. Bot: `node dev/wallrun-bot.js` (per difficulty).
+     `{best, plays, longestRun, lanes, bestL3, bestL4, bestL5}`. Bot: `node dev/wallrun-bot.js [seeds] [path to an older crux.html]` (per difficulty; hit rate by level L1..L5, falls level after level, e.g. Normal average 94/93/91/88/85 %, Hard average 93/91/89/85/81 %, Hard beginner 80 -> 67 %; the old build plateaued from L4 on).
   Retired: Reach Timer is off the menu (unregistered; its pure rules, `GAME_ART` slots and saved `reachTimer` data are kept). Hold Hop is
   retired (saved `holdHop` kept). Chalk Rhythm is cut (code, `.cr-` CSS, art slots, tests); its saved `chalkRhythm` data and the legacy
   `chalkUp` key are kept (gamesNormalize keeps unknown ids; the one-time `_meta.chalkMigrated` copy is unchanged).
@@ -217,7 +225,7 @@ A small, optional play area for rest times, using the player's own climber. Remo
   Math.max), `gmBeep`/`gmBuzz` (setting `settings.gameSound`, silent in the last 3 s of a rest), `gmPause`/`gmResume`, `gamesWatch` (rest
   hand-off), `GAME_ART` slots with `gmArt`/`gmArtRegister`.
 - **GAME_ART slots** (each draws as a plain shape with `src:null`; set `src` through `gmArtRegister(slot, file, blobId)` to swap in a PNG
-  without touching game logic): `ss.ledge ss.block ss.flag`, `rr.hold rr.ring`, `dy.ledge dy.hold`, `wr.hold`, `rt.hold rt.ghost` (retired),
+  without touching game logic): `ss.ledge ss.block ss.flag`, `rr.hold rr.ring`, `dy.ledge dy.hold`, `wr.hold` (`wr.hold0..4` are registered painted holds), `rt.hold rt.ghost` (retired),
   `ui.perfect ui.good ui.best ui.summit`, `card.dyno card.routeRead card.summitStack card.wallRun` (`card.reachTimer` kept).
 - **Adding a game:** (1) add a region `/* ==== myGame BEGIN/END ==== */` after the last one inside the GAMES block, with its pure rules
   between `/*MYGAME-PURE-BEGIN*/` and `-END*/`; (2) CSS under its own prefix after `.gm-art-img`; (3) `gmRegister({...})` with a fresh
