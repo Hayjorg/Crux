@@ -197,8 +197,8 @@ A small, optional play area for rest times, using the player's own climber. Remo
      **Difficulty** is a segmented control injected into the shell's intro (`wrIntroSeg`, via the def's `intro` getter; the shell has no hook): Easy = 3 lanes, Normal = 4
      (default), Hard = 5. Choice saved in `state.games.wallRun.lanes` (3..5, else 4, clamped in `gamesNormalize`). Score is still peak height; `best` is the overall best, and
      `bestL3/bestL4/bestL5` (flat fields, Math.max extras) are the best per difficulty. Pacing per lane count (`WR_MODES`, **progressive difficulty, 2026-12-18: one linear ramp over the whole 45 s round, no plateau**, `WR_RAMP_MS` = 45 s; past 45 s the end values hold):
-     window early/late 360/260 -> 270/160 (430 ms) Easy, 350/250 -> 260/140 (400 ms) Normal, 330/230 -> 210/110 (320 ms) Hard (the only level under 400 ms; never under ~300);
-     a hold is on the wall 2.1 -> 0.95 / 2.0 -> 0.86 / 1.85 -> 0.80 s (>= 590 ms of sight before its window); mean gap 1000 -> 440 / 950 -> 380 / 860 -> 300 ms. The pattern mix tightens
+     window early/late 360/260 -> 270/160 (430 ms) Easy, 350/250 -> 260/140 (400 ms) Normal, 330/230 -> 200/100 (300 ms) Hard (the only level under 400 ms; never under ~300);
+     a hold is on the wall 2.1 -> 0.95 / 2.0 -> 0.86 / 1.85 -> 0.80 s (>= 590 ms of sight before its window); mean gap 1000 -> 440 / 950 -> 380 / 860 -> 250 ms. The pattern mix tightens
      with the same clock (`wallMix(u)`, u 0..1): quick runs of 2-4 holds start at 8 % per hold and reach 46 %, short cells (doubles) 20 % -> 60 % of gaps, long lane jumps (weight 0.7 -> 2.0 for
      2 lanes, 0.4 -> 1.6 for 3+) rise while next-door lanes (2 -> 1.4) and same-lane repeats (1 -> 0.7) fall; runs reach 4 holds only after 40 % of the round. **Five levels** of 9 s (`wallLevel(t)`, 0..4,
      shown as "Level 1..5"): a plaque with five pips top right (`#wrLvl`), the iron hands bar's lamp glow brightens (`.wr-line[data-lv]`), a short cheer ("Level 3 / Rolling", `SFX.wrlevel` rising
