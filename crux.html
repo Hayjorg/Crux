@@ -1120,7 +1120,7 @@
     background-position:0 var(--wy);transition:background-position .18s cubic-bezier(.2,.8,.2,1);}
   .wr-div{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed color-mix(in srgb, var(--text) 16%, transparent);pointer-events:none;}
   .wr-div-1{left:33.333%;} .wr-div-2{left:66.666%;}
-  .wr-line{position:absolute;left:0;right:0;top:245px;height:0;border-top:3px solid color-mix(in srgb, var(--accent) 55%, transparent);pointer-events:none;}
+  .wr-line{position:absolute;left:0;right:0;top:203px;height:0;border-top:3px solid color-mix(in srgb, var(--accent) 55%, transparent);pointer-events:none;}
   .wr-holds{position:absolute;inset:0;pointer-events:none;}
   .wr-hold{position:absolute;top:0;width:64px;height:64px;opacity:0;will-change:transform;}
   .wr-hold[data-lane="0"]{left:calc(16.667% - 32px);} .wr-hold[data-lane="1"]{left:calc(50% - 32px);} .wr-hold[data-lane="2"]{left:calc(83.333% - 32px);}
@@ -1136,7 +1136,8 @@
   .wr-hold[data-state="miss"] .wr-x{opacity:1;}
   .wr-fuse{position:absolute;left:6px;right:6px;bottom:-12px;height:5px;border-radius:3px;overflow:hidden;opacity:0;background:color-mix(in srgb, var(--text) 14%, transparent);}
   .wr-fuse i{display:block;height:100%;background:var(--accent);transform-origin:left center;}
-  .wr-climber{width:84px;height:126px;left:50%;margin-left:-42px;bottom:8px;z-index:1;
+  /* bottom 50px: his soles (87.4% of the 126 px box) end just above the 56 px tap pads, so the middle pad's "M" stays readable */
+  .wr-climber{width:84px;height:126px;left:50%;margin-left:-42px;bottom:50px;z-index:1;
     transform:translate(var(--rx, 0px), var(--ry, 0px));transition:transform .2s cubic-bezier(.2,.8,.2,1);}
   .wr-lane{position:absolute;top:0;bottom:0;width:33.333%;z-index:2;border:0;padding:0;cursor:pointer;background:transparent;color:var(--text);
     touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden;}
@@ -1150,7 +1151,7 @@
     border:2px solid color-mix(in srgb, var(--text) 25%, transparent);background:color-mix(in srgb, var(--surface) 70%, transparent);}
   .wr-lane-1 .wr-pad{bottom:8px;opacity:0.55;}
   .wr-pad b{font-family:"Bebas Neue",sans-serif;font-size:24px;font-weight:400;line-height:1;}
-  .wr-slip{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:5px 14px;border-radius:16px;z-index:3;pointer-events:none;
+  .wr-slip{position:absolute;left:50%;top:64px;transform:translateX(-50%);white-space:nowrap;padding:5px 14px;border-radius:16px;z-index:3;pointer-events:none;
     font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:0.04em;color:var(--text);background:var(--surface);border:2px solid var(--text-dim);opacity:0;}
   .wr-slip-on{opacity:1;animation:wr-slip .7s ease-out both;}
   .wr-run{position:absolute;left:8px;top:8px;display:flex;align-items:baseline;gap:5px;padding:3px 11px;border-radius:14px;z-index:3;pointer-events:none;
@@ -11031,6 +11032,9 @@
   var SS_WORLD_W = 360, SS_CENTER = SS_WORLD_W/2, SS_TRAVEL = SS_BASE/2;       // the slider's centre sweeps SS_CENTER +- 160
   var SS_ROUND_MS = 45000, SS_BLOCK_H = 28, SS_DROP_MS = 170, SS_FALL_MS = 380, SS_RISE = 118, SS_CLIMBER_H = 90;
   var SS_HOP_MS = 240, SS_ENTER_MS = 140, SS_SQUASH_MS = 190, SS_FLAG_H = 54;
+  // Every climber frame is a 640x960 canvas whose soles end at 87.4% of its height (measured from the art), so the 90 px box
+  // has ~11 px of empty canvas under the feet. Sinking the box by that much puts the soles on the block, not floating above it.
+  var SS_FOOT = Math.round(SS_CLIMBER_H*(1-0.874));
   // crossing time (edge to edge of the 320 lane) for block number n (1-based): a straight ramp, then a plateau
   function stackCross(n){ n = Math.max(1, Math.floor(Number(n))||1); return Math.max(SS_CROSS_END, SS_CROSS_START-(n-1)*SS_CROSS_STEP); }
   // what a drop does. n = number of the block being dropped, prev = width of the block below, err = signed centre offset (px).
@@ -11131,7 +11135,7 @@
     g.ph = g.rnd(); g.side = g.rnd()<0.5 ? -1 : 1; g.blockT0 = g.t0; g.lastF = g.t0;
     function topY(){ return ground - g.n*SS_BLOCK_H; }
     function mkBlock(w){ var b = gmArt("ss.block"); b.classList.add("ss-blk"); b.style.width = w+"px"; b.style.height = SS_BLOCK_H+"px"; return b; }
-    function climberTop(n){ return ground - n*SS_BLOCK_H - SS_CLIMBER_H; }
+    function climberTop(n){ return ground - n*SS_BLOCK_H - SS_CLIMBER_H + SS_FOOT; }
     function setClimber(x, y){ g.cx = x; g.cy = y; climber.style.transform = "translate3d("+x+"px,"+y+"px,0)"; }
     function putFlag(){
       var fx = g.topC + Math.min(g.topW/2 - 12, 44);
@@ -11284,7 +11288,7 @@
         setClimber(hx, hy);
         if(u>=1) g.hop = null;
       }
-      // the climber: step / jump / land on a stack, the summit flag after 20, otherwise idle
+      // the climber: step / jump / land on a stack, the summit flag from SS_SUMMIT blocks, otherwise idle
       var key = stackPose(now-g.poseAt, g.n), src;
       if(key==="jump") src = f.jump[0]; else if(key==="land") src = f.hit; else if(key==="step") src = f.step[g.n % f.step.length];
       else if(key==="flag") src = f.flag[Math.floor(now/600) % f.flag.length]; else src = f.idle[0];
@@ -11305,7 +11309,7 @@
   }
   if(window.__cruxTest) Object.assign(window.__cruxGames, { stackCross:stackCross, stackDrop:stackDrop, stackWidth:stackWidth, stackWindowMs:stackWindowMs, stackPos:stackPos, stackPose:stackPose, stackScore:stackScore,
       stackDropEase:stackDropEase, stackFallY:stackFallY, stackSquash:stackSquash, stackInputTime:stackInputTime, stackStreakFreq:stackStreakFreq,
-      stackConst:{ base:SS_BASE, floor:SS_FLOOR, perfectPx:SS_PERFECT_PX, regain:SS_REGAIN, center:SS_CENTER, travel:SS_TRAVEL, roundMs:SS_ROUND_MS, summit:SS_SUMMIT, learn:SS_LEARN_BLOCKS, crossEnd:SS_CROSS_END, dropMs:SS_DROP_MS, fallMs:SS_FALL_MS, enterMs:SS_ENTER_MS } });
+      stackConst:{ base:SS_BASE, floor:SS_FLOOR, perfectPx:SS_PERFECT_PX, regain:SS_REGAIN, center:SS_CENTER, travel:SS_TRAVEL, roundMs:SS_ROUND_MS, summit:SS_SUMMIT, learn:SS_LEARN_BLOCKS, crossEnd:SS_CROSS_END, dropMs:SS_DROP_MS, fallMs:SS_FALL_MS, enterMs:SS_ENTER_MS, foot:SS_FOOT } });
   /* ==== summitStack END ==== */
   /* ==== reachTimer BEGIN (T4: reachTimer* functions, .rt- CSS, gmRegister({id:"reachTimer", ...})) ==== */
   // Reach Timer (design doc 2.4): one telegraphed target at a time on the left or right half; tap that half before it times out.
@@ -11632,7 +11636,7 @@
     var g = gmBegin("wallRun", f, { notes:null, st:wallNew(), lo:0, peak:0, bestRun:0, taps:0, pose:0, lastSec:-1, shown:{} });
     g.notes = wallNotes(g.seed);
     var els = [].slice.call(gmEl("wrHolds").children), laneEls = keys.map(function(c){ return gmEl("wr"+c); });
-    var STAGE_H = 352, LINE_Y = 214, TOP_Y = -64;     // a hold's top edge: from TOP_Y to LINE_Y (its middle meets the climber's hands)
+    var STAGE_H = 352, LINE_Y = 172, TOP_Y = -64;     // a hold's top edge: from TOP_Y to LINE_Y (its middle meets the climber's hands; the climber and .wr-line sit 42 px higher than they used to, so the pads stay clear)
     var rowY = [LINE_Y, LINE_Y-78, LINE_Y-150];       // reduced motion: the next three holds wait in fixed rows
     function attr(el, name, v){ if(el.getAttribute(name)!==v) el.setAttribute(name, v); }
     function paintHeight(){
