@@ -1057,6 +1057,9 @@
   .ss-cam{position:absolute;inset:0;will-change:transform;}
   .ss-blk{position:absolute;display:block;}
   .ss-slider{position:absolute;left:0;top:0;will-change:transform,opacity;}
+  .ss-debris{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity;z-index:1;}
+  .ss-zone{position:absolute;height:5px;margin-top:-1px;border-radius:3px;background:var(--send);opacity:.5;pointer-events:none;z-index:1;transition:left .18s ease, width .18s ease, background-color .25s ease, opacity .25s ease;}
+  .ss-zone.warn{background:var(--fall);opacity:.75;}
   .ss-chunk{opacity:0.9;transition:transform .7s cubic-bezier(.5,0,.9,.6), opacity .7s ease-in;}
   .ss-chunk.go{opacity:0;}
   .ss-tap{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
@@ -1089,6 +1092,7 @@
   .ss-label .gm-art{width:20px !important;height:20px !important;}
   @media (prefers-reduced-motion: reduce){
     .ss-chunk{transition:opacity .3s linear;}
+    .ss-zone{transition:none;}
     .ss-flag.up .ss-pole, .ss-flag.up .ss-pennant{animation:none;}
     .ss-ring, .ss-spark, .ss-glint, .ss-dust{display:none;}
     .ss-label.pop span{animation:none;}
@@ -11131,43 +11135,96 @@
   // (a "miss"), and a topple costs the top tier (score is the round's peak, so no fail screen, nothing is ever lost for good).
   // Geometry is in "logical px" of a 360-wide world (a 320 px block is 100%); the world is scaled to the stage.
   /*STACK-PURE-BEGIN*/
-  var SS_BASE = 320, SS_FLOOR = 0.30*SS_BASE, SS_PERFECT_PX = 6, SS_REGAIN = 0.08*SS_BASE, SS_LEARN_BLOCKS = 3, SS_SUMMIT = 30;
-  var SS_CROSS_START = 2400, SS_CROSS_END = 1350, SS_CROSS_STEP = 50;          // 1350 ms at the 96 px floor = a 405 ms window
+  var SS_BASE = 320, SS_FLOOR = 0.36*SS_BASE, SS_PERFECT_PX = 6, SS_REGAIN = 0.06*SS_BASE, SS_LEARN_BLOCKS = 3, SS_SUMMIT = 30;
+  var SS_SNAP_FRAC = 0.12, SS_TAPER = 10, SS_GRIP = 0.45;                      // a sloppy drop chips off <= 12 % of the block below and every non-perfect block is 10 px narrower; a joint holds while the load is within 45 % of the support half-width of its centre (rounded edges, a block teeters before it reaches the corner)
+  var SS_CROSS_START = 1800, SS_CROSS_END = 1100, SS_CROSS_STEP = 60;          // edge to edge in ms; the ramp ends at block 13
+  var SS_SURGE_FROM = 8, SS_SURGE_STEP = 0.0125, SS_SURGE_MAX = 0.10;          // from block 9 the slider rushes the middle and lingers at the edges
   var SS_WORLD_W = 360, SS_CENTER = SS_WORLD_W/2, SS_TRAVEL = SS_BASE/2;       // the slider's centre sweeps SS_CENTER +- 160
   var SS_ROUND_MS = 45000, SS_BLOCK_H = 28, SS_DROP_MS = 170, SS_FALL_MS = 380, SS_RISE = 118, SS_CLIMBER_H = 90;
   var SS_HOP_MS = 240, SS_ENTER_MS = 140, SS_SQUASH_MS = 190, SS_FLAG_H = 54;
+  var SS_TIP_MS = 420, SS_TOPPLE_MS = 1220, SS_TOPPLE_HOLD = 700;              // a toppling tower creaks 420 ms, then goes; the next block waits 700 ms
   // Every climber frame is a 640x960 canvas whose soles end at 87.4% of its height (measured from the art), so the 90 px box
   // has ~11 px of empty canvas under the feet. Sinking the box by that much puts the soles on the block, not floating above it.
   var SS_FOOT = Math.round(SS_CLIMBER_H*(1-0.874));
   // crossing time (edge to edge of the 320 lane) for block number n (1-based): a straight ramp, then a plateau
   function stackCross(n){ n = Math.max(1, Math.floor(Number(n))||1); return Math.max(SS_CROSS_END, SS_CROSS_START-(n-1)*SS_CROSS_STEP); }
-  // what a drop does. n = number of the block being dropped, prev = width of the block below, err = signed centre offset (px).
-  // Returns { miss, perfect, width, shift, over }: shift = new centre minus the block below's centre; over = px of the dropped
-  // block that fell off (always prev - width, on the far side from the tower's centre).
-  // Rules: centre more than half a width off the tower topples (miss). Within 6 px is Perfect (regain). Otherwise the overhang is
-  // trimmed; the result never goes under the 30 % floor, and at the floor the block keeps the dropped block's inner edge so the
-  // picture and the numbers agree (no phantom chunk, the block never hangs further than its own centre allows).
-  function stackDrop(n, prev, err){
+  // surge strength for block n: 0 for the first 8 blocks, then up to 0.10 (the slider is up to 1.31x faster through the middle)
+  function stackSurge(n){ n = Math.max(1, Math.floor(Number(n))||1); return Math.max(0, Math.min(SS_SURGE_MAX, (n-SS_SURGE_FROM)*SS_SURGE_STEP)); }
+  // One block, judged on its own against the block below (width prev). err = signed centre offset (px).
+  // Perfect (within 6 px) snaps on and regains 6 % of the base width. Any other block (after the 3 learn blocks) is 10 px narrower than the one below, and a sloppy drop is "chipped": the outer part of the overhang breaks off, but only up to
+  // 12 % of prev (and never below the width floor); any overhang beyond that STAYS, so the block sits off-centre and loads the tower
+  // (see stackBalance). The first 3 blocks are forgiven (snapped on). miss = the block's centre is past the edge of the block below.
+  function stackShape(n, prev, err){
     n = Math.max(1, Math.floor(Number(n))||1);
     prev = Number(prev); if(!isFinite(prev)) prev = SS_BASE; prev = Math.max(SS_FLOOR, Math.min(SS_BASE, prev));
     err = Number(err); if(!isFinite(err)) err = 0;
     var a = Math.abs(err), sign = err<0 ? -1 : 1;
-    if(a>=prev/2) return { miss:true, perfect:false, width:0, shift:0, over:0 };      // centre of mass off the tower: it topples
     if(a<=SS_PERFECT_PX) return { miss:false, perfect:true, width:Math.min(SS_BASE, prev+SS_REGAIN), shift:0, over:0 };
-    if(n<=SS_LEARN_BLOCKS) return { miss:false, perfect:false, width:prev, shift:0, over:0 };   // learn blocks: forgiven, snapped on
-    var width = Math.max(prev-a, SS_FLOOR), over = prev-width;
-    return { miss:false, perfect:false, width:width, shift:err-sign*over/2, over:over };
+    if(n<=SS_LEARN_BLOCKS) return { miss:a>=prev/2*SS_GRIP, perfect:false, width:prev, shift:0, over:0 };
+    var chip = Math.max(0, Math.min(a, SS_SNAP_FRAC*prev, prev-SS_FLOOR)); if(chip<1e-9) chip = 0;
+    var shift = err-sign*chip/2;
+    return { miss:Math.abs(shift)>=prev/2*SS_GRIP, perfect:false, width:Math.max(SS_FLOOR, prev-chip-SS_TAPER), shift:shift, over:chip };
+  }
+  // the single-block verdict (a miss has no block: width, shift and over are 0)
+  function stackDrop(n, prev, err){
+    var r = stackShape(n, prev, err);
+    return r.miss ? { miss:true, perfect:false, width:0, shift:0, over:0 } : r;
   }
   function stackWidth(n, prev, err){ return stackDrop(n, prev, err).width; }
-  // time the whole block takes to cross its own width (the reaction window), in ms
-  function stackWindowMs(n, width){ width = Math.max(0, Number(width)||0); return width*stackCross(n)/SS_BASE; }
+  // Stability of a tower. list = [{c, w}] from the ground ledge (index 0, always stable) up. Blocks are the same height and density, so mass is
+  // proportional to width. For every block i: the centre of mass of i and everything above it must lie within the grip zone of the block below
+  // (the middle 45 % of its half-span each way, SS_GRIP: the edges are rounded and a block teeters before its corner).
+  // Returns { fail, dir, margin, weak }: fail = the lowest i whose load is past the edge below (that block and all above tip; -1 = stable),
+  // dir = which way (-1 left, +1 right), margin = 0..1 how much of the support is left at the worst joint (0 = about to go), weak = that joint.
+  function stackBalance(list){
+    var out = { fail:-1, dir:0, margin:1, weak:-1 }, mw = 0, mc = 0;
+    for(var i=list.length-1;i>=1;i--){
+      mw += list[i].w; mc += list[i].w*list[i].c;
+      var off = mc/mw-list[i-1].c, half = list[i-1].w/2*SS_GRIP;
+      if(Math.abs(off) > half+1e-9){ out.fail = i; out.dir = off<0 ? -1 : 1; }
+      var m = half>0 ? 1-Math.abs(off)/half : 0;
+      if(m<out.margin){ out.margin = m; out.weak = i; }
+    }
+    if(out.fail>=0) out.margin = 0;
+    return out;
+  }
+  // What a drop does to the whole tower. n = number of the block being dropped, list = [ledge, ...blocks] ({c, w}), x = where it was dropped (centre, px).
+  // Returns { d (stackShape), placed {c,w}, chip, fail (index in list of the first block to tip, -1 none), dir, lost (blocks that were already
+  // on the tower and are lost), clean (the block misses the tower altogether and falls clear), margin, weak }.
+  // A block that falls clean off a tower with blocks on it clips the top block too (as the old rule did), so lost >= 1 then.
+  function stackPlace(n, list, x){
+    var top = list[list.length-1], d = stackShape(n, top.w, x-top.c);
+    var placed = { c:d.miss ? x : top.c+d.shift, w:d.width }, full = list.concat([placed]), bal = stackBalance(full);
+    var out = { d:d, placed:placed, chip:d.over, fail:bal.fail, dir:bal.dir, lost:0, clean:false, margin:bal.margin, weak:bal.weak };
+    if(out.fail>=0){
+      if(out.fail===full.length-1){            // only the new block tips: it falls off the side
+        if(full.length-1>=2){ out.fail--; out.lost = 1; } else out.clean = true;
+      } else out.lost = full.length-1-out.fail;
+    }
+    return out;
+  }
+  // time the whole block takes to cross its own width (the reaction window), in ms; the surge makes the middle faster
+  function stackWindowMs(n, width){ width = Math.max(0, Number(width)||0); return width*stackCross(n)/SS_BASE/(1+Math.PI*stackSurge(n)); }
   // slider centre offset (-160..160) at tMs since the block appeared: a triangle wave, deterministic. phase 0..1, side +1/-1.
-  function stackPos(tMs, crossMs, phase, side){
+  // k (0..0.1) bends the wave so the slider is quick through the middle and lingers at the ends; the ends and the period are unchanged.
+  function stackPos(tMs, crossMs, phase, side, k){
     tMs = Number(tMs)||0; crossMs = Math.max(1, Number(crossMs)||SS_CROSS_START);
     var u = ((tMs/(2*crossMs) + (phase||0)) % 1 + 1) % 1;
     var tri = u<0.5 ? u*4-1 : 3-u*4;
-    return (side<0 ? -1 : 1)*tri*SS_TRAVEL;
+    k = Math.max(0, Math.min(0.3, Number(k)||0));
+    return (side<0 ? -1 : 1)*(tri + k*Math.sin(Math.PI*tri))*SS_TRAVEL;
   }
+  // The toppling part of a tower, tMs after it began, dir -1/+1: it creaks over its support edge (0 to 7 degrees in 420 ms), then slides off,
+  // falls under gravity, tumbles and fades. rot in degrees about the support edge, dx/dy in px, a = opacity. null once it is gone.
+  function stackTopple(tMs, dir){
+    tMs = Math.max(0, Number(tMs)||0); dir = dir<0 ? -1 : 1;
+    if(tMs>=SS_TOPPLE_MS) return null;
+    if(tMs<SS_TIP_MS){ var u = tMs/SS_TIP_MS; return { rot:dir*7*u*u, dx:0, dy:0, a:1 }; }
+    var s = tMs-SS_TIP_MS;
+    return { rot:dir*(7+0.045*s+0.00004*s*s), dx:dir*0.035*s, dy:0.0011*s*s, a:Math.max(0, Math.min(1, 1-(s-350)/450)) };
+  }
+  // a short camera kick (px, vertical) sinceMs after the tower lets go
+  function stackShake(sinceMs){ sinceMs = Number(sinceMs)||0; return sinceMs<0 || sinceMs>500 ? 0 : 3.2*Math.exp(-sinceMs/140)*Math.cos(sinceMs/17); }
   // which pose the climber holds, ms after the last stack
   function stackPose(sinceMs, blocks){ return sinceMs<150 ? "jump" : sinceMs<330 ? "land" : sinceMs<600 ? "step" : (blocks>=SS_SUMMIT ? "flag" : "idle"); }
   function stackScore(blocks, perfects){ return blocks+perfects; }
@@ -11194,14 +11251,14 @@
   gmRegister({
     id:"summitStack", title:"Summit Stack", order:3, blurb:"Drop each block on the last to build a tower.",
     icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="16" width="16" height="4" rx="1"/><rect x="6" y="10" width="12" height="4" rx="1"/><rect x="9" y="4" width="7" height="4" rx="1"/></svg>',
-    intro:{ title:"Stack to the summit", text:"A block slides over the tower. Tap anywhere to drop it. What overlaps stays, the overhang falls off, and it gets quicker as you climb. Line it up for a Perfect and it grows back. Drop it off the tower and the top block goes with it. 45 seconds.", hint:"No XP, just for fun. Your score is your highest tower." },
+    intro:{ title:"Stack to the summit", text:"A block slides over the tower. Tap anywhere to drop it. The tower is weighed for real: stack it lopsided and everything above the weak joint tips off, and those blocks are gone. The green strip shows where a block can land safely. It gets quicker as you climb, and from block 9 the slider rushes the middle. Line up a Perfect and the block grows back. 45 seconds.", hint:"No XP, just for fun. Your score is your highest tower." },
     hud0:function(best){ return "Blocks 0 · Best "+best; },
     start:function(){ summitStackStart(); },
     state:function(){ return summitStackState(); },
     rest:{ closeScore:function(){ return summitStackState(); } },
     resume:function(dt){
       if(!gm || gm.id!=="summitStack") return;
-      gm.blockT0 += dt; gm.dropAt += dt; gm.fallAt += dt; gm.poseAt += dt; gm.enterAt += dt; gm.sqAt += dt; gm.lastF += dt; if(gm.hop) gm.hop.at += dt;
+      gm.blockT0 += dt; gm.dropAt += dt; gm.fallAt += dt; gm.poseAt += dt; gm.enterAt += dt; gm.sqAt += dt; gm.lastF += dt; gm.topAt += dt; gm.shakeAt += dt; (gm.debris||[]).forEach(function(d){ d.t0 += dt; }); if(gm.hop) gm.hop.at += dt;
       if(gm.frame) gmRaf = requestAnimationFrame(gm.frame);
     },
     art:["ss.ledge", "ss.block", "ss.flag", "ui.perfect", "ui.summit"], frames:["idle", "step", "jump", "hit", "flag", "ledgeSit", "cheer"]
@@ -11220,7 +11277,7 @@
     var camLine = lh*0.6;                       // the top block settles 60% of the way down
     stage.innerHTML = '<div class="ss-time" id="ssTime" aria-hidden="true"></div>'
       + '<div class="ss-world" id="ssWorld" style="width:'+SS_WORLD_W+'px;height:'+lh+'px;left:'+((sw-SS_WORLD_W*k)/2)+'px;transform:scale('+k+')">'
-      + '<div class="ss-cam" id="ssCam"><div id="ssTower"></div>'
+      + '<div class="ss-cam" id="ssCam"><div id="ssTower"></div><div class="ss-zone" id="ssZone" aria-hidden="true"></div>'
       + '<div class="ss-flag" id="ssFlag" hidden><i class="ss-pole"></i></div>'
       + '<div class="gm-climber ss-climber" id="gmClimber"><img id="gmClimberImg" alt="Your climber"></div>'
       + '<div id="ssSlider" class="ss-slider"></div></div></div>'
@@ -11235,8 +11292,9 @@
 
     var g = gmBegin("summitStack", f, { n:0, score:0, peak:0, peakN:0, tiers:[], summited:false, slW:SS_BASE, fallY:0, perfects:0, taps:0, topC:SS_CENTER, topW:SS_BASE, phase:"slide", blockT0:0, dropAt:0, fallAt:0,
       poseAt:-1e9, side:1, cross:stackCross(1), ph:0, res:null, dropX:SS_CENTER, shift:0, lastBar:-1, lastSec:-1, flagged:false,
-      streak:0, enterAt:-1e9, sqAt:-1e9, sqEl:null, sqAmp:0, hop:null, camY:0, laneY:0, dropFromY:0, lastF:0, cx:SS_CENTER-30, cy:0 });
-    g.ph = g.rnd(); g.side = g.rnd()<0.5 ? -1 : 1; g.blockT0 = g.t0; g.lastF = g.t0;
+      streak:0, enterAt:-1e9, sqAt:-1e9, sqEl:null, sqAmp:0, hop:null, camY:0, laneY:0, dropFromY:0, lastF:0, cx:SS_CENTER-30, cy:0,
+      k:0, plan:null, debris:[], topAt:-1e9, shakeAt:-1e9, shY:0, zoneEl:null, margin:1 });
+    g.ph = g.rnd(); g.side = g.rnd()<0.5 ? -1 : 1; g.blockT0 = g.t0; g.lastF = g.t0; g.zoneEl = gmEl("ssZone");
     function topY(){ return ground - g.n*SS_BLOCK_H; }
     function mkBlock(w){ var b = gmArt("ss.block"); b.classList.add("ss-blk"); b.style.width = w+"px"; b.style.height = SS_BLOCK_H+"px"; return b; }
     function climberTop(n){ return ground - n*SS_BLOCK_H - SS_CLIMBER_H + SS_FOOT; }
@@ -11248,9 +11306,9 @@
     }
     function setSlider(cx, y, rot){ slider.style.transform = "translate3d("+(cx-g.slW/2)+"px,"+y+"px,0)"+(rot ? " rotate("+rot+"deg)" : ""); }
     function newSlider(now){
-      g.slW = g.topW; g.phase = "slide"; g.cross = stackCross(g.n+1); g.side = -g.side; g.ph = g.rnd()*0.5; g.blockT0 = now; g.enterAt = now;
+      g.slW = g.topW; g.phase = "slide"; g.cross = stackCross(g.n+1); g.k = stackSurge(g.n+1); g.side = -g.side; g.ph = g.rnd()*0.5; g.blockT0 = now; g.enterAt = now;
       slider.innerHTML = ""; slider.style.opacity = prefersReducedMotion ? "1" : "0"; slider.style.transformOrigin = (g.slW/2)+"px "+(SS_BLOCK_H/2)+"px";
-      slider.appendChild(mkBlock(g.topW));
+      slider.appendChild(mkBlock(g.topW)); paintZone();
     }
     function say(text, perfect){
       label.innerHTML = (perfect ? gmArtHtml("ui.perfect") : "")+'<span>'+text+'</span>'; label.classList.add("on");
@@ -11299,59 +11357,100 @@
       var el = gmEl("gmScore");
       if(!prefersReducedMotion && el && el.animate) el.animate([{ transform:"scale(1.35)" }, { transform:"scale(1)" }], { duration:260, easing:"cubic-bezier(.2,.9,.3,1.3)" });
     }
-    // a topple takes the top tier with it: the tower steps back one block (and gets a little wider and slower again)
-    function loseTier(now){
-      var t = g.tiers.pop(); if(!t) return;
-      var lastC = t.c, lastW = t.w, y = ground - g.n*SS_BLOCK_H;
-      g.n--; g.score -= t.pts; if(t.el.parentNode) t.el.parentNode.removeChild(t.el); g.sqEl = null;
+    // The tower as the pure rules see it: the ledge, then every block (centre and width).
+    function ssList(){ return [{ c:SS_CENTER, w:SS_BASE }].concat(g.tiers.map(function(t){ return { c:t.c, w:t.w }; })); }
+    // The green strip on top of the tower: every place a block (centre x) can be dropped without the tower tipping. Red when it is barely holding.
+    function paintZone(){
+      var zone = g.zoneEl, list = ssList(), lo = 1e9, hi = -1e9, x, n1 = g.n+1;
+      for(x=SS_CENTER-SS_TRAVEL; x<=SS_CENTER+SS_TRAVEL+0.01; x+=2){ if(stackPlace(n1, list, x).fail<0){ if(x<lo) lo = x; if(x>hi) hi = x; } }
+      if(hi<lo){ zone.style.opacity = "0"; return; }
+      zone.style.opacity = ""; zone.style.left = lo+"px"; zone.style.width = Math.max(4, hi-lo)+"px"; zone.style.top = (topY()-3)+"px";
+      var m = stackBalance(list).margin; g.margin = m;
+      zone.classList.toggle("warn", g.n>=3 && m<0.3);
+    }
+    // a little shiver up the tower when it is close to tipping (WAAPI, additive, so it never fights the landing squash)
+    function wobble(from){
+      if(prefersReducedMotion) return;
+      for(var i=Math.max(0, from-1); i<g.tiers.length; i++){
+        var el = g.tiers[i].el, amp = 1.2+1.1*(i-Math.max(0, from-1));
+        if(el && el.animate) el.animate([{ transform:"translateX(0)" }, { transform:"translateX("+amp+"px)" }, { transform:"translateX("+(-amp)+"px)" }, { transform:"translateX("+(amp*0.5)+"px)" }, { transform:"translateX(0)" }], { duration:520, easing:"ease-out", composite:"add" });
+      }
+    }
+    // the tower is back to a stable shape after a topple
+    function settleTop(){
       var p = g.tiers[g.tiers.length-1];
       g.topC = p ? p.c : SS_CENTER; g.topW = p ? p.w : SS_BASE;
-      chunk(lastC-lastW/2, y, lastW, lastC>=g.topC ? 1 : -1);
-      g.hop = { at:now, fx:g.cx, fy:g.cy, tx:g.topC-30, ty:climberTop(g.n) };
-      g.poseAt = now-150;                                                    // straight to the "hit" frame
       if(g.flagged && g.n<SS_SUMMIT){ g.flagged = false; flagEl.hidden = true; flagEl.classList.remove("up"); }
       else putFlag();
     }
-    function land(now){
-      var r = g.res, ty = topY();
-      if(r.miss){
-        g.fallY = ty-SS_BLOCK_H; g.phase = "fall"; g.fallAt = now; g.streak = 0;
-        var lost = g.n>0;
-        if(lost) loseTier(now);
+    // Everything from list index fi up tips over the support edge on side dir. The pieces move into one rigid group that rotates about the edge
+    // (a creak, then a slide, a fall and a fade, all driven from the frame loop so a pause stops it). Reduced motion: they just fade out.
+    function toppleOff(now, fi, dir){
+      var gone = g.tiers.splice(fi-1), below = fi-1>=1 ? g.tiers[fi-2] : { c:SS_CENTER, w:SS_BASE };
+      gone.forEach(function(t){ g.n--; g.score -= t.pts; });
+      g.sqEl = null;
+      var px = below.c+dir*below.w/2, py = ground-(fi-1)*SS_BLOCK_H;
+      var grp = document.createElement("div"); grp.className = "ss-debris"; grp.style.transformOrigin = px+"px "+py+"px";
+      gone.forEach(function(t){ if(t.el){ grp.appendChild(t.el); } });
+      cam.appendChild(grp);
+      if(prefersReducedMotion){
+        grp.style.transition = "opacity .16s linear"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ grp.style.opacity = "0"; }); });
+        gmLater(function(){ grp.remove(); }, 260);
         gmSfx("topple");
-        say(lost ? "Toppled. Down a block" : "Missed. Next block", false);
-        gmSay(lost ? "Toppled. Down one block, "+g.n+" left." : "Missed the tower. Next block.");
+      } else g.debris.push({ el:grp, t0:now, dir:dir, px:px, py:py, released:false });
+      settleTop();
+      g.hop = { at:now, fx:g.cx, fy:g.cy, tx:g.topC-30, ty:climberTop(g.n) };      // the climber steps clear of the falling blocks
+      g.poseAt = now-150;                                                         // straight to the "hit" frame
+      return gone.length;
+    }
+    function land(now){
+      var pl = g.plan, r = g.res, ty = topY();
+      if(pl.clean){            // the block misses a bare ledge altogether
+        g.fallY = ty-SS_BLOCK_H; g.phase = "fall"; g.fallAt = now; g.streak = 0;
+        gmSfx("topple");
+        say("Missed. Next block", false);
+        gmSay("Missed the tower. Next block.");
         hud(); gmBuzz(14); return;
       }
-      var newC = g.topC + r.shift, b = mkBlock(r.width);
-      b.style.left = (newC-r.width/2)+"px"; b.style.top = (ty-SS_BLOCK_H)+"px"; b.style.transformOrigin = "50% 100%"; tower.appendChild(b);
+      var P = pl.placed, newC = P.c, b = mkBlock(P.w);
+      b.style.left = (newC-P.w/2)+"px"; b.style.top = (ty-SS_BLOCK_H)+"px"; b.style.transformOrigin = "50% 100%"; tower.appendChild(b);
       g.sqEl = b; g.sqAt = now; g.sqAmp = r.perfect ? 0.1 : 0.16;
-      if(r.over>0){
-        var sign = g.dropX>g.topC ? 1 : -1, dl = g.dropX-g.slW/2;           // the kept part is the dropped block's inner side
-        chunk(sign>0 ? dl+r.width : dl, ty-SS_BLOCK_H, r.over, sign);
+      if(pl.chip>0){
+        var sign = g.dropX>g.topC ? 1 : -1, dl = g.dropX-g.slW/2;           // the chipped part is the dropped block's outer end
+        chunk(sign>0 ? dl+g.slW-pl.chip : dl, ty-SS_BLOCK_H, pl.chip, sign);
       }
       var pts = 1 + (r.perfect ? 1 : 0);
-      g.tiers.push({ c:newC, w:r.width, pts:pts, el:b });
-      g.n++; g.topC = newC; g.topW = r.width; g.score += pts;
+      g.tiers.push({ c:newC, w:P.w, pts:pts, el:b });
+      g.n++; g.score += pts;
+      if(pl.fail>=0){
+        g.streak = 0;
+        toppleOff(now, pl.fail, pl.dir); var oldLost = pl.lost;
+        say(oldLost>0 ? "Tipped! Down "+oldLost+(oldLost===1 ? " block" : " blocks") : "Too lopsided", false);
+        gmSay("Tipped over. "+(oldLost>0 ? "Down "+oldLost+(oldLost===1 ? " block, " : " blocks, ") : "")+g.n+" left.");
+        hud(); gmBuzz(14);
+        g.phase = "topple"; g.topAt = now;
+        return;
+      }
       if(g.score>g.peak) g.peak = g.score; if(g.n>g.peakN) g.peakN = g.n;
       if(r.perfect){ g.perfects++; g.streak++; } else g.streak = 0;
       hud(); scorePop();
       gmSfx(r.perfect ? "perfect" : "stack", g.streak);
-      dust(newC, r.width, ty-SS_BLOCK_H);
+      dust(newC, P.w, ty-SS_BLOCK_H);
       if(r.perfect){
         gmBuzz(8);
         burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, false);
-        glint(newC, r.width, ty-SS_BLOCK_H);
+        glint(newC, P.w, ty-SS_BLOCK_H);
         if(g.streak>=3) burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, true);
         if(!prefersReducedMotion && b.animate) b.animate([{ filter:"brightness(1.7)" }, { filter:"brightness(1)" }], { duration:320, easing:"ease-out" });
         say(g.streak>=2 ? "Perfect ×"+g.streak : "Perfect", true);
-      } else say("Good", false);
+      } else if(pl.margin<0.3 && g.n>=3){ say("Wobbly", false); wobble(pl.weak-1); }
+      else say("Good", false);
       if(g.n>=SS_SUMMIT && !g.flagged){
         g.flagged = true; g.summited = true; flagEl.hidden = false; flagEl.classList.remove("up"); void flagEl.offsetWidth; flagEl.classList.add("up"); say("Summit", false);
         burst(newC, topY()-SS_CLIMBER_H*0.6, true);
       }
       putFlag();
-      gmSay((r.perfect ? "Perfect. " : "")+g.n+" blocks, score "+g.score+".");
+      gmSay((r.perfect ? "Perfect. " : "")+g.n+" blocks, score "+g.score+"."+(pl.margin<0.3 && g.n>=3 ? " The tower is wobbling." : ""));
       newSlider(now);
     }
     function tap(e){
@@ -11360,12 +11459,13 @@
       // use the moment the finger came down, not the moment this handler got to run
       var at = Math.max(g.blockT0, stackInputTime(e && e.timeStamp, now));
       g.taps++;
-      var cx = SS_CENTER + stackPos(at-g.blockT0, g.cross, g.ph, g.side);
-      g.dropX = cx; g.res = stackDrop(g.n+1, g.topW, cx-g.topC);
+      var cx = SS_CENTER + stackPos(at-g.blockT0, g.cross, g.ph, g.side, g.k);
+      g.dropX = cx; g.plan = stackPlace(g.n+1, ssList(), cx); g.res = g.plan.d;
       g.phase = "drop"; g.dropAt = at; g.dropFromY = g.laneY;
-      if(!g.res.miss){      // the climber hops up onto the new block as it lands
+      g.zoneEl.style.opacity = "0";
+      if(g.plan.fail<0){      // the climber hops up onto the new block as it lands (not if the tower is going over)
         var hopAt = at + SS_DROP_MS*0.5;
-        g.hop = { at:hopAt, fx:g.cx, fy:g.cy, tx:g.topC+g.res.shift-30, ty:climberTop(g.n+1) };
+        g.hop = { at:hopAt, fx:g.cx, fy:g.cy, tx:g.plan.placed.c-30, ty:climberTop(g.n+1) };
         g.poseAt = hopAt + SS_HOP_MS - 150;
       }
     }
@@ -11389,16 +11489,26 @@
       var a = prefersReducedMotion ? 1 : 1-Math.exp(-dt/110);
       var camT = Math.max(0, camLine - ty);
       g.camY += (camT-g.camY)*a; if(Math.abs(camT-g.camY)<0.05) g.camY = camT;
-      if(g.camY!==g.shift){ g.shift = g.camY; cam.style.transform = "translate3d(0,"+g.camY+"px,0)"; }
+      var shY = prefersReducedMotion ? 0 : stackShake(now-g.shakeAt);
+      if(g.camY!==g.shift || shY!==g.shY){ g.shift = g.camY; g.shY = shY; cam.style.transform = "translate3d(0,"+(g.camY+shY)+"px,0)"; }
+      // toppling pieces: one rigid group per topple, turning about the support edge
+      for(var di=g.debris.length-1; di>=0; di--){
+        var dd = g.debris[di], dtm = now-dd.t0, tp = stackTopple(dtm, dd.dir);
+        if(!tp){ dd.el.remove(); g.debris.splice(di, 1); continue; }
+        if(!dd.released && dtm>=SS_TIP_MS){ dd.released = true; g.shakeAt = now; gmSfx("topple"); gmBuzz(14); dust(dd.px, 60, dd.py-SS_BLOCK_H+3); }
+        dd.el.style.transform = "translate("+tp.dx+"px,"+tp.dy+"px) rotate("+tp.rot+"deg)"; dd.el.style.opacity = String(tp.a);
+      }
       if(g.phase!=="drop") g.laneY += (slideY-g.laneY)*a;
       if(g.phase==="slide"){
-        setSlider(SS_CENTER + stackPos(now-g.blockT0, g.cross, g.ph, g.side), g.laneY, 0);
+        setSlider(SS_CENTER + stackPos(now-g.blockT0, g.cross, g.ph, g.side, g.k), g.laneY, 0);
         if(!prefersReducedMotion && now-g.enterAt<SS_ENTER_MS) slider.style.opacity = String(Math.max(0, (now-g.enterAt)/SS_ENTER_MS));
         else if(slider.style.opacity!=="1") slider.style.opacity = "1";
       } else if(g.phase==="drop"){
         var p = Math.max(0, Math.min(1, (now-g.dropAt)/SS_DROP_MS));
         setSlider(g.dropX, g.dropFromY + (restY-g.dropFromY)*stackDropEase(p), 0);
         if(p>=1) land(now);
+      } else if(g.phase==="topple"){
+        if(now-g.topAt>=(prefersReducedMotion ? 320 : SS_TOPPLE_HOLD)) newSlider(now);
       } else if(g.phase==="fall"){
         var d = now-g.fallAt, fy = stackFallY(d), dir = g.dropX>g.topC ? 1 : -1;
         setSlider(g.dropX, g.fallY + fy, prefersReducedMotion ? 0 : dir*d*0.05);
@@ -11452,9 +11562,9 @@
     // not a new best: sit on the ledge (the shell shows idle/cheer by default)
     if(!(s.actions>=1 && s.score>prevBest)){ var im = gmEl("gmClimberImg"); if(im) gmSetSrc(im, f.ledgeSit); }
   }
-  if(window.__cruxTest) Object.assign(window.__cruxGames, { stackCross:stackCross, stackDrop:stackDrop, stackWidth:stackWidth, stackWindowMs:stackWindowMs, stackPos:stackPos, stackPose:stackPose, stackScore:stackScore,
+  if(window.__cruxTest) Object.assign(window.__cruxGames, { stackCross:stackCross, stackDrop:stackDrop, stackWidth:stackWidth, stackWindowMs:stackWindowMs, stackPos:stackPos, stackPose:stackPose, stackScore:stackScore, stackSurge:stackSurge, stackShape:stackShape, stackBalance:stackBalance, stackPlace:stackPlace, stackTopple:stackTopple, stackShake:stackShake,
       stackDropEase:stackDropEase, stackFallY:stackFallY, stackSquash:stackSquash, stackInputTime:stackInputTime, stackStreakFreq:stackStreakFreq,
-      stackConst:{ base:SS_BASE, floor:SS_FLOOR, perfectPx:SS_PERFECT_PX, regain:SS_REGAIN, center:SS_CENTER, travel:SS_TRAVEL, roundMs:SS_ROUND_MS, summit:SS_SUMMIT, learn:SS_LEARN_BLOCKS, crossEnd:SS_CROSS_END, dropMs:SS_DROP_MS, fallMs:SS_FALL_MS, enterMs:SS_ENTER_MS, foot:SS_FOOT } });
+      stackConst:{ base:SS_BASE, floor:SS_FLOOR, perfectPx:SS_PERFECT_PX, regain:SS_REGAIN, center:SS_CENTER, travel:SS_TRAVEL, roundMs:SS_ROUND_MS, summit:SS_SUMMIT, learn:SS_LEARN_BLOCKS, crossEnd:SS_CROSS_END, crossStart:SS_CROSS_START, snapFrac:SS_SNAP_FRAC, taper:SS_TAPER, grip:SS_GRIP, tipMs:SS_TIP_MS, toppleMs:SS_TOPPLE_MS, toppleHold:SS_TOPPLE_HOLD, dropMs:SS_DROP_MS, fallMs:SS_FALL_MS, enterMs:SS_ENTER_MS, foot:SS_FOOT } });
   /* ==== summitStack END ==== */
   /* ==== reachTimer BEGIN (T4: reachTimer* functions, .rt- CSS, gmRegister({id:"reachTimer", ...})) ==== */
   // Reach Timer (design doc 2.4): one telegraphed target at a time on the left or right half; tap that half before it times out.

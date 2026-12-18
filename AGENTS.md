@@ -178,11 +178,16 @@ A small, optional play area for rest times, using the player's own climber. Remo
      different colour + shape; one is called, tap its holds in order from memory (N 4 to 10, start 5; N+1 on a clean route, N-1 after a loss).
      A wrong tap loses that route (it is re-shown for 1.8 s, then the next route). +N per route. `{best, plays, longest}`.
      Bot: `node dev/route-bot-run.js` (`dev/route-bot.js` is its model).
-  3. **Summit Stack** `summitStack`, 45 s (v2). A block slides over the tower; tap to drop; overhang is trimmed (never below 30 % width);
-     Perfect (<= 6 px) gives +1 and regains width. Topple rule: a drop whose centre is more than half a width off the tower topples and costs the
-     top tier (score is the round peak). Crossing time ramps in 50 ms steps, 2400 -> 1350 ms over 22 blocks (405 ms window at the floor);
-     the first 3 blocks are learn blocks. Flag at 30 blocks (re-plants if the tower drops under it). `{best, plays, tallest, perfects}`.
-     Bot: `node dev/stack-bot.js`.
+  3. **Summit Stack** `summitStack`, 45 s (v3, 2026-12, owner asked for it harder). A block slides over the tower; tap to drop. Real stability: blocks are
+     equal height/density (mass ~ width); for every block, the centre of mass of it and everything above must lie within 45 % of the half-width
+     (`SS_GRIP`, rounded edges) of the block below (`stackBalance`). If not, that block and everything above it TOPPLES (rotates about the support
+     edge, slides, falls, fades, camera kick; reduced motion: fade out) and the tiers are lost (score is the round peak). A block that falls clean off a
+     tower also clips the top block. Overhang chips off by at most 12 % of the block below, the rest stays and loads the tower; every non-perfect
+     block is 10 px narrower (floor 36 %); Perfect (<= 6 px) regains 6 % of base. First 3 blocks are learn blocks (snapped on). Crossing time
+     1800 -> 1100 ms over 13 blocks; from block 9 a surge (up to 0.10) makes the slider quick through the middle and slow at the ends.
+     Reaction window (block width x crossing time / 320 / (1+pi x surge)) is >= ~300 ms at the floor (owner relaxed the old 400 ms rule). A green
+     strip on the tower shows every safe landing spot (red when barely holding). Flag at 30 blocks. `{best, plays, tallest, perfects}`.
+     Bot (`node dev/stack-bot.js`): tallest tower about 12 / 16 / 25 blocks for beginner / average / strong (45 s).
   4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu). Holds come down a three-lane wall in a seeded sequence; tap a hold's lane
      as it reaches the climber's hands. Window is early-heavy: 350/250 ms early/late at the start -> 260/140 ms at top (400 ms total, reached by
      25 s then a plateau); a hold is on the wall 2.0 -> 0.9 s (>= 600 ms of sight before its window), mean gap 950 -> 400 ms with doubles and
