@@ -535,6 +535,7 @@
   .name-chips{display:flex;flex-wrap:nowrap;gap:6px;margin:-3px 0 9px;}
   .name-chips:empty{display:none;}
   .name-chip{flex:0 1 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 11px;font-size:12.5px;}
+  .picker-group-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--text-dim);}
   .picker-group{grid-column:1/-1;margin:8px 0 -2px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim);}
   .picker-thumb.auto-thumb{font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
   .picker-name{font-size:11px;font-weight:700;line-height:1.2;}
@@ -2996,16 +2997,67 @@
   // folder/frame names as assets/mascot/climber/default/ (plus face/face-<mood>.png, the per-variant expression overlays; px/ is not recoloured). The choice is state.character.variant. Whether it can
   // be worn is derived from state.level (same `unlock` rules as OUTFIT_ITEMS), never stored.
   // Add a variant = one row here + its art folder (+ blob ids below once uploaded). "night" is held back (off-model).
+  // Optional flags: defaultFaces (the head is the default one: use default/face/, ships no face/ folder),
+  // midFrames (it has its own climb-mid-reach-*-v2 frames, so Home climb's in-between frames can play),
+  // outfitSkip ({ slot: ["folder/name", ...] or true for every frame }: outfit layers that don't fit this variant's body).
+  // nopack (2026-12-18): the shirt layer was masked on frames where the pack covers the back and straps, so on nopack it
+  // leaves cream tee strips at the shoulders/straps and the whole back: no shirt on nopack. Shorts show a brown patch where
+  // the pack used to cover them in three back views. Review sheets: art-source/generated/no-pack/review/outfits-*.png.
   var CLIMBER_VARIANTS = {
-    "default":   { name:"Default",   unlock:{} },
+    "default":   { name:"Default",   unlock:{}, midFrames:true },
+    "nopack":    { name:"No backpack", unlock:{}, defaultFaces:true, midFrames:true,
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
     "sandstone": { name:"Sandstone", unlock:{ level:10 } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
   };
-  var CLIMBER_VARIANT_ORDER = ["default", "slate", "sandstone", "moss"];
+  var CLIMBER_VARIANT_ORDER = ["default", "nopack", "slate", "sandstone", "moss"];
   // Uploaded copies of the variant art, keyed "<variant id>/<folder>/<name>" -> blob id. EMPTY until Claude uploads
   // assets/mascot/climber/variants/ to the Artifact (hard rule 2); a frame with no id here only works locally.
   var CLIMBER_VARIANT_BLOB = {
+    "nopack/blink/blink-01": "4fc747be2af9b019f547c4ec59dd8aa4",
+    "nopack/blink/blink-02": "2ee3afc58ab9c2e4ee0f5bfaf21dc586",
+    "nopack/cheer/cheer-1": "2d0736943763810de5f602c03ff1ab9b",
+    "nopack/cheer/cheer-2": "ddbe1fadb4c06584694a7eba337c4e3a",
+    "nopack/cheer/cheer-3": "df6d8d1fc0d8c2f533c747d23c74841d",
+    "nopack/climb/climb-chalk-up": "e1a3e014ab84ecf4a2a1f1f5d0f8dc6d",
+    "nopack/climb/climb-hang-two": "26a49a3e88ac06f3b277160abe409c57",
+    "nopack/climb/climb-mid-reach-left-v2": "4f6b00016bebae0c7d54d296468e070f",
+    "nopack/climb/climb-mid-reach-right-v2": "24579669d36c3c5d1b9aad5ae29abbb3",
+    "nopack/climb/climb-pull": "5bae06ebfb7bde7ac90017157b1857f1",
+    "nopack/climb/climb-reach-left": "d6a2db4fd32f2e32c44e3a57aebddfce",
+    "nopack/climb/climb-reach-right": "7a90039e489860a417949e8e85bb0ea4",
+    "nopack/idle/idle-01": "83f10126f602173ecc169ccfce890170",
+    "nopack/idle/idle-02": "8b29508fb5323338a26c7044e54984cf",
+    "nopack/idle/idle-03": "3a4305b2d7c7a2c239d69ff44e58e292",
+    "nopack/idle/idle-04": "1c9e6935318208028e1bfc6df9e78be1",
+    "nopack/jump/jump-01": "f9c8075a545c6a2d3f377e4d243a5aea",
+    "nopack/jump/jump-02": "ee4894b812492f6815ad1a970b8ebd2f",
+    "nopack/jump/jump-03": "b97776ff17ed7cbc149e56cbc8d676c5",
+    "nopack/land/land-01": "386ba5381cf828d7a94aea7ef624b6d0",
+    "nopack/land/land-02": "bf1c736871a81c3e71b92d0c24d7b922",
+    "nopack/move/move-chalk-clap-1": "188785514341101d9914bc72330e8a87",
+    "nopack/move/move-chalk-clap-2": "a25e1d97f2efd505f0626858b640b82e",
+    "nopack/move/move-chalk-clap-3": "6ceea7d1a4fc3f8514da056b2387287c",
+    "nopack/move/move-dance-1": "efaf8d0a43b24dac0fdc677b2227a95c",
+    "nopack/move/move-dance-2": "22886e331a4df1e5dff1a58ba346325b",
+    "nopack/move/move-dance-3": "1b312c67cf5d1c7d161e35956ea8e26c",
+    "nopack/move/move-dance-4": "e73e6789abf2da74aa1d590731380630",
+    "nopack/move/move-fist-pump-1": "464042602b23012d2076c994a0fab49a",
+    "nopack/move/move-fist-pump-2": "aee959dd46aaa330600eaed17d666457",
+    "nopack/move/move-fist-pump-3": "9ea4911f9ec00abd3542de4b0d31aeaa",
+    "nopack/move/move-wave-1": "76965712ec7372563a6fd49f2a9acfb5",
+    "nopack/move/move-wave-2": "d2a524c74a2084bf9e400a1d7453c8c0",
+    "nopack/move/move-wave-3": "5b1eb2afabba0d139f9e89568f59a42c",
+    "nopack/move/move-wave-4": "927e7e12bdcad5e2e86c733060435860",
+    "nopack/rest/rest-day": "8dc61fe812022f9a7ddfb557107f6cd8",
+    "nopack/sit/ledge-sit-look": "e68f508676c2a28e0cdba07da7c3ffc1",
+    "nopack/sit/ledge-sit": "a8c0ffaa58a0d2f99c413136e66d0458",
+    "nopack/step/step-01": "de1ca5de43352874995e2be9abf91dbb",
+    "nopack/step/step-02": "e4db1bbbed1e74ab92169f28840f9013",
+    "nopack/step/step-03": "8e8f2f064c244d6f9fcb0359b87ede67",
+    "nopack/summit/summit-flag-1": "73256418e8bb8e99a9e2474a14e169c4",
+    "nopack/summit/summit-flag-2": "a9b654036d4ecc3fd5daca022a23451e",
     "moss/blink/blink-01": "697a19e811f9b22cc57c9f459d2611d9",
     "moss/blink/blink-02": "222ae7530f70473f178cf9e34ef57224",
     "moss/cheer/cheer-1": "839d39c17e54d726265d5c401cd8e197",
@@ -3941,8 +3993,12 @@
   // One group per slot: "None" plus every item for it, locked ones greyed with how to unlock them.
   function outfitItemsHTML(){
     var worn = state.character.outfit || {}, lvl = state.level, holds = outfitHolds();
+    var vid = climberVariantId(), vskip = CLIMBER_VARIANTS[vid].outfitSkip || {};
     return OUTFIT_PICKER_ORDER.map(function(slot){
       var html = '<p class="picker-group">'+escapeHtml(OUTFIT_SLOT_NAMES[slot]||slot)+'</p>';
+      // a slot the equipped variant never wears (nopack: shirt): say so, and show the thumbnails on the default climber
+      var off = vskip[slot]===true, thumbBody = off ? IMG.mascot.idle[0] : climberFrame(IMG.mascot.idle[0]);
+      if(off) html += '<p class="picker-group-note">Not shown on '+escapeHtml(CLIMBER_VARIANTS[vid].name)+'</p>';
       var ids = Object.keys(OUTFIT_ITEMS).filter(function(id){ return OUTFIT_ITEMS[id].slot===slot; });
       if(slot==="headband"){
         // many head items: one type at a time via chips (default = the worn item's type), earliest unlock first
@@ -3963,7 +4019,7 @@
         var art = it.art || id, layer = asset("outfit/"+art+"/idle/idle-01.png", OUTFIT_BLOB[art+"/idle/idle-01"]), flt = outfitFilterCSS(it.tint);
         html += '<button type="button" class="picker-item'+(ok ? '' : ' locked')+(worn[slot]===id ? ' selected' : '')+'" '
           + (ok ? 'data-outfit-slot="'+slot+'" data-outfit-item="'+id+'"' : 'disabled')+'>'
-          + '<div class="picker-thumb outfit-thumb"><img src="'+climberFrame(IMG.mascot.idle[0])+'" alt=""><img src="'+layer+'" alt=""'+(flt ? ' style="filter:'+flt+'"' : '')+'></div>'
+          + '<div class="picker-thumb outfit-thumb"><img src="'+thumbBody+'" alt=""><img src="'+layer+'" alt=""'+(flt ? ' style="filter:'+flt+'"' : '')+'></div>'
           + '<span class="picker-name">'+escapeHtml(it.name)+'</span>'
           + (ok ? '' : '<span class="picker-lock">'+escapeHtml(outfitHint(it))+'</span>') + '</button>';
       });
@@ -7258,10 +7314,12 @@
   function outfitLayersFor(src, outfit, level, holds){
     var key = outfitFrameKey(src), out = [];
     if(!key || !outfit) return out;
+    var vm = /^mascot\/climber\/variants\/([a-z0-9-]+)\//.exec(ASSET_FILE[src]||""), vv = vm && CLIMBER_VARIANTS[vm[1]], vs = vv && vv.outfitSkip;
     OUTFIT_SLOTS.forEach(function(slot){
       var id = outfit[slot], it = id && OUTFIT_ITEMS[id];
       if(!it || it.slot!==slot || !outfitUnlocked(it, level, holds)) return;
       if(it.skip.indexOf(key)>-1 || (it.frames && it.frames.indexOf(key)<0)) return;
+      if(vs && vs[slot] && (vs[slot]===true || vs[slot].indexOf(key)>-1)) return; // this variant's body doesn't fit the layer on this frame
       var art = it.art || id;
       out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+key+".png", OUTFIT_BLOB[art+"/"+key]) });
     });
@@ -8789,7 +8847,7 @@
      board in the Home Wall room (a drop near a decoration still perches there, see HOME PERCH) and let go:
      he jumps on, a route of holds appears, and dragging him up or down climbs one hold per CLIMB_RISE px.
      Existing frames only (climb-reach-left / right / chalk-up, jump, land) plus the two in-between frames
-     (climb-mid-reach-right-v2 / -left-v2, default colours and no outfit only; any other variant or outfit takes
+     (climb-mid-reach-right-v2 / -left-v2, default or no-backpack climber and no outfit only; any other variant or outfit takes
      the no-mid path). Each stance frame is drawn on the climber's own #characterStage, so variants and outfit
      layers follow (climberFrame / outfitFollow); the sprite is placed by one CSS transform (translate, rotate,
      scale) that pins a chosen frame point (the fist that holds on) to a screen point.
@@ -8824,12 +8882,13 @@
     return k==="RL" ? w.cl_reach_l : k==="RR" ? w.cl_reach_r : k==="CH" ? w.cl_chalk : k==="M2" ? w.cl_mid_r2 : k==="M3" ? w.cl_mid_l2 :
       k==="J1" ? m.jump[0] : k==="J2" ? m.jump[1] : k==="J3" ? m.jump[2] : k==="L1" ? m.land[0] : k==="L2" ? m.land[1] : m.idle[0];
   }
-  function climbSrc(k){ return climberFrame(climbAddr(k)); } // the mid frames only ever draw on the default variant (climbMidOn), where this is the address itself
+  function climbSrc(k){ return climberFrame(climbAddr(k)); } // the mid frames only draw on a variant with midFrames (default, nopack: climbMidOn), resolved to its own copy
   function climbOutfitted(){ // any equipped, unlocked outfit piece (the in-between frames have no outfit art)
     var o = state.character && state.character.outfit; if(!o) return false;
-    return OUTFIT_SLOTS.some(function(slot){ var id = o[slot], it = id && OUTFIT_ITEMS[id]; return !!it && it.slot===slot && outfitUnlocked(it, state.level, outfitHolds); });
+    var vs = CLIMBER_VARIANTS[climberVariantId()].outfitSkip || {}; // a slot this variant never draws doesn't count
+    return OUTFIT_SLOTS.some(function(slot){ var id = o[slot], it = id && OUTFIT_ITEMS[id]; return vs[slot]!==true && !!it && it.slot===slot && outfitUnlocked(it, state.level, outfitHolds); });
   }
-  function climbMidOn(){ return climberVariantId()==="default" && !climbOutfitted() && !!IMG.wall.cl_mid_r2 && !!IMG.wall.cl_mid_l2 && !climbMidBad; }
+  function climbMidOn(){ return !!CLIMBER_VARIANTS[climberVariantId()].midFrames && !climbOutfitted() && !!IMG.wall.cl_mid_r2 && !!IMG.wall.cl_mid_l2 && !climbMidBad; }
   function climbArt(){ return perchWallArt() && Array.isArray(IMG.mascot.jump) && IMG.mascot.jump.length>2 && Array.isArray(IMG.mascot.land) && IMG.mascot.land.length>1; }
   function climbGeo(){
     var sc = document.getElementById("characterScene"), W = sc.offsetWidth, H = sc.offsetHeight, boxW = W*WANDER_W, boxH = boxW*1.5; // .character-wander: WANDER_W wide, 2:3, bottom 7% + margin-bottom
@@ -9537,7 +9596,7 @@
   var MASCOT_FACE_MOODS = ["neutral", "stoked", "focused", "tired", "sheepish", "surprised"];
   function mascotFaceFor(mood, variant){
     var base = MASCOT_FACES[mood];
-    if(!base || !variant || variant==="default" || !CLIMBER_VARIANTS[variant] || MASCOT_FACE_MOODS.indexOf(mood)<0) return base;
+    if(!base || !variant || variant==="default" || !CLIMBER_VARIANTS[variant] || CLIMBER_VARIANTS[variant].defaultFaces || MASCOT_FACE_MOODS.indexOf(mood)<0) return base;
     return asset("mascot/climber/variants/"+variant+"/face/face-"+mood+".png", CLIMBER_VARIANT_BLOB[variant+"/face/face-"+mood]);
   }
   function mascotFace(mood){ return mascotFaceFor(mood, climberVariantId()); }

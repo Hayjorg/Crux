@@ -1694,7 +1694,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var wide = O.variantFrame(W.__cruxOutfit.cheer[0], "moss");
     expect(artIs(wide, /variants\/moss\/cheer\/cheer-1\.png/), "cheer not resolved: "+wide);
     expect(!("night" in O.variants), "night is held back");
-    expect(O.variantOrder.join()==="default,slate,sandstone,moss", "order: "+O.variantOrder.join());
+    expect(O.variantOrder.join()==="default,nopack,slate,sandstone,moss", "order: "+O.variantOrder.join());
   });
   test("Character variant: every variant has all 40 frames, same names as the default climber", async function(){
     expect(VARIANT_FRAMES.length===40, "list is "+VARIANT_FRAMES.length);
@@ -1736,7 +1736,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(O.variantUnlocked("moss", 18) && !O.variantUnlocked("moss", 17), "moss unlocks at level 18");
     await openCustomize();
     var grid = $("characterPickerGrid"), items = grid.querySelectorAll(".picker-item");
-    expect(items.length===4, "picker items: "+items.length);
+    expect(items.length===5, "picker items: "+items.length);
     expect(grid.closest(".settings-section").nextElementSibling.id==="arrangeSection", "Character isn't the first section");
     var locked = grid.querySelectorAll(".picker-item.locked");
     expect(locked.length===3 && Array.from(locked).every(function(b){ return b.disabled; }), "locked: "+locked.length);
@@ -1763,6 +1763,72 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(layers.length===3 && layers[0].previousElementSibling.id==="characterStage", "outfit over the variant: "+layers.length);
     await click(q('#characterPickerGrid [data-character-variant="default"]'), 250);
     expect(saved().character.variant==="default" && !artIs($("characterStage").getAttribute("src"), /variants\//), "back to default");
+  });
+  // ---- No backpack (nopack, 2026-12-18): the default climber without his pack; always unlocked, default faces ----
+  var NOPACK_FRAMES = VARIANT_FRAMES.concat(["climb/climb-hang-two", "climb/climb-mid-reach-left-v2", "climb/climb-mid-reach-right-v2"]);
+  test("No backpack: always unlocked, right after Default; all 43 frames are on disk, resolve and have uploaded copies", async function(){
+    await boot(TEMPLATE); // level 1
+    var O = W.__cruxOutfit;
+    expect(NOPACK_FRAMES.length===43, "list is "+NOPACK_FRAMES.length);
+    expect(O.variantOrder[0]==="default" && O.variantOrder[1]==="nopack", "order: "+O.variantOrder.join());
+    expect(O.variants.nopack && O.variants.nopack.name==="No backpack", "name: "+(O.variants.nopack && O.variants.nopack.name));
+    expect(O.variantUnlocked("nopack", 1) && O.variantUnlocked("nopack", 0), "nopack must be unlocked from the start");
+    var missing = [], noBlob = [], badPath = [];
+    for(var f of NOPACK_FRAMES){
+      var r = await fetch("../assets/mascot/climber/variants/nopack/"+f+".png", { method:"HEAD", cache:"no-store" });
+      if(!r.ok) missing.push(f);
+      if(!/^[0-9a-f]{32}$/.test(O.variantBlob["nopack/"+f]||"")) noBlob.push(f);
+    }
+    expect(!missing.length, "missing files: "+missing.join(", "));
+    expect(!noBlob.length, "no blob id: "+noBlob.join(", "));
+    expect(Object.keys(O.variantBlob).filter(function(k){ return /^nopack\//.test(k); }).length===43, "nopack blob ids aren't exactly 43");
+    [O.idle[0], O.cheer[1]].forEach(function(src){
+      var v = O.variantFrame(src, "nopack");
+      if(!artIs(v, /mascot\/climber\/variants\/nopack\/(idle\/idle-01|cheer\/cheer-2)\.png$/)) badPath.push(v);
+      if(O.frameKey(v)!==O.frameKey(src)) badPath.push("key "+O.frameKey(v));
+    });
+    expect(!badPath.length, "resolver: "+badPath.join(", "));
+    expect(O.variantFrame(O.variantFrame(O.idle[0], "nopack"), "moss")===O.variantFrame(O.idle[0], "nopack"), "a nopack frame was re-mapped");
+  });
+  test("No backpack: faces fall back to the default overlays (no face/ folder), on Home too", async function(){
+    await boot(clone(TEMPLATE));
+    var O = W.__cruxOutfit;
+    ["neutral", "stoked", "focused", "tired", "sheepish", "surprised"].forEach(function(m){
+      expect(O.faceFor(m, "nopack")===O.faceFor(m, "default"), "nopack "+m+" face: "+O.faceFor(m, "nopack"));
+    });
+    expect(Object.keys(O.variantBlob).every(function(k){ return !/^nopack\/face\//.test(k); }), "nopack shouldn't list face blobs");
+    var s = clone(TEMPLATE); s.character.variant = "nopack"; await boot(s);
+    expect(W.__cruxOutfit.variantId()==="nopack", "nopack not equipped at level 1 (variantId "+W.__cruxOutfit.variantId()+")");
+    expect(artIs($("characterStage").getAttribute("src")||"", /variants\/nopack\//), "Home climber: "+$("characterStage").getAttribute("src"));
+    var f = $("characterFace");
+    if(!f.hidden) expect(artIs(f.getAttribute("src")||"", /mascot\/climber\/default\/face\//), "Home face overlay: "+f.getAttribute("src"));
+  });
+  test("No backpack: the shirt is never drawn on it, shorts skip three back views, other layers stack; Customize says so", async function(){
+    await boot(clone(TEMPLATE));
+    var O = W.__cruxOutfit, all = { headband:"headlamp-red", chalkbag:"teal", shoes:"blue", shirt:"tee-red", shorts:"shorts-navy" };
+    var np = function(src){ return O.variantFrame(src, "nopack"); }, slots = function(L){ return L.map(function(l){ return l.slot; }).join(); };
+    expect(slots(O.layersFor(np(O.idle[0]), all, 40, 0))==="shoes,chalkbag,shorts,headband", "nopack idle: "+slots(O.layersFor(np(O.idle[0]), all, 40, 0)));
+    expect(slots(O.layersFor(O.idle[0], all, 40, 0))==="shoes,chalkbag,shirt,shorts,headband", "the default climber lost a layer");
+    expect(slots(O.layersFor(O.variantFrame(O.idle[0], "slate"), all, 40, 0))==="shoes,chalkbag,shirt,shorts,headband", "slate lost a layer");
+    expect(O.variants.nopack.outfitSkip.shirt===true, "shirt skip");
+    ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"].forEach(function(k){ expect(O.variants.nopack.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k+" on nopack"); });
+    // Home: equip nopack from the picker at level 1, wear a shirt + shorts
+    var s = clone(TEMPLATE); s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red", shorts:"shorts-navy" };
+    await boot(s); await openCustomize();
+    expect(!q('#outfitPickerGrid .picker-group-note'), "a note shows on the default climber");
+    expect(!q('#characterPickerGrid [data-character-variant="nopack"]').disabled, "nopack is locked in the picker");
+    await click(q('#characterPickerGrid [data-character-variant="nopack"]'), 250);
+    expect(saved().character.variant==="nopack", "choice not saved: "+saved().character.variant);
+    expect(saved().character.outfit.shirt==="tee-red", "the worn shirt was dropped from the save");
+    expect(artIs($("characterStage").getAttribute("src")||"", /variants\/nopack\//), "Home climber: "+$("characterStage").getAttribute("src"));
+    var layers = qa("#characterBody img.outfit-layer");
+    expect(layers.filter(function(l){ return /^shirt\//.test(layerKey(l)); }).every(function(l){ return l.hidden; }), "a shirt layer shows on nopack: "+layers.map(layerKey).join());
+    expect(layers.some(function(l){ return /^shorts\//.test(layerKey(l)); }), "no shorts layer on nopack: "+layers.map(layerKey).join());
+    var note = q('#outfitPickerGrid .picker-group-note');
+    expect(note && /No backpack/.test(note.textContent) && /Shirt/.test(note.previousElementSibling.textContent), "no 'not shown' note under Shirt: "+(note && note.textContent));
+    expect(qa("#outfitPickerGrid .picker-group-note").length===1, "notes: "+qa("#outfitPickerGrid .picker-group-note").length);
+    var tee = q('#outfitPickerGrid [data-outfit-item="tee-red"] img');
+    expect(!artIs(tee.getAttribute("src"), /variants\/nopack\//), "shirt thumbnail drawn on nopack: "+tee.getAttribute("src"));
   });
   test("Character variant: the Wall climber and the share card use the equipped variant", async function(){
     var s = wallSave([{ daysAgo:2 }, { daysAgo:1 }]); s.character.variant = "slate"; s.settings.devLevel = 10;
@@ -4529,6 +4595,25 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.state() && layers.length>=1, "outfit: climb state "+JSON.stringify(C.state() && C.state().mode)+" layers "+layers.length+" src "+stageSrc());
     expect(layers.length>=1 && layers.every(function(l){ return /^[a-z-]+\/climb\/climb-reach-(left|right)$/.test(layerKey(l)); }), "outfit layers aren't on the stance frame: "+layers.map(layerKey).join());
     expect(layers.every(function(l){ return l.previousElementSibling && (l.previousElementSibling.id==="characterStage" || l.previousElementSibling.classList.contains("outfit-layer")); }), "outfit layers aren't stacked right after the sprite");
+  });
+  test("Home climb: the no-backpack climber plays its own in-between frames", async function(){
+    await climbBoot(function(s){ s.character.variant = "nopack"; });
+    var C = W.__cruxClimb; expect(C.midOn()===true, "mid frames should be on for nopack with no outfit");
+    await climbOn(); var seen = {}, running = true;
+    (async function(){ while(running){ seen[dev_frameName()] = 1; await wait(12); } })();
+    await climbDragUp(100, 40); await wait(700); running = false; await wait(30);
+    seen = Object.keys(seen);
+    expect(seen.some(function(f){ return /variants\/nopack\/climb\/climb-mid-reach-right-v2\.png$/.test(f); }), "no nopack right-hand mid frame: "+seen.join());
+    expect(seen.every(function(f){ return /variants\/nopack\//.test(f); }), "a frame outside nopack appeared: "+seen.join());
+    C.end(); await wait(100);
+    await climbOn(); var sp = C.preview(1, 1, 0.5);
+    expect(sp.key==="M3" && /variants\/nopack\/climb\/climb-mid-reach-left-v2\.png$/.test(dev_frameName()), "left mid frame: "+sp.key+" "+dev_frameName());
+    C.end(); await wait(100);
+    // a shirt alone is never drawn on nopack, so it doesn't turn the mid frames off; shorts do
+    await climbBoot(function(s){ s.character.variant = "nopack"; s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red" }; });
+    expect(W.__cruxClimb.midOn()===true, "a shirt (not drawn on nopack) turned the mid frames off");
+    await climbBoot(function(s){ s.character.variant = "nopack"; s.settings.devLevel = 8; s.character.outfit = { shorts:"shorts-navy" }; });
+    expect(W.__cruxClimb.midOn()===false, "mid frames must be off with shorts on nopack");
   });
 
   test("Home climb: the in-between frames are real runtime assets (640x960 RGBA, in the preload list) and the chalk rest uses the chalk frame", async function(){

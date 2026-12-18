@@ -89,7 +89,7 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
 
 ## Climber variants (palette recolours, 2026-10-10)
 
-`state.character.variant` ("default" | "slate" | "sandstone" | "moss") picks a full recolour of every body frame, art in
+`state.character.variant` ("default" | "nopack" | "slate" | "sandstone" | "moss") picks a full recolour of every body frame, art in
 `assets/mascot/climber/variants/<id>/<folder>/<name>.png` (same 40 frames as `default/`, minus `face/` and `px/`; web-weight 256-colour PNGs).
 - **One resolver:** `climberFrame(src)` / `climberFrameFor(src, id)` maps a default body-frame address to the variant's. Every place that
   draws the climber goes through it (Home stage and clips, avatar chip, Wall via `wallShow()`, celebration, share card, pickers). Never
@@ -103,6 +103,17 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
 - **Unlocks** are derived from `state.level` (`CLIMBER_VARIANTS[id].unlock`), never stored; a saved-but-locked choice draws as default.
 - **Blob ids** for the variant art go in `CLIMBER_VARIANT_BLOB` ("<id>/<folder>/<name>"); empty until Claude uploads them (rule 2).
   `night` exists in dev/outfit but is off-model and held back.
+- **No backpack (`nopack`, 2026-12-18, owner-approved):** the default climber without his pack, "No backpack" in Customize > Character,
+  right after Default and always unlocked (`unlock:{}`). 43 frames in `variants/nopack/` (the 40 + `climb/climb-hang-two` + its own
+  `climb-mid-reach-{left,right}-v2`), all with blob ids. Masters: `art-source/generated/no-pack/frames/` (in the `New folder (3)/Crux` copy). The frames are
+  full-colour RGBA (~20 MB, about 4x a recolour variant), kept byte-identical to the uploaded copies. Row flags (any variant may use them):
+  - `defaultFaces:true`: the head is the default one, so `mascotFaceFor` returns `default/face/` (no `face/` folder ships).
+  - `midFrames:true` (default and nopack): Home climb's in-between frames play for this variant (`climbMidOn`), resolved to its own copy.
+  - `outfitSkip:{ slot: [frame keys] | true }`, checked in `outfitLayersFor`: nopack never draws the **shirt** (its masks were cut where the pack
+    covers the back and straps, so cream tee strips show on every frame) and skips **shorts** on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`
+    (brown patch where the pack hung). A worn shirt stays in the save; Customize shows "Not shown on No backpack" under Shirt and draws its thumbnails
+    on the default climber; a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
+    Review sheets: `art-source/generated/no-pack/review/outfits-*.png`. Tests: "No backpack:" and "Home climb: the no-backpack climber ...".
 
 ## Parked hats (2026-10-11)
 
