@@ -2496,7 +2496,7 @@
 
     <div class="settings-section" id="backupSection">
       <p class="settings-section-title">Backup</p>
-      <p class="settings-section-hint">Your sessions are saved only in this browser. Export a backup now and then — importing one replaces everything here with the backup. Photos and videos stay stored with this Crux page; a backup keeps the links to them.</p>
+      <p class="settings-section-hint">Your sessions are saved only in this browser. Export a backup now and then — importing one replaces everything here with the backup.<span id="backupPhotoNote"> Photos and videos stay stored with this Crux page; a backup keeps the links to them.</span></p>
       <div class="theme-row">
         <button type="button" class="btn btn-ghost" id="exportBackupBtn" style="flex:1;padding:10px 12px;">Export backup</button>
         <button type="button" class="btn btn-ghost" id="importBackupBtn" style="flex:1;padding:10px 12px;">Import backup</button>
@@ -6941,6 +6941,8 @@
   // window.__CRUX_STANDALONE and a map of file hashes (window.__CRUX_V) and loads assets/ with a version, so an
   // updated picture is fetched again but unchanged ones stay cached. The Artifact never sets either.
   var STANDALONE = !!window.__CRUX_STANDALONE;
+  // The installed app has no photos, so the Backup note about where photos are kept would only confuse.
+  if(STANDALONE){ var backupPhotoNote = document.getElementById("backupPhotoNote"); if(backupPhotoNote) backupPhotoNote.hidden = true; }
   var ASSET_SOURCE = (function(){
     var forced = /[?&]assets=(local|blob)\b/.exec(location.search);
     if(forced) return forced[1];
