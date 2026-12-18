@@ -951,7 +951,7 @@
   .dy-gauge.dy-hot .dy-zone{background:color-mix(in srgb, var(--accent) 85%, transparent);}
   .dy-gauge.dy-miss .dy-zone{animation:dy-zone-blink .6s ease-in-out 1;}
   @keyframes dy-zone-blink{0%,100%{opacity:1;}45%{opacity:.35;}}
-  .dy-height{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;align-items:center;line-height:1;pointer-events:none;transform-origin:50% 60%;}
+  .dy-height{position:absolute;left:62%;margin-left:-22px;top:12px;display:flex;flex-direction:column;align-items:center;line-height:1;pointer-events:none;transform-origin:50% 60%;}
   .dy-height b{font-family:"Bebas Neue",sans-serif;font-size:34px;font-weight:400;letter-spacing:0.02em;color:var(--text);}
   .dy-height i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:.65;}
   .dy-height.pop{animation:dy-pop .34s cubic-bezier(.2,.9,.3,1.4) 1;}
@@ -10735,7 +10735,6 @@
     tapEl.addEventListener("pointerup", function(e){ e.preventDefault(); release(e.timeStamp, e.pointerId); });
     tapEl.addEventListener("pointercancel", function(e){ var c = g.charge || g.pend; if(c && (c.pid==null || e.pointerId==null || c.pid===e.pointerId)) cancel(); });
     tapEl.addEventListener("lostpointercapture", function(e){ var c = g.charge || g.pend; if(c && c.kind==="pointer" && c.pid===e.pointerId) cancel(); });
-    window.addEventListener("blur", function(){ if(gm===g) cancel(); });
     tapEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
     tapEl.addEventListener("keydown", function(e){ if(e.key===" " || e.key==="Enter"){ e.preventDefault(); if(!e.repeat) press(null, null, "key"); } });
     tapEl.addEventListener("keyup", function(e){ if(e.key===" " || e.key==="Enter"){ e.preventDefault(); if((g.charge && g.charge.kind==="key") || g.pend) release(null, null); } });
@@ -11005,7 +11004,7 @@
     function beginShow(t){
       g.wallDef = routeWall((g.rnd()*4294967296)>>>0, g.N); g.route = g.wallDef.target;
       var firstRound = firstEver && g.done===0 && g.failed===0;          // first route ever: a little longer to read the wall
-      g.step = 0; g.phase = "show"; g.phaseStart = t; g.phaseEnd = t+routeShowMs(g.N)+(firstRound ? 1500 : 0);
+      g.step = 0; g.phase = "show"; g.phaseStart = t; g.phaseEnd = t+routeShowMs(g.N);
       layout(g.wallDef); paint(true);
       if(!rrRM()){ wall.classList.remove("rr-enter", "rr-done"); void wall.offsetWidth; wall.classList.add("rr-enter"); } pose(g.frames.idle[0]); drawPips(); barOn(true);
       label('Read the '+keyHtml(code())+'<b>'+code().name+'</b> · '+g.N+' holds');
