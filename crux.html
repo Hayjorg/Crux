@@ -1104,45 +1104,86 @@
   .ss-world{position:absolute;top:0;transform-origin:0 0;pointer-events:none;}
   .ss-cam{position:absolute;inset:0;will-change:transform;}
   .ss-blk{position:absolute;display:block;}
+  /* painted look: chalked timber blocks with iron bolts, a lighter top face, a darker lower edge and a contact shadow. Real art (GAME_ART) replaces this. */
+  .ss-blk.gm-art-rect{--b:#b4543b;border-radius:7px;box-shadow:inset 0 0 0 1.5px rgba(34,19,9,.72), inset 0 -5px 0 rgba(20,10,4,.22), inset 0 2px 0 rgba(255,238,205,.5), 0 3px 4px -2px rgba(14,7,2,.55);
+    background:
+      radial-gradient(circle at 9px 15px, #17110b 0 1.7px, #9a8a72 2px 3.1px, rgba(20,12,6,.55) 3.4px 4.2px, transparent 4.6px),
+      radial-gradient(circle at calc(100% - 9px) 15px, #17110b 0 1.7px, #9a8a72 2px 3.1px, rgba(20,12,6,.55) 3.4px 4.2px, transparent 4.6px),
+      radial-gradient(ellipse 60% 70% at 28% 0, rgba(255,250,236,.34), transparent 70%),
+      linear-gradient(90deg, rgba(0,0,0,.30), transparent 7%, transparent 93%, rgba(0,0,0,.30)),
+      linear-gradient(90deg, transparent 37%, rgba(30,14,4,.22) 37% calc(37% + 2px), rgba(255,230,190,.16) calc(37% + 2px) calc(37% + 3px), transparent calc(37% + 3px) 71%, rgba(30,14,4,.22) 71% calc(71% + 2px), rgba(255,230,190,.16) calc(71% + 2px) calc(71% + 3px), transparent calc(71% + 3px)),
+      linear-gradient(180deg, rgba(255,238,205,.30) 0 8px, rgba(30,14,4,.30) 8px 9px, rgba(255,238,205,0) 9px),
+      repeating-linear-gradient(180deg, rgba(30,14,4,.07) 0 1px, transparent 1px 5px),
+      linear-gradient(180deg, color-mix(in srgb, var(--b) 90%, #fff), var(--b) 55%, color-mix(in srgb, var(--b) 70%, #1a0d05));}
+  .ss-blk.gm-art-rect::before{content:"";position:absolute;left:18px;right:18px;top:19px;height:0;border-top:1.5px dashed rgba(255,236,200,.32);pointer-events:none;}
+  .ss-blk.gm-art-rect[data-tone="0"]{--b:#b4543b;} .ss-blk.gm-art-rect[data-tone="1"]{--b:#cf9a2e;} .ss-blk.gm-art-rect[data-tone="2"]{--b:#52708f;}
+  .ss-blk.gm-art-rect[data-tone="3"]{--b:#71903f;} .ss-blk.gm-art-rect[data-tone="4"]{--b:#b27b47;}
+  /* a Perfect gets a teal strap painted over its top edge */
+  .ss-blk.gm-art-rect.perf::after{content:"";position:absolute;left:20px;right:20px;top:3px;height:4px;border-radius:2px;background:linear-gradient(180deg,#5ff0de,#0FB8A6);box-shadow:0 0 6px rgba(47,231,214,.75), 0 0 0 1px rgba(8,60,54,.55);}
+  /* the starting plinth: dark iron-banded timber on the gym floor */
+  .ss-blk.gm-art-rect.ss-ledge{--b:#5b4331;border-radius:5px 5px 3px 3px;box-shadow:inset 0 0 0 1.5px rgba(22,12,5,.85), inset 0 -5px 0 rgba(0,0,0,.28), inset 0 2px 0 rgba(255,226,180,.42), 0 6px 8px -2px rgba(8,4,1,.7);
+    background:
+      radial-gradient(circle at 12px 14px, #0f0a06 0 2.2px, #a99880 2.5px 3.8px, rgba(0,0,0,.5) 4.1px 5px, transparent 5.4px),
+      radial-gradient(circle at calc(100% - 12px) 14px, #0f0a06 0 2.2px, #a99880 2.5px 3.8px, rgba(0,0,0,.5) 4.1px 5px, transparent 5.4px),
+      linear-gradient(90deg, transparent 0 22px, rgba(18,12,8,.65) 22px 25px, transparent 25px calc(100% - 25px), rgba(18,12,8,.65) calc(100% - 25px) calc(100% - 22px), transparent calc(100% - 22px)),
+      linear-gradient(180deg, rgba(255,226,180,.26) 0 8px, rgba(255,226,180,0) 8px),
+      repeating-linear-gradient(180deg, rgba(0,0,0,.14) 0 1px, transparent 1px 5px),
+      linear-gradient(180deg, #7a5d44, var(--b) 55%, #2c1f15);}
+  .ss-blk.gm-art-rect.ss-ledge::before{border-color:transparent;}
+  .ss-floor{position:absolute;left:-320px;width:1000px;height:700px;pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,170,70,.34) 0 3px, rgba(255,170,70,0) 12px), repeating-linear-gradient(90deg, rgba(0,0,0,.32) 0 2px, transparent 2px 58px), linear-gradient(180deg, #4a3624, #2a1d12 40%, #1b120b);
+    box-shadow:inset 0 2px 0 rgba(255,214,150,.4);}
+  .ss-pool{position:absolute;height:34px;margin-top:-18px;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 50% 55%, rgba(255,166,70,.42), rgba(255,166,70,0) 70%);}
+  /* the swung-in block hangs from a rope with an iron eye; the landing shadow sits on the tower below */
+  .ss-rope{position:absolute;width:4px;margin-left:-2px;top:-460px;height:464px;transform-origin:50% 100%;transform:rotate(var(--sw,0deg));pointer-events:none;
+    background:repeating-linear-gradient(168deg,#d9c398 0 3px,#8a7248 3px 6px);border-radius:2px;box-shadow:0 0 0 1px rgba(34,19,9,.55);}
+  .ss-rope::after{content:"";position:absolute;left:50%;bottom:-3px;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;border:3px solid #3b3128;box-sizing:border-box;background:transparent;box-shadow:0 1px 0 rgba(255,236,200,.35);}
+  .ss-slider.cut .ss-rope{display:none;}
+  .ss-shade{position:absolute;height:8px;border-radius:4px;background:rgba(10,5,1,.55);filter:blur(2.5px);pointer-events:none;z-index:1;opacity:0;}
+  .ss-glow{position:absolute;width:150px;height:90px;margin:-45px 0 0 -75px;border-radius:50%;pointer-events:none;z-index:1;opacity:0;
+    background:radial-gradient(ellipse at 50% 50%, rgba(255,196,96,.95), rgba(255,150,40,.5) 40%, rgba(255,150,40,0) 72%);animation:ssGlow .7s ease-out forwards;}
+  @keyframes ssGlow{0%{opacity:0;transform:scale(.5);}22%{opacity:1;}100%{opacity:0;transform:scale(1.5);}}
   .ss-slider{position:absolute;left:0;top:0;will-change:transform,opacity;}
   .ss-debris{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity;z-index:1;}
-  .ss-zone{position:absolute;height:5px;margin-top:-1px;border-radius:3px;background:var(--send);opacity:.5;pointer-events:none;z-index:1;transition:left .18s ease, width .18s ease, background-color .25s ease, opacity .25s ease;}
-  .ss-zone.warn{background:var(--fall);opacity:.75;}
+  .ss-zone{position:absolute;height:6px;margin-top:-2px;border-radius:3px;background:#34d982;opacity:.9;box-shadow:0 0 0 1.5px rgba(10,28,18,.7), 0 0 8px rgba(52,217,130,.55);pointer-events:none;z-index:1;transition:left .18s ease, width .18s ease, background-color .25s ease, opacity .25s ease;}
+  .ss-zone.warn{background:#ff6a5a;opacity:.95;box-shadow:0 0 0 1.5px rgba(48,8,4,.75), 0 0 8px rgba(255,90,70,.6);}
   .ss-chunk{opacity:0.9;transition:transform .7s cubic-bezier(.5,0,.9,.6), opacity .7s ease-in;}
   .ss-chunk.go{opacity:0;}
   .ss-tap{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   .ss-climber{left:0;top:0;width:60px;height:90px;z-index:2;will-change:transform;}
   .ss-climber img.wide, .ss-climber img.outfit-layer.wide{width:141%;max-width:none;margin-left:-20.5%;}
   .ss-flag{position:absolute;z-index:1;width:26px;height:54px;}
-  .ss-pole{position:absolute;left:0;bottom:0;width:3px;height:100%;border-radius:2px;background:var(--text-dim);transform-origin:50% 100%;}
+  .ss-pole{position:absolute;left:0;bottom:0;width:4px;height:100%;border-radius:2px;background:linear-gradient(90deg,#e7d3a8,#8a7248);box-shadow:0 0 0 1px rgba(34,19,9,.6);transform-origin:50% 100%;}
   .ss-flag .ss-pennant{position:absolute;left:3px;top:0;border-radius:2px 8px 8px 2px;transform-origin:0 50%;}
   .ss-flag.up .ss-pole{animation:ssPole .42s cubic-bezier(.2,.8,.3,1) both;}
   .ss-flag.up .ss-pennant{animation:ssPenn .35s .3s cubic-bezier(.2,.9,.3,1.3) both;}
   @keyframes ssPole{from{transform:scaleY(0);}to{transform:scaleY(1);}}
   @keyframes ssPenn{from{transform:scaleX(0);opacity:0;}to{transform:scaleX(1);opacity:1;}}
-  .ss-ring{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid var(--send);box-sizing:border-box;pointer-events:none;z-index:3;
+  .ss-ring{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid #5ff0de;box-shadow:0 0 8px rgba(47,231,214,.7);box-sizing:border-box;pointer-events:none;z-index:3;
     animation:ssRing .5s ease-out forwards;}
   .ss-ring.big{width:110px;height:110px;margin:-55px 0 0 -55px;animation-duration:.7s;}
   @keyframes ssRing{from{transform:scale(0.5);opacity:0.9;}to{transform:scale(1.5);opacity:0;}}
-  .ss-spark{position:absolute;width:7px;height:7px;margin:-3px 0 0 -3px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:3;opacity:0;
+  .ss-spark{position:absolute;width:7px;height:7px;margin:-3px 0 0 -3px;border-radius:2px;background:#ffd27a;box-shadow:0 0 5px rgba(255,170,60,.9);pointer-events:none;z-index:3;opacity:0;
     animation:ssSpark 1s ease-out forwards;}
-  .ss-spark:nth-of-type(odd){background:var(--send);border-radius:50%;}
+  .ss-spark:nth-of-type(odd){background:#5ff0de;box-shadow:0 0 5px rgba(47,231,214,.9);border-radius:50%;}
   @keyframes ssSpark{0%{opacity:0;transform:translate(0,0) rotate(0);}15%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy,-70px)) rotate(200deg);}}
-  .ss-time{position:absolute;left:0;top:0;right:0;height:4px;z-index:3;background:var(--accent);transform-origin:0 50%;pointer-events:none;}
+  .ss-track{position:absolute;left:0;top:0;right:0;height:7px;z-index:3;background:rgba(14,8,3,.62);box-shadow:0 1px 0 rgba(255,226,180,.22);pointer-events:none;}
+  .ss-time{position:absolute;left:0;top:0;right:0;height:7px;z-index:3;background:linear-gradient(180deg,#6ff3e2,#0FB8A6);box-shadow:0 0 6px rgba(47,231,214,.6);transform-origin:0 50%;pointer-events:none;}
   .ss-label{position:absolute;left:0;right:0;top:12px;margin:0;z-index:3;display:flex;justify-content:center;align-items:center;gap:6px;opacity:0;pointer-events:none;
-    font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:0.04em;transition:opacity .2s ease;}
+    font-family:"Bebas Neue",sans-serif;font-size:27px;letter-spacing:0.05em;transition:opacity .2s ease;color:#fff1d6;-webkit-text-stroke:4px rgba(28,14,5,.9);paint-order:stroke fill;text-shadow:0 2px 6px rgba(10,4,0,.85);}
   .ss-label.on{opacity:1;}
   .ss-label.pop span{display:inline-block;animation:ssPop .34s cubic-bezier(.2,.9,.3,1.4) both;transform-origin:50% 60%;}
   @keyframes ssPop{from{transform:scale(.6);}to{transform:scale(var(--ssPop,1));}}
   .ss-glint{position:absolute;overflow:hidden;pointer-events:none;z-index:2;border-radius:3px;}
   .ss-glint i{position:absolute;top:-4px;bottom:-4px;left:0;width:26px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-30px) skewX(-18deg);}
-  .ss-dust{position:absolute;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--text-dim);opacity:0;pointer-events:none;z-index:1;}
+  .ss-dust{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle,rgba(255,250,238,.95),rgba(240,228,205,.55) 55%,rgba(240,228,205,0) 72%);opacity:0;pointer-events:none;z-index:2;}
   .ss-label .gm-art{width:20px !important;height:20px !important;}
   @media (prefers-reduced-motion: reduce){
     .ss-chunk{transition:opacity .3s linear;}
     .ss-zone{transition:none;}
     .ss-flag.up .ss-pole, .ss-flag.up .ss-pennant{animation:none;}
-    .ss-ring, .ss-spark, .ss-glint, .ss-dust{display:none;}
+    .ss-ring, .ss-spark, .ss-glint, .ss-dust, .ss-glow{display:none;}
+    .ss-rope{transform:none;}
     .ss-label.pop span{animation:none;}
   }
   /* .rt- (Reach Timer) */
@@ -11455,9 +11496,9 @@
     var k = Math.min(1, sw/SS_WORLD_W), lh = sh/k;
     var ground = lh - 46;                       // top of the starting ledge, in world px
     var camLine = lh*0.6;                       // the top block settles 60% of the way down
-    stage.innerHTML = '<div class="ss-time" id="ssTime" aria-hidden="true"></div>'
+    stage.innerHTML = '<div class="ss-track" aria-hidden="true"></div><div class="ss-time" id="ssTime" aria-hidden="true"></div>'
       + '<div class="ss-world" id="ssWorld" style="width:'+SS_WORLD_W+'px;height:'+lh+'px;left:'+((sw-SS_WORLD_W*k)/2)+'px;transform:scale('+k+')">'
-      + '<div class="ss-cam" id="ssCam"><div id="ssTower"></div><div class="ss-zone" id="ssZone" aria-hidden="true"></div>'
+      + '<div class="ss-cam" id="ssCam"><div class="ss-floor" id="ssFloor" aria-hidden="true"></div><div class="ss-pool" id="ssPool" aria-hidden="true"></div><div id="ssTower"></div><div class="ss-shade" id="ssShade" aria-hidden="true"></div><div class="ss-zone" id="ssZone" aria-hidden="true"></div>'
       + '<div class="ss-flag" id="ssFlag" hidden><i class="ss-pole"></i></div>'
       + '<div class="gm-climber ss-climber" id="gmClimber"><img id="gmClimberImg" alt="Your climber"></div>'
       + '<div id="ssSlider" class="ss-slider"></div></div></div>'
@@ -11467,7 +11508,10 @@
     var img = gmEl("gmClimberImg"), climber = gmEl("gmClimber");
     outfitFollow(img, climber); gmSetSrc(img, f.idle[0]);
     flagEl.appendChild(gmArt("ss.flag")); var fa = flagEl.lastChild; fa.classList.add("ss-pennant"); fa.style.width = "24px"; fa.style.height = "16px";
-    var ledge = gmArt("ss.ledge"); ledge.classList.add("ss-blk"); ledge.style.width = SS_BASE+"px"; ledge.style.height = SS_BLOCK_H+"px";
+    var floorEl = gmEl("ssFloor"); floorEl.style.top = (ground+SS_BLOCK_H-2)+"px";
+    var poolEl = gmEl("ssPool"); poolEl.style.left = (SS_CENTER-SS_BASE/2-30)+"px"; poolEl.style.width = (SS_BASE+60)+"px"; poolEl.style.top = (ground+SS_BLOCK_H+2)+"px";
+    var shade = gmEl("ssShade");
+    var ledge = gmArt("ss.ledge"); ledge.classList.add("ss-blk", "ss-ledge"); ledge.style.width = SS_BASE+"px"; ledge.style.height = SS_BLOCK_H+"px";
     ledge.style.left = (SS_CENTER-SS_BASE/2)+"px"; ledge.style.top = ground+"px"; tower.appendChild(ledge);
 
     var g = gmBegin("summitStack", f, { n:0, score:0, peak:0, peakN:0, tiers:[], summited:false, slW:SS_BASE, fallY:0, perfects:0, taps:0, topC:SS_CENTER, topW:SS_BASE, phase:"slide", blockT0:0, dropAt:0, fallAt:0,
@@ -11476,7 +11520,8 @@
       k:0, plan:null, debris:[], topAt:-1e9, shakeAt:-1e9, shY:0, zoneEl:null, margin:1 });
     g.ph = g.rnd(); g.side = g.rnd()<0.5 ? -1 : 1; g.blockT0 = g.t0; g.lastF = g.t0; g.zoneEl = gmEl("ssZone");
     function topY(){ return ground - g.n*SS_BLOCK_H; }
-    function mkBlock(w){ var b = gmArt("ss.block"); b.classList.add("ss-blk"); b.style.width = w+"px"; b.style.height = SS_BLOCK_H+"px"; return b; }
+    function toneOf(n){ return (n*3)%5; }          // rust, mustard, slate, moss, timber: neighbours always differ
+    function mkBlock(w, n){ var b = gmArt("ss.block"); b.classList.add("ss-blk"); b.setAttribute("data-tone", String(toneOf(n||1))); b.style.width = w+"px"; b.style.height = SS_BLOCK_H+"px"; return b; }
     function climberTop(n){ return ground - n*SS_BLOCK_H - SS_CLIMBER_H + SS_FOOT; }
     climber.style.transformOrigin = "50% 87.4%"; /* soles sit at 87.4% of the frame */
     function setClimber(x, y, sx, sy){ g.cx = x; g.cy = y; climber.style.transform = "translate3d("+x+"px,"+y+"px,0)"+(sy ? " scale("+sx+","+sy+")" : ""); }
@@ -11484,11 +11529,15 @@
       var fx = g.topC + Math.min(g.topW/2 - 12, 44);
       flagEl.style.left = fx+"px"; flagEl.style.top = (topY()-SS_FLAG_H)+"px";
     }
-    function setSlider(cx, y, rot){ slider.style.transform = "translate3d("+(cx-g.slW/2)+"px,"+y+"px,0)"+(rot ? " rotate("+rot+"deg)" : ""); }
+    function setSlider(cx, y, rot, sway){
+      slider.style.setProperty("--sw", (prefersReducedMotion ? 0 : (sway||0)).toFixed(2)+"deg");
+      slider.style.transform = "translate3d("+(cx-g.slW/2)+"px,"+y+"px,0)"+(rot ? " rotate("+rot+"deg)" : ""); }
     function newSlider(now){
       g.slW = g.topW; g.phase = "slide"; g.cross = stackCross(g.n+1); g.k = stackSurge(g.n+1); g.side = -g.side; g.ph = g.rnd()*0.5; g.blockT0 = now; g.enterAt = now;
-      slider.innerHTML = ""; slider.style.opacity = prefersReducedMotion ? "1" : "0"; slider.style.transformOrigin = (g.slW/2)+"px "+(SS_BLOCK_H/2)+"px";
-      slider.appendChild(mkBlock(g.topW)); paintZone();
+      slider.innerHTML = ""; slider.style.opacity = prefersReducedMotion ? "1" : "0"; slider.style.transformOrigin = (g.slW/2)+"px "+(SS_BLOCK_H/2)+"px"; slider.classList.remove("cut");
+      slider.appendChild(mkBlock(g.topW, g.n+1));
+      var rope = document.createElement("i"); rope.className = "ss-rope"; rope.style.left = (g.slW/2)+"px"; slider.appendChild(rope);
+      g.sway = 0; g.swX = null; paintZone();
     }
     function say(text, perfect){
       label.innerHTML = (perfect ? gmArtHtml("ui.perfect") : "")+'<span>'+text+'</span>'; label.classList.add("on");
@@ -11500,7 +11549,7 @@
     g.labelN = 0; g.landAt = 0;
     function hud(){ gmHud(g.peak, "Blocks "+g.n+" · Best "+Math.max(state.games.summitStack.best, g.peak)); }
     function chunk(left, y, w, dir){
-      var c = mkBlock(w); c.classList.add("ss-chunk"); c.style.left = left+"px"; c.style.top = y+"px"; cam.appendChild(c);
+      var c = mkBlock(w, g.n+1); c.classList.add("ss-chunk"); c.style.left = left+"px"; c.style.top = y+"px"; cam.appendChild(c);
       requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.classList.add("go"); c.style.transform = prefersReducedMotion ? "" : "translate("+(dir*30)+"px,200px) rotate("+(dir*26)+"deg)"; }); });
       gmLater(function(){ c.remove(); }, 800);
     }
@@ -11524,14 +11573,22 @@
       if(bar2.animate) bar2.animate([{ transform:"translateX(-30px) skewX(-18deg)" }, { transform:"translateX("+(w+10)+"px) skewX(-18deg)" }], { duration:420, easing:"ease-out" });
       gmLater(function(){ gl.remove(); }, 480);
     }
-    // two small puffs where a block lands
+    // chalk dust where a block lands: two puffs off the ends, a few small ones along the top and a low cloud
     function dust(cx, w, y){
       if(prefersReducedMotion) return;
-      [-1, 1].forEach(function(d){
-        var p = document.createElement("i"); p.className = "ss-dust"; p.style.left = (cx+d*w/2)+"px"; p.style.top = (y+SS_BLOCK_H-3)+"px"; cam.appendChild(p);
-        if(p.animate) p.animate([{ opacity:0.5, transform:"translate(0,0) scale(.5)" }, { opacity:0, transform:"translate("+(d*16)+"px,-6px) scale(1.5)" }], { duration:420, easing:"ease-out" });
-        gmLater(function(){ p.remove(); }, 460);
+      var spots = [[-w/2, -1, 1], [w/2, 1, 1], [-w*0.22, -0.4, 0.7], [w*0.18, 0.5, 0.75], [0, 0.1, 0.6]];
+      spots.forEach(function(sp, i){
+        var p = document.createElement("i"); p.className = "ss-dust"; p.style.left = (cx+sp[0])+"px"; p.style.top = (y+SS_BLOCK_H-3)+"px"; cam.appendChild(p);
+        var d = sp[1], sc = sp[2];
+        if(p.animate) p.animate([{ opacity:0.75, transform:"translate(0,0) scale("+(0.4*sc)+")" }, { opacity:0, transform:"translate("+(d*20)+"px,"+(-8-i*2)+"px) scale("+(1.9*sc)+")" }], { duration:520+i*40, easing:"ease-out" });
+        gmLater(function(){ p.remove(); }, 620);
       });
+    }
+    // the lamp's warm light flares behind a Perfect
+    function glow(cx, y){
+      if(prefersReducedMotion) return;
+      var el = document.createElement("div"); el.className = "ss-glow"; el.style.left = cx+"px"; el.style.top = y+"px"; cam.appendChild(el);
+      gmLater(function(){ el.remove(); }, 760);
     }
     function scorePop(){
       var el = gmEl("gmScore");
@@ -11592,7 +11649,7 @@
         gmSay("Missed the tower. Next block.");
         hud(); gmBuzz(14); return;
       }
-      var P = pl.placed, newC = P.c, b = mkBlock(P.w);
+      var P = pl.placed, newC = P.c, b = mkBlock(P.w, g.n+1);
       b.style.left = (newC-P.w/2)+"px"; b.style.top = (ty-SS_BLOCK_H)+"px"; b.style.transformOrigin = "50% 100%"; tower.appendChild(b);
       g.sqEl = b; g.sqAt = now; g.sqAmp = r.perfect ? 0.1 : 0.16;
       if(pl.chip>0){
@@ -11617,7 +11674,7 @@
       gmSfx(r.perfect ? "perfect" : "stack", g.streak);
       dust(newC, P.w, ty-SS_BLOCK_H);
       if(r.perfect){
-        gmBuzz(8);
+        gmBuzz(8); b.classList.add("perf"); glow(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2);
         burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, false);
         glint(newC, P.w, ty-SS_BLOCK_H);
         if(g.streak>=3) burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, true);
@@ -11680,17 +11737,24 @@
       }
       if(g.phase!=="drop") g.laneY += (slideY-g.laneY)*a;
       if(g.phase==="slide"){
-        setSlider(SS_CENTER + stackPos(now-g.blockT0, g.cross, g.ph, g.side, g.k), g.laneY, 0);
+        var scx = SS_CENTER + stackPos(now-g.blockT0, g.cross, g.ph, g.side, g.k);
+        var sv = g.swX==null ? 0 : (scx-g.swX)/Math.max(8, dt)*16; g.swX = scx; g.sway += (Math.max(-7, Math.min(7, sv*1.1))-g.sway)*0.25;
+        setSlider(scx, g.laneY, 0, g.sway);
+        // landing shade: where the block would sit on the tower's top face
+        var lo = Math.max(scx-g.slW/2, g.topC-g.topW/2), hi = Math.min(scx+g.slW/2, g.topC+g.topW/2);
+        if(hi>lo+2){ shade.style.left = lo+"px"; shade.style.width = (hi-lo)+"px"; shade.style.top = (ty-1)+"px"; shade.style.opacity = String(Math.min(1, Math.max(0.2, (hi-lo)/g.slW))); }
+        else shade.style.opacity = "0";
         if(!prefersReducedMotion && now-g.enterAt<SS_ENTER_MS) slider.style.opacity = String(Math.max(0, (now-g.enterAt)/SS_ENTER_MS));
         else if(slider.style.opacity!=="1") slider.style.opacity = "1";
       } else if(g.phase==="drop"){
+        shade.style.opacity = "0";
         var p = Math.max(0, Math.min(1, (now-g.dropAt)/SS_DROP_MS));
         setSlider(g.dropX, g.dropFromY + (restY-g.dropFromY)*stackDropEase(p), 0);
         if(p>=1) land(now);
       } else if(g.phase==="topple"){
         if(now-g.topAt>=(prefersReducedMotion ? 320 : SS_TOPPLE_HOLD)) newSlider(now);
       } else if(g.phase==="fall"){
-        var d = now-g.fallAt, fy = stackFallY(d), dir = g.dropX>g.topC ? 1 : -1;
+        var d = now-g.fallAt, fy = stackFallY(d), dir = g.dropX>g.topC ? 1 : -1; slider.classList.add("cut"); shade.style.opacity = "0";
         setSlider(g.dropX, g.fallY + fy, prefersReducedMotion ? 0 : dir*d*0.05);
         slider.style.opacity = String(Math.max(0, 1-Math.max(0, d-SS_FALL_MS*0.5)/(SS_FALL_MS*0.5)));
         if(d>=SS_FALL_MS) newSlider(now);
