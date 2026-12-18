@@ -1081,11 +1081,17 @@
   .ss-label{position:absolute;left:0;right:0;top:12px;margin:0;z-index:3;display:flex;justify-content:center;align-items:center;gap:6px;opacity:0;pointer-events:none;
     font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:0.04em;transition:opacity .2s ease;}
   .ss-label.on{opacity:1;}
+  .ss-label.pop span{display:inline-block;animation:ssPop .34s cubic-bezier(.2,.9,.3,1.4) both;transform-origin:50% 60%;}
+  @keyframes ssPop{from{transform:scale(.6);}to{transform:scale(var(--ssPop,1));}}
+  .ss-glint{position:absolute;overflow:hidden;pointer-events:none;z-index:2;border-radius:3px;}
+  .ss-glint i{position:absolute;top:-4px;bottom:-4px;left:0;width:26px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-30px) skewX(-18deg);}
+  .ss-dust{position:absolute;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--text-dim);opacity:0;pointer-events:none;z-index:1;}
   .ss-label .gm-art{width:20px !important;height:20px !important;}
   @media (prefers-reduced-motion: reduce){
     .ss-chunk{transition:opacity .3s linear;}
     .ss-flag.up .ss-pole, .ss-flag.up .ss-pennant{animation:none;}
-    .ss-ring, .ss-spark{display:none;}
+    .ss-ring, .ss-spark, .ss-glint, .ss-dust{display:none;}
+    .ss-label.pop span{animation:none;}
   }
   /* .rt- (Reach Timer) */
   .rt-ladder{position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center;gap:6px;pointer-events:none;}
@@ -11216,7 +11222,8 @@
     function topY(){ return ground - g.n*SS_BLOCK_H; }
     function mkBlock(w){ var b = gmArt("ss.block"); b.classList.add("ss-blk"); b.style.width = w+"px"; b.style.height = SS_BLOCK_H+"px"; return b; }
     function climberTop(n){ return ground - n*SS_BLOCK_H - SS_CLIMBER_H + SS_FOOT; }
-    function setClimber(x, y){ g.cx = x; g.cy = y; climber.style.transform = "translate3d("+x+"px,"+y+"px,0)"; }
+    climber.style.transformOrigin = "50% 87.4%"; /* soles sit at 87.4% of the frame */
+    function setClimber(x, y, sx, sy){ g.cx = x; g.cy = y; climber.style.transform = "translate3d("+x+"px,"+y+"px,0)"+(sy ? " scale("+sx+","+sy+")" : ""); }
     function putFlag(){
       var fx = g.topC + Math.min(g.topW/2 - 12, 44);
       flagEl.style.left = fx+"px"; flagEl.style.top = (topY()-SS_FLAG_H)+"px";
@@ -11229,10 +11236,12 @@
     }
     function say(text, perfect){
       label.innerHTML = (perfect ? gmArtHtml("ui.perfect") : "")+'<span>'+text+'</span>'; label.classList.add("on");
+      label.style.setProperty("--ssPop", String(perfect ? Math.min(1.5, 1+0.1*Math.max(0, g.streak-1)) : 1));
+      label.classList.remove("pop"); void label.offsetWidth; label.classList.add("pop");
       var stamp = ++g.labelN; g.labelN = stamp;
       gmLater(function(){ if(g.labelN===stamp) label.classList.remove("on"); }, 900);
     }
-    g.labelN = 0;
+    g.labelN = 0; g.landAt = 0;
     function hud(){ gmHud(g.peak, "Blocks "+g.n+" · Best "+Math.max(state.games.summitStack.best, g.peak)); }
     function chunk(left, y, w, dir){
       var c = mkBlock(w); c.classList.add("ss-chunk"); c.style.left = left+"px"; c.style.top = y+"px"; cam.appendChild(c);
@@ -11250,6 +11259,27 @@
           (function(el){ gmLater(function(){ el.remove(); }, 1300); })(s);
         }
       }
+    }
+    // Perfect glint: a bright band sweeps across the settled block, and the block flashes
+    function glint(cx, w, y){
+      if(prefersReducedMotion) return;
+      var gl = document.createElement("div"); gl.className = "ss-glint"; gl.style.left = (cx-w/2)+"px"; gl.style.top = y+"px"; gl.style.width = w+"px"; gl.style.height = SS_BLOCK_H+"px";
+      var bar2 = document.createElement("i"); gl.appendChild(bar2); cam.appendChild(gl);
+      if(bar2.animate) bar2.animate([{ transform:"translateX(-30px) skewX(-18deg)" }, { transform:"translateX("+(w+10)+"px) skewX(-18deg)" }], { duration:420, easing:"ease-out" });
+      gmLater(function(){ gl.remove(); }, 480);
+    }
+    // two small puffs where a block lands
+    function dust(cx, w, y){
+      if(prefersReducedMotion) return;
+      [-1, 1].forEach(function(d){
+        var p = document.createElement("i"); p.className = "ss-dust"; p.style.left = (cx+d*w/2)+"px"; p.style.top = (y+SS_BLOCK_H-3)+"px"; cam.appendChild(p);
+        if(p.animate) p.animate([{ opacity:0.5, transform:"translate(0,0) scale(.5)" }, { opacity:0, transform:"translate("+(d*16)+"px,-6px) scale(1.5)" }], { duration:420, easing:"ease-out" });
+        gmLater(function(){ p.remove(); }, 460);
+      });
+    }
+    function scorePop(){
+      var el = gmEl("gmScore");
+      if(!prefersReducedMotion && el && el.animate) el.animate([{ transform:"scale(1.35)" }, { transform:"scale(1)" }], { duration:260, easing:"cubic-bezier(.2,.9,.3,1.3)" });
     }
     // a topple takes the top tier with it: the tower steps back one block (and gets a little wider and slower again)
     function loseTier(now){
@@ -11287,11 +11317,15 @@
       g.n++; g.topC = newC; g.topW = r.width; g.score += pts;
       if(g.score>g.peak) g.peak = g.score; if(g.n>g.peakN) g.peakN = g.n;
       if(r.perfect){ g.perfects++; g.streak++; } else g.streak = 0;
-      hud();
+      hud(); scorePop();
       gmSfx(r.perfect ? "perfect" : "stack", g.streak);
+      dust(newC, r.width, ty-SS_BLOCK_H);
       if(r.perfect){
         gmBuzz(8);
         burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, false);
+        glint(newC, r.width, ty-SS_BLOCK_H);
+        if(g.streak>=3) burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, true);
+        if(!prefersReducedMotion && b.animate) b.animate([{ filter:"brightness(1.7)" }, { filter:"brightness(1)" }], { duration:320, easing:"ease-out" });
         say(g.streak>=2 ? "Perfect ×"+g.streak : "Perfect", true);
       } else say("Good", false);
       if(g.n>=SS_SUMMIT && !g.flagged){
@@ -11366,7 +11400,10 @@
         var hx = hp.fx+(hp.tx-hp.fx)*e, hy = hp.fy+(hp.ty-hp.fy)*e-arc;
         if(prefersReducedMotion && u<1){ hx = hp.fx; hy = hp.fy; }
         setClimber(hx, hy);
-        if(u>=1) g.hop = null;
+        if(u>=1){ g.hop = null; g.landAt = now; }
+      } else if(g.landAt && !prefersReducedMotion){
+        var cs = stackSquash(now-g.landAt, 0.09);
+        if(cs) setClimber(g.cx, g.cy, cs.sx, cs.sy); else { setClimber(g.cx, g.cy); g.landAt = 0; }
       }
       // the climber: step / jump / land on a stack, the summit flag from SS_SUMMIT blocks, otherwise idle
       var key = stackPose(now-g.poseAt, g.n), src;
@@ -11379,6 +11416,16 @@
     g.laneY = ground - SS_BLOCK_H - SS_BLOCK_H - SS_RISE;
     setClimber(SS_CENTER-30, climberTop(0)); newSlider(performance.now()); hud();
     gmSay("Go. Tap anywhere to drop the block.");
+    if(!state.games.summitStack.plays) say("Tap anywhere to drop", false);
+    // keep the world fitted if the sheet is resized or rotated (width and height both bound the scale)
+    var world = gmEl("ssWorld");
+    function refit(){
+      if(gm!==g || !stage.isConnected) { window.removeEventListener("resize", refit); return; }
+      var w2 = stage.clientWidth, h2 = stage.clientHeight; if(!w2 || !h2) return;
+      var k2 = Math.min(1, w2/SS_WORLD_W, h2/lh);
+      world.style.transform = "scale("+k2+")"; world.style.left = ((w2-SS_WORLD_W*k2)/2)+"px";
+    }
+    window.addEventListener("resize", refit);
     gmRaf = requestAnimationFrame(frame);
   }
   function summitStackFinish(g, f){
