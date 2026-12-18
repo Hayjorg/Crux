@@ -1032,6 +1032,23 @@
   .rr-stage:not(.rr-calm) .rr-cell.rr-pop .rr-ring{animation:rr-ring .3s ease-out;}
   @keyframes rr-spark{0%{opacity:0.95;transform:scale(0.35);}100%{opacity:0;transform:scale(1.15);}}
   @keyframes rr-ring{0%{transform:scale(0.8);}60%{transform:scale(1.18);}100%{transform:scale(1);}}
+  /* polish: route trace, chalk puff, route-complete glow, +N pop, route enter (all off under .rr-calm) */
+  @keyframes rr-trace{0%{transform:scale(1.12);}45%{transform:scale(1.34);}100%{transform:scale(1.12);}}
+  .rr-stage:not(.rr-calm) .rr-wall.rr-showing .rr-cell.rr-lit .rr-hold{animation:rr-trace .5s ease-in-out calc(var(--i, 0)*120ms + 300ms) backwards;}
+  @keyframes rr-enter{from{opacity:0;}to{opacity:1;}}
+  .rr-stage:not(.rr-calm) .rr-wall.rr-enter{animation:rr-enter .28s ease-out;}
+  .rr-puff{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle, color-mix(in srgb, var(--text) 38%, transparent) 0, transparent 70%);}
+  @keyframes rr-puff{0%{opacity:0.7;transform:scale(0.5);}100%{opacity:0;transform:scale(2.1);}}
+  .rr-stage:not(.rr-calm) .rr-cell.rr-pop .rr-puff{animation:rr-puff .5s ease-out;}
+  @keyframes rr-glow{0%{box-shadow:0 0 0 0 transparent;}35%{box-shadow:0 0 0 3px color-mix(in srgb, var(--send) 55%, transparent), 0 0 22px color-mix(in srgb, var(--send) 40%, transparent);}100%{box-shadow:0 0 0 0 transparent;}}
+  .rr-stage:not(.rr-calm) .rr-wall.rr-done{animation:rr-glow .7s ease-out;}
+  .rr-plus{position:absolute;left:0;right:0;top:44%;text-align:center;font-family:"Bebas Neue",sans-serif;font-size:44px;line-height:1;color:var(--send);pointer-events:none;z-index:5;opacity:0;text-shadow:0 2px 0 color-mix(in srgb, var(--bg, #fff) 70%, transparent);}
+  @keyframes rr-plus{0%{opacity:0;transform:translateY(8px) scale(0.7);}25%{opacity:1;transform:translateY(0) scale(1.15);}100%{opacity:0;transform:translateY(-34px) scale(1);}}
+  .rr-stage:not(.rr-calm) .rr-plus{animation:rr-plus .9s ease-out;}
+  .rr-stage.rr-calm .rr-plus{opacity:1;}
+  @keyframes rr-scorepop{0%,100%{transform:scale(1);}40%{transform:scale(1.25);}}
+  #gmScore.rr-scorepop{animation:rr-scorepop .4s ease-out;}
+  .rr-stage:not(.rr-calm) .rr-cell[data-state="wrong"] .rr-hold{opacity:0.75;}
   .rr-stage.rr-calm .rr-cell .gm-art, .rr-stage.rr-calm .rr-badge, .rr-stage.rr-calm .rr-ring{transition-duration:.1s;}
   .rr-stage.rr-calm .rr-wall.rr-showing .rr-badge{transition-delay:0s;}
   .rr-stage.rr-calm .rr-wall.rr-showing .rr-cell .rr-hold{transform:none;}
@@ -10889,6 +10906,7 @@
       var hold = gmArt("rr.hold"); hold.classList.add("rr-hold"); b.appendChild(hold);
       var ring = gmArt("rr.ring"); ring.classList.add("rr-ring"); b.appendChild(ring);
       var spark = document.createElement("span"); spark.className = "rr-spark"; spark.setAttribute("aria-hidden", "true"); b.appendChild(spark);
+      var puff = document.createElement("span"); puff.className = "rr-puff"; puff.setAttribute("aria-hidden", "true"); b.appendChild(puff);
       var badge = document.createElement("span"); badge.className = "rr-badge"; badge.setAttribute("aria-hidden", "true"); b.appendChild(badge);
       wall.appendChild(b); cells[r+","+c] = b;
     }
@@ -10925,7 +10943,7 @@
       wall.classList.toggle("rr-showing", !!showNums);
       for(var k in cells){
         var el = cells[k], hd = el.querySelector(".rr-hold");
-        el.setAttribute("data-state", ""); el.classList.remove("rr-lit", "rr-lit-d", "rr-pop");
+        el.setAttribute("data-state", ""); el.classList.remove("rr-lit", "rr-lit-d", "rr-pop"); el.style.removeProperty("--i");
         hd.removeAttribute("data-shape"); hd.style.removeProperty("--rr-c");
         el.setAttribute("aria-label", "Hold, row "+(+el.getAttribute("data-row")+1)+", column "+(+el.getAttribute("data-col")+1));
         if(showNums) el.querySelector(".rr-badge").textContent = "";
@@ -10940,7 +10958,7 @@
         w.decoy.forEach(function(h){ var el = light(h, cdD, "rr-lit-d"); el.setAttribute("aria-label", "Other route, "+cdD.one); });
         w.target.forEach(function(h, i){
           var el = light(h, cdT, "rr-lit"), bd = el.querySelector(".rr-badge");
-          bd.style.setProperty("--i", i); bd.textContent = String(i+1);
+          bd.style.setProperty("--i", i); el.style.setProperty("--i", i); bd.textContent = String(i+1);
           el.setAttribute("aria-label", "Hold "+(i+1)+" of "+w.n+", "+cdT.one);
         });
       } else {
@@ -10961,8 +10979,10 @@
     function barOn(on){ bar.classList.toggle("on", !!on); }
     function beginShow(t){
       g.wallDef = routeWall((g.rnd()*4294967296)>>>0, g.N); g.route = g.wallDef.target;
-      g.step = 0; g.phase = "show"; g.phaseStart = t; g.phaseEnd = t+routeShowMs(g.N);
-      layout(g.wallDef); paint(true); pose(g.frames.idle[0]); drawPips(); barOn(true);
+      var firstRound = firstEver && g.done===0 && g.failed===0;          // first route ever: a little longer to read the wall
+      g.step = 0; g.phase = "show"; g.phaseStart = t; g.phaseEnd = t+routeShowMs(g.N)+(firstRound ? 1500 : 0);
+      layout(g.wallDef); paint(true);
+      if(!rrRM()){ wall.classList.remove("rr-enter", "rr-done"); void wall.offsetWidth; wall.classList.add("rr-enter"); } pose(g.frames.idle[0]); drawPips(); barOn(true);
       label('Read the '+keyHtml(code())+'<b>'+code().name+'</b> · '+g.N+' holds');
       gmHud(g.score, lineText());
       gmSay(firstEver && g.done===0 && g.failed===0
@@ -10987,7 +11007,7 @@
       if(!(ts>0 && ts<=now+5)) ts = now;                  // pointer timestamps share performance.now()'s clock; fall back if not
       var t = ts-g.t0;
       advance(t);
-      if(g.phase!=="input") return;
+      if(g.phase!=="input"){ if(g.phase==="show" && !g.nudged){ g.nudged = true; gmSay("Look first. The wall goes quiet in a moment, then it is your turn."); } return; }
       var row = +cell.getAttribute("data-row"), col = +cell.getAttribute("data-col");
       if(cell.getAttribute("data-state")==="tapped") return;
       g.actions++;
@@ -10999,7 +11019,7 @@
         g.step++; pipsTo(g.step);
         gmSfx("routetap", g.step-1); gmBuzz(8);
         if(g.step>=g.N){
-          g.score += g.N; g.done++; if(g.N>g.longest) g.longest = g.N;
+          var before = g.score; g.score += g.N; g.done++; if(g.N>g.longest) g.longest = g.N;
           var wasMax = g.N===RR_MAX;
           g.N = routeNextLen(g.N, g.missed); g.missed = false;
           g.phase = "between"; g.phaseEnd = t+(wasMax ? RR_FLAG_MS : RR_BETWEEN_MS); g.flag = wasMax;
@@ -11007,6 +11027,11 @@
           label(wasMax ? "Top of the wall." : "Nice. Next route.");
           gmHud(g.score, lineText()); gmSay("Route complete. "+g.score+" points.");
           gmSfx("routedone");
+          if(!rrRM()){ wall.classList.remove("rr-done"); void wall.offsetWidth; wall.classList.add("rr-done"); }
+          var plus = document.createElement("div"); plus.className = "rr-plus"; plus.setAttribute("aria-hidden", "true"); plus.textContent = "+"+(g.score-before);
+          rrStage.appendChild(plus); gmLater(function(){ if(plus.parentNode) plus.parentNode.removeChild(plus); }, 1000);
+          var sc = gmEl("gmScore");
+          if(sc && !rrRM()){ sc.classList.remove("rr-scorepop"); void sc.offsetWidth; sc.classList.add("rr-scorepop"); }
         } else {
           inputLabel(); pose(reachFor(g.route[g.step]));
           gmSay("Good. "+g.step+" of "+g.N+".");
