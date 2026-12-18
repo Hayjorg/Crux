@@ -875,7 +875,12 @@
     background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface-2)), var(--surface-2));
     touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;}
   .gm-stage.gm-painted{background:linear-gradient(180deg, rgba(24,17,10,.10), rgba(24,17,10,.38)), var(--gm-bg) 50% 64%/cover no-repeat;border-color:rgba(60,44,28,.55);box-shadow:inset 0 0 40px rgba(20,12,4,.35);}
-  .gm-stage.gm-painted .gm-panel{inset:12px;border-radius:16px;background:color-mix(in srgb, var(--surface) 90%, transparent);box-shadow:0 6px 22px rgba(20,12,4,.35);}
+  .gm-stage.gm-painted .gm-panel{inset:12px;border-radius:16px;background:linear-gradient(180deg, rgba(58,40,24,.93), rgba(36,25,15,.94));border:1px solid rgba(255,214,150,.22);box-shadow:0 8px 24px rgba(10,6,2,.5), inset 0 1px 0 rgba(255,230,190,.14);color:#f6ead2;}
+  .gm-stage.gm-painted .gm-panel *{color:inherit;}
+  .gm-stage.gm-painted .gm-panel .gm-panel-title{font-family:"Bebas Neue",sans-serif;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.45);}
+  .gm-stage.gm-painted .gm-panel .btn{background:linear-gradient(180deg,#f0b552,#c1792a);color:#2a1808;border:1px solid #6b4116;box-shadow:0 3px 0 #6b4116, 0 6px 14px rgba(0,0,0,.35);font-weight:700;}
+  .gm-stage.gm-painted .gm-panel .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4116;}
+  .gm-stage.gm-painted .gm-panel .btn:focus-visible{outline:2px solid #fff3d6;outline-offset:2px;}
   .gm-hint{margin:8px 0 0;min-height:18px;text-align:center;font-size:12.5px;color:var(--text-dim);}
   .gm-panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;}
   .gm-panel-title{margin:0;font-family:"Bebas Neue",sans-serif;font-size:28px;letter-spacing:0.02em;}
@@ -953,7 +958,7 @@
   .dy-fill{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:50% 100%;transform:scaleY(var(--m));
     background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.35) 0 1px,transparent 2px) 0 0/7px 7px, linear-gradient(90deg,rgba(214,198,160,.72),rgba(246,238,216,.82) 50%,rgba(205,188,146,.72));}
   .dy-mark{position:absolute;left:0;right:0;bottom:calc(var(--mk) * 100%);height:4px;margin-bottom:-2px;background:#fff4d6;box-shadow:0 0 0 1px #2a1a0c;opacity:var(--mo);}
-  .dy-label{position:absolute;left:70px;right:60px;top:14px;display:flex;justify-content:center;min-height:28px;font-family:"Bebas Neue",sans-serif;font-size:28px;
+  .dy-label{position:absolute;left:70px;right:60px;top:62px;display:flex;justify-content:center;min-height:28px;font-family:"Bebas Neue",sans-serif;font-size:28px;
     letter-spacing:0.04em;color:#f8ecd0;-webkit-text-stroke:4px #2a1a0c;paint-order:stroke fill;text-shadow:0 2px 0 #2a1a0c;opacity:0;pointer-events:none;transition:opacity .12s;}
   .dy-label.on{opacity:1;}
   .dy-teach{position:absolute;left:12px;right:52px;bottom:5px;margin:0;text-align:center;font-size:13px;line-height:1.3;font-weight:700;color:#f8ecd0;
@@ -10457,12 +10462,15 @@
     [].concat(f.idle, f.chalk, f.reachL, f.reachR, f.pull, f.clap, f.hit, f.cheer, f.step, f.jump, f.ledgeSit, f.ledgeLook, f.flag).forEach(function(s){ try{ var i = new Image(); i.src = s; }catch(e){} });
   }
   // Every game starts its round through this: gm gets the seeded RNG (gm.seed replays a round), t0 and an action count.
+  // shared look: the player's current gym painting behind the playfield (games draw their pieces on top)
+  function gmPaintStage(){
+    var st = document.getElementById("gmStage");
+    if(st){ var env = selectedEnvironment(), u = (env && env.bg && env.bg.img) || (env && env.thumb); if(u){ st.style.setProperty("--gm-bg", "url(\""+u+"\")"); st.classList.add("gm-painted"); } }
+  }
   function gmBegin(id, frames, props, seed){
     var s = seed==null ? gmSeedFor(id) : seed>>>0;
     gm = Object.assign({ id:id, frames:frames, t0:performance.now(), seed:s, rnd:mulberry32(s), actions:0, paused:false, pausedAt:0 }, props || {});
-    // shared look: the player's current gym painting behind the playfield (games draw their pieces on top)
-    var st = document.getElementById("gmStage");
-    if(st){ var env = selectedEnvironment(), u = (env && env.bg && env.bg.img) || (env && env.thumb); if(u){ st.style.setProperty("--gm-bg", "url(\""+u+"\")"); st.classList.add("gm-painted"); } }
+    gmPaintStage();
     return gm;
   }
   function gmRoundState(){
@@ -10588,6 +10596,7 @@
     gmEl("gamesMenu").hidden = true; gmEl("gamesPlay").hidden = false;
     var g = state.games[id] || { best:0, plays:0 }, best = g.best;
     gmHud(0, d.hud0 ? d.hud0(best) : "Best "+best);
+    gmPaintStage();
     gmEl("gmStage").innerHTML = '<div class="gm-panel gm-intro" role="group" aria-labelledby="gmIntroTitle" aria-describedby="gmIntroFull">'
       + '<p class="gm-intro-best">'+(g.plays ? "Best "+best : "First time")+'</p>'
       + '<p class="gm-panel-title" id="gmIntroTitle">'+(intro.title || d.title)+'</p>'
