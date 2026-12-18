@@ -5523,18 +5523,21 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
   test("Hold to hold: from a hold he hangs on, a move to another hang target climbs across the wall, hand over hand (never down to the floor, no jump, no floor pull)", async function(){
     await perchBoot("homewall");
-    var P = W.__cruxPerch, g = W.__cruxClimb.geo(), floorFeet = g.top0 + 0.875*g.boxH;
+    var P = W.__cruxPerch, sc = $("characterScene"), img = $("characterStage");
+    function feetNow(){ var r = img.getBoundingClientRect(); return r.top - sc.getBoundingClientRect().top + 0.875*r.height; }
     var hs = P.targets("homewall", P.sceneBox()).filter(function(t){ return t.kind==="hang" && t.id!=="iceaxes"; });
     expect(hs.length>=2, "need two hang targets in the Home Wall room: "+hs.map(function(t){ return t.id; }).join());
     var a = hs[0].id, b = hs[hs.length-1].id;
     P.to(a); await wait(300);
     expect(P.state() && P.state().id===a && P.state().kind==="hang", "not hanging on "+a+": "+JSON.stringify(P.state()));
     for(var pair of [[a, b], [b, a]]){
-      var w = feetWatch();
+      var f0 = feetNow(), w = feetWatch();
       expect(P.travel(pair[1])===true, "travel refused for "+pair[1]);
       await settleRun(9000); await wait(200); w.on = false;
+      var low = Math.max(f0, feetNow()) + 0.05*img.getBoundingClientRect().height; // the lower of his two holds, plus the slight sag between holds
+
       expect(P.state() && P.state().id===pair[1] && P.state().kind==="hang" && P.pending()===0, pair.join(" -> ")+": not perched on "+pair[1]+", or timers left: "+JSON.stringify(P.state()));
-      expect(w.maxFeet < floorFeet - 3, pair.join(" -> ")+": he came down to the floor on the way (feet "+w.maxFeet.toFixed(1)+" vs floor "+floorFeet.toFixed(1)+")");
+      expect(w.maxFeet <= low, pair.join(" -> ")+": he dropped below both holds on the way (feet "+w.maxFeet.toFixed(1)+", lowest allowed "+low.toFixed(1)+")");
       var names = Object.keys(w.frames);
       expect(names.every(function(f){ return /^(climb-hang-two|climb-reach-(left|right))\.png$/.test(f); }), pair.join(" -> ")+": frames other than his hang poses (the jump or the floor route): "+names.join());
     }
