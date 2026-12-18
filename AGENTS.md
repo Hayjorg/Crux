@@ -137,12 +137,13 @@ One ChatGPT-painted hat, fitted to the climber by script. Source: `Desktop/Crux-
   the hat is erased where something is held in front of the head (flag pole, fists). Eye pixels are never covered or shadowed (shadow masked 3px around them).
 - **Export:** a DELTA layer = hat over its own contact shadow (neutral grey 34, alpha), 128-colour RGBA palette PNG, palette rescaled so the mean stays 148. 36 frames, ~0.4 MB.
   `assets/outfit/painted-beanie/<folder>/<name>.png`.
-- **Skip list** (`BEANIE_SKIP`, no file shipped; the original art shows): `climb/climb-pull` (turned, yaw 100), `climb/climb-chalk-up`, `climb/climb-reach-left`,
-  `climb/climb-reach-right` (back-facing). QA: `dev/outfit/tools/outfit_check.py --item headband --dir dev/outfit/out/painted_v3/check --naming folder-name`
+- **Back views (2026-12-17, owner-approved):** `climb/climb-pull`, `climb/climb-chalk-up`, `climb/climb-reach-left`, `climb/climb-reach-right`, `climb/climb-hang-two`
+  are not fitted by the pipeline; each is the shipped `idle/idle-01` hat layer moved onto that frame's back-view head (640x960 RGBA). **`BEANIE_SKIP` is empty**
+  (kept so the rows still reference it): the beanie draws on all frames, Home, the Wall and the two-hand hang included. QA: `dev/outfit/tools/outfit_check.py --item headband --dir dev/outfit/out/painted_v3/check --naming folder-name`
   (hard gates pass: canvas, alpha, outside; the box-based `zone`/`eyes` flags are expected for a hat that rises above the head).
 - **App:** 9 rows in `OUTFIT_ITEMS`, slot `headband`, `kind:"hats"` (chip "Hats"), `art:"painted-beanie"`, `tint:{color}` colourways (Plain grey = untinted, red, mustard, orange, forest, purple, pink, charcoal, cream),
   unlocks by level (and holds for the last two) like the knit headbands. **Ids reuse the old parked `beanie-*` ids**, so an old save wearing `beanie-red` now wears the painted red one.
-- **Blob ids:** `OUTFIT_BLOB["painted-beanie/..."]` is empty until Claude uploads the folder (rule 2).
+- **Blob ids:** `OUTFIT_BLOB["painted-beanie/..."]` covers every frame, the 5 back-view climb layers included.
 
 ## Head items: 3D beanies, caps, bandanas (2026-10-10, PARKED; method reference)
 
@@ -335,10 +336,10 @@ After Hayden tried Home polish on a phone: the climber was huge on the floor the
 - **Two-hand hang with every outfit and colour:** all built by script by `dev/hang-two-layers.py` (needs the local `dev/outfit` toolchain; `--write` puts the PNGs in `assets/`) for `climb/climb-hang-two`:
   - **Colour variants** `assets/mascot/climber/variants/{slate,sandstone,moss}/climb/climb-hang-two.png` (variants3 + compress3; per-frame fixes in `dev/outfit/variants/overrides3.json` under `climb/climb-hang-two`: head / arm / sleeve / shorts polygons).
   - **Outfit layers** `assets/outfit/{blue,teal,shirt,shorts,teal-knit,headlamp}/climb/climb-hang-two.png`: shoes and chalk bag are delta layers (`shoes.py recolor`, `chalkbag.py`, plus a pink-rim pass), tee and shorts are the neutral grey layers (seg3 masks, `shirt_shorts/build.py` with the existing per-item gain), the knit band and the headlamp are rendered by the 3D head-band code with a pose override (upright head, `POSE` in the script). Everything the colourways need follows, because the tint is applied by the app as for every other frame.
-  - **Skip list:** the painted beanie has no back view (it was already skipped on every back-facing climb frame): `climb/climb-hang-two` is in `BEANIE_SKIP`, so a hat wearer hangs with the plain head on this pose only; every other item shows. (The parked caps, buckets, berets are not in the app.)
+  - **Painted beanie:** since 2026-12-17 the hang frame has a beanie layer (the idle hat moved onto the back-view head) and `BEANIE_SKIP` is empty, so every item shows on this pose. (The parked caps, buckets, berets are not in the app.)
   - `perchTwoOn()` no longer looks at the variant or the outfit. Tests: "Home perch fixes:" in `dev/tests.html` (layers on the frame for 8 outfit / colour cases, art checks for every layer and variant).
 - **Honest looks (375x740, 390x844):** the beanbag sit reads as sitting in the bag (shorts and back of the hips behind its front lip, legs over it); the lip is a hard-edged copy of the picture, so a beanbag rotated in Arrange would not matter (it follows the decoration box) but a very different picture would need new `PERCH_LIP` numbers. The knit band and the headlamp sit a little high on this back view and the headlamp strap pokes a few px past the head on each side; the shirt / shorts layers are a hair darker (shorts mean grey 120 against 129-151 on the other climb frames). The tee layer is the masks' work: look at a red or white tee on the arms when art changes.
-  Not verified on a real phone. Needs new art: none; the hat-on-a-back-view (painted beanie) would need a real back-view hat to show on this pose.
+  Not verified on a real phone. Needs new art: none (the painted beanie's back view is the idle hat moved onto the head, 2026-12-17).
 
 ## Home perch polish 2 (2026-10-17: shadows and light, smoother size, climb to another hold)
 
