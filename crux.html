@@ -10293,7 +10293,7 @@
       chalk: climberFrame(r(gmWall.cl_chalk)),
       reachL: climberFrame(r(gmWall.cl_reach_l)), reachR: climberFrame(r(gmWall.cl_reach_r)), pull: climberFrame(r(gmWall.cl_pull)),
       clap: (gmMoves.chalk_clap || IMG.mascot.idle).map(climberFrame),
-      hit: climberFrame(IMG.mascot.land[0]), cheer: IMG.ui.cheer.map(climberFrame),
+      hit: climberFrame(IMG.mascot.land[0]), land2: climberFrame(IMG.mascot.land[1] || IMG.mascot.land[0]), cheer: IMG.ui.cheer.map(climberFrame),
       step: list(IMG.mascot.step), jump: list(IMG.mascot.jump),
       ledgeSit: climberFrame(r(gmWall.cl_sit)), ledgeLook: climberFrame(r(gmWall.cl_sit_look)),
       flag: list(gmWall.summitFlag)
@@ -10506,7 +10506,7 @@
   // and the climber latches (+1 height, next hold farther, band narrower); short or over, the climber falls one ledge and goes on.
   // Seeded per hold (so a fall retries the same hold). The band is never narrower than 400 ms of release time. Score = peak height.
   /*DYNO-PURE-BEGIN*/
-  var DY_ROUND_MS = 45000, DY_PX = 220, DY_BASE = 46, DY_FLIGHT_MS = 380, DY_LATCH_MS = 380, DY_FALL_MS = 700, DY_RAMP_HOLDS = 14, DY_MIN_WINDOW_MS = 400, DY_CLEAN = 0.4;
+  var DY_BOX_H = 81, DY_FOOT = Math.round(DY_BOX_H*(1-0.874)), DY_ROUND_MS = 45000, DY_PX = 220, DY_BASE = 46, DY_FLIGHT_MS = 380, DY_LATCH_MS = 380, DY_FALL_MS = 700, DY_RAMP_HOLDS = 14, DY_MIN_WINDOW_MS = 400, DY_CLEAN = 0.4;
   function dynoRamp(n){ return Math.max(0, Math.min(1, ((Math.floor(Number(n))||1)-1)/DY_RAMP_HOLDS)); }
   // The n-th hold (n >= 1) of a round: tp = meter level to reach (0..1), w = half-width of the band, T = one full up-and-down in ms.
   // windowMs = w*T is how long the bar sits inside the band on one pass (>= 420 ms by construction).
@@ -10614,7 +10614,7 @@
         else g.ledges[k].classList.toggle("dy-next", n===g.h+1);
       });
     }
-    function place(i){ host.style.bottom = (DY_BASE+Y(i)+12)+"px"; }
+    function place(i){ host.style.bottom = (DY_BASE+Y(i)+12-DY_FOOT)+"px"; }   // frame soles sit at 87.4% of the box: sink it so they stand ON the ledge top (12 px ledge)
     function still(el, prop, v){ el.style.transition = "none"; el.style[prop] = v; void el.offsetWidth; }
     function setGauge(m){ if(m!==g.lastM){ gauge.style.setProperty("--m", m.toFixed(3)); g.lastM = m; } }
     function setZone(spec){ gauge.style.setProperty("--z0", (spec.tp-spec.w).toFixed(4)); gauge.style.setProperty("--z1", (spec.tp+spec.w).toFixed(4)); }
@@ -10624,11 +10624,13 @@
     function wobble(m, now){
       if(rm) return;
       host.style.translate = (Math.sin(now/36)*m*1.8).toFixed(1)+"px 0";
-      host.style.scale = (1+0.03*m).toFixed(3)+" "+(1-0.08*m).toFixed(3);
+      host.style.scale = (1+0.05*m).toFixed(3)+" "+(1-0.14*m).toFixed(3);   // a squat, anchored at the soles
     }
     function calm(){ host.style.translate = ""; host.style.scale = ""; }
     function hot(on){ if(on!==g.hot){ g.hot = on; gauge.classList.toggle("dy-hot", on); } }
-    function squash(frames, ms){ if(rm || !img.animate) return; try{ img.animate(frames, { duration:ms, easing:"ease-out" }); }catch(_){} }
+    function squash(frames, ms){ if(rm || !host.animate) return; try{ host.animate(frames, { duration:ms, easing:"ease-out" }); }catch(_){} }   // on the host (scale, origin at the soles) so outfit layers squash with the body
+    // Flight arcs run from rAF: g.fx(t) sets the host (and camera) for round time t and returns false once done.
+    function setFx(fn){ g.fx = rm ? null : fn; }
     function showHeight(){
       if(g.shownH===g.h) return;
       var up = g.h>g.shownH; g.shownH = g.h; hgtNum.textContent = g.h;
@@ -10673,7 +10675,7 @@
       mark(-1); gauge.classList.remove("dy-miss"); gauge.classList.add("dy-charging");
       if(g.teachUntil){ teach.classList.remove("on"); g.teachUntil = 0; }
       label.classList.remove("on");
-      gmSetSrc(img, f.pull);
+      gmSetSrc(img, f.idle[0]);   // crouch is the wobble() squat, not an arms-up frame
     }
     function release(stamp, pid){
       var c = g.charge;
@@ -10689,35 +10691,61 @@
       g.readyAt = t+dynoAfterMs(j.kind);
       setGauge(j.m); mark(j.m);
       gmSetSrc(img, f.jump[0]);
-      squash([{ transform:"scale(.88,1.16)" }, { transform:"scale(1,1)" }], 200);
-      var flightEnd = t+DY_FLIGHT_MS;
-      host.style.transition = "transform "+(DY_FLIGHT_MS/1000)+"s cubic-bezier(.2,.7,.3,1)";
+      squash([{ scale:"1.05 .86" }, { scale:"0.94 1.12", offset:.45 }, { scale:"1 1" }], 240);
+      var flightEnd = t+DY_FLIGHT_MS, F = DY_FLIGHT_MS;
       if(j.kind==="latch"){
-        host.style.transform = "translateY("+(-spec.tp*DY_PX).toFixed(1)+"px)";
+        // ballistic arc: up past the hold (ease-out), then down onto it (ease-in), feet first; apex height A above the hold
+        var rise = spec.tp*DY_PX, A = 16+0.07*rise, apex = rise+A, tUp = 0.56;
+        setFx(function(tt){
+          var s = (tt-t)/F, y;
+          if(s>=1) return false;   // the landing itself is placed by the callback below
+          if(s<tUp){ var u = s/tUp; y = apex*(1-(1-u)*(1-u)); } else { var v = (s-tUp)/(1-tUp); y = apex-A*v*v; }
+          host.style.transform = "translateY("+(-y).toFixed(1)+"px)";
+          gmSetSrc(img, s<0.08 ? f.jump[0] : s<0.42 ? f.jump[1] : s<0.84 ? f.jump[2] : f.hit);
+          return s<1;
+        });
+        if(rm) host.style.transform = "translateY("+(-rise).toFixed(1)+"px)";
         later(flightEnd, function(){
           place(g.h); still(host, "transform", "none");
-          gmSetSrc(img, h0%2 ? f.reachL : f.reachR);
-          squash([{ transform:"scale(1.12,.86)" }, { transform:"scale(.97,1.04)", offset:.6 }, { transform:"scale(1,1)" }], 260);
+          gmSetSrc(img, f.hit);
+          squash([{ scale:"1.1 .88" }, { scale:"0.98 1.03", offset:.55 }, { scale:"1 1" }], 260);
           puff(); showHeight();
           ensureLedges();
           scene.style.transition = "transform "+((DY_LATCH_MS-20)/1000)+"s cubic-bezier(.4,0,.2,1)";
           scene.style.transform = "translateY("+Y(g.h).toFixed(1)+"px)";
         });
-        later(flightEnd+DY_LATCH_MS-60, function(){ gmSetSrc(img, f.idle[0]); });
+        later(flightEnd+120, function(){ gmSetSrc(img, f.land2); });
+        later(flightEnd+DY_LATCH_MS-80, function(){ gmSetSrc(img, f.idle[0]); });
         say(j.clean ? "Latched, clean" : "Latched", t, 900);
         gmSfx("latch", g.h); gmBuzz(8);
         gmSay("Latched. Height "+g.h+".");
       } else {
-        host.style.transform = "translateY("+(-j.m*DY_PX).toFixed(1)+"px)";
-        later(flightEnd, function(){
-          gmSetSrc(img, f.hit);
-          var drop = h0>0 ? Y(h0)-Y(h0-1) : 0;
-          host.style.transition = "transform "+((DY_FALL_MS-280)/1000)+"s cubic-bezier(.5,0,.9,.6)";
-          host.style.transform = "translateY("+drop.toFixed(1)+"px)";
-          scene.style.transition = "transform "+((DY_FALL_MS-280)/1000)+"s cubic-bezier(.5,0,.9,.6)";
-          scene.style.transform = "translateY("+Y(g.h).toFixed(1)+"px)";
+        // rise to the apex (ease-out, speed 0 at the top), then fall (ease-in) down to the ledge below; the camera follows the fall
+        var top = j.m*DY_PX, drop = h0>0 ? Y(h0)-Y(h0-1) : 0, FD = DY_FALL_MS-280, y0 = Y(h0);
+        setFx(function(tt){
+          var s = (tt-t)/F, y, cam = 0;
+          if(s<1){ y = top*(1-(1-s)*(1-s)); gmSetSrc(img, s<0.1 ? f.jump[0] : s<0.6 ? f.jump[1] : f.jump[2]); }
+          else {
+            var v = (tt-flightEnd)/FD, e = v*v;
+            if(v>=1) return false;
+            y = top-(top+drop)*e; cam = drop*e;
+            gmSetSrc(img, v<0.92 ? f.jump[2] : f.hit);
+            scene.style.transform = "translateY("+(y0-cam).toFixed(1)+"px)";
+            host.style.transform = "translateY("+(-y).toFixed(1)+"px)";
+            return true;
+          }
+          host.style.transform = "translateY("+(-y).toFixed(1)+"px)";
+          return true;
         });
-        later(flightEnd+DY_FALL_MS-260, function(){ place(g.h); still(host, "transform", "none"); ensureLedges(); showHeight(); });
+        scene.style.transition = "none";
+        if(rm){ host.style.transform = "translateY("+(-top).toFixed(1)+"px)"; }
+        later(flightEnd+FD, function(){
+          gmSetSrc(img, f.hit); squash([{ scale:"1.08 .9" }, { scale:"1 1" }], 220);
+          place(g.h); still(host, "transform", "none");
+          scene.style.transition = "none"; scene.style.transform = "translateY("+Y(g.h).toFixed(1)+"px)";
+          ensureLedges(); showHeight();
+        });
+        later(flightEnd+FD+120, function(){ gmSetSrc(img, f.land2 || f.hit); });
         later(flightEnd+DY_FALL_MS-80, function(){ gmSetSrc(img, f.idle[0]); });
         gauge.classList.remove("dy-miss"); void gauge.offsetWidth; gauge.classList.add("dy-miss");
         say(g.falls<=3 ? (j.kind==="short" ? "Short. Hold longer" : "Over. Let go sooner") : DY_LABEL[j.kind], t, 1100);
@@ -10744,6 +10772,7 @@
       if(gm!==g || g.paused) return;
       var now = performance.now(), t = now-g.t0;
       while(g.todo.length && g.todo[0].at<=t){ g.todo.shift().fn(); }
+      if(g.fx && !g.fx(t)) g.fx = null;
       if(t>=DY_ROUND_MS){
         cancel();
         gmOver("dyno", g.peak, { title:"Good climbing.", note:g.peak+" holds · "+g.falls+" falls"+(g.clean ? " · "+g.clean+" clean" : ""), actions:g.jumps, extra:{ cleanBest:g.clean } });
