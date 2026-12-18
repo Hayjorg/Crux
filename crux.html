@@ -874,6 +874,8 @@
   .gm-stage{position:relative;height:352px;overflow:hidden;border-radius:var(--radius-md);border:1px solid var(--border);
     background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface-2)), var(--surface-2));
     touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;}
+  .gm-stage.gm-painted{background:linear-gradient(180deg, rgba(24,17,10,.10), rgba(24,17,10,.38)), var(--gm-bg) 50% 64%/cover no-repeat;border-color:rgba(60,44,28,.55);box-shadow:inset 0 0 40px rgba(20,12,4,.35);}
+  .gm-stage.gm-painted .gm-panel{inset:12px;border-radius:16px;background:color-mix(in srgb, var(--surface) 90%, transparent);box-shadow:0 6px 22px rgba(20,12,4,.35);}
   .gm-hint{margin:8px 0 0;min-height:18px;text-align:center;font-size:12.5px;color:var(--text-dim);}
   .gm-panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;}
   .gm-panel-title{margin:0;font-family:"Bebas Neue",sans-serif;font-size:28px;letter-spacing:0.02em;}
@@ -10347,6 +10349,9 @@
   function gmBegin(id, frames, props, seed){
     var s = seed==null ? gmSeedFor(id) : seed>>>0;
     gm = Object.assign({ id:id, frames:frames, t0:performance.now(), seed:s, rnd:mulberry32(s), actions:0, paused:false, pausedAt:0 }, props || {});
+    // shared look: the player's current gym painting behind the playfield (games draw their pieces on top)
+    var st = document.getElementById("gmStage");
+    if(st){ var env = selectedEnvironment(), u = (env && env.bg && env.bg.img) || (env && env.thumb); if(u){ st.style.setProperty("--gm-bg", "url(\""+u+"\")"); st.classList.add("gm-painted"); } }
     return gm;
   }
   function gmRoundState(){
@@ -10428,6 +10433,7 @@
   function gmToggleSound(){ state.settings.gameSound = !state.settings.gameSound; saveState(); gmSyncSound(); }
   // focusId: a game id to put focus back on (after Back), or null for the first card.
   function renderGamesMenu(focusId){
+    var pst = document.getElementById("gmStage"); if(pst) pst.classList.remove("gm-painted");
     gm = null; stopGameLoop();
     gmEl("gamesMenu").hidden = false; gmEl("gamesPlay").hidden = true;
     gmEl("gamesTitle").textContent = "Play";
