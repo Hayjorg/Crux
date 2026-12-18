@@ -1181,11 +1181,10 @@
     background:repeating-linear-gradient(180deg, transparent 0 25px, color-mix(in srgb, var(--text) 9%, transparent) 25px 26px);
     background-position:0 var(--wy);transition:background-position .18s cubic-bezier(.2,.8,.2,1);}
   .wr-div{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed color-mix(in srgb, var(--text) 16%, transparent);pointer-events:none;}
-  .wr-div-1{left:33.333%;} .wr-div-2{left:66.666%;}
-  .wr-line{position:absolute;left:0;right:0;top:203px;height:0;border-top:3px solid color-mix(in srgb, var(--accent) 55%, transparent);pointer-events:none;}
+    .wr-line{position:absolute;left:0;right:0;top:203px;height:0;border-top:3px solid color-mix(in srgb, var(--accent) 55%, transparent);pointer-events:none;}
   .wr-holds{position:absolute;inset:0;pointer-events:none;}
   .wr-hold{position:absolute;top:0;width:64px;height:64px;opacity:0;will-change:transform;}
-  .wr-hold[data-lane="0"]{left:calc(16.667% - 32px);} .wr-hold[data-lane="1"]{left:calc(50% - 32px);} .wr-hold[data-lane="2"]{left:calc(83.333% - 32px);}
+  /* lane x is set inline (left %, N lanes) by wallRunStart */
   .wr-hold > .gm-art{position:absolute;left:0;top:0;transition:transform .15s ease-out, opacity .2s ease-out;}
   .wr-hold[data-state="come"]{opacity:0.8;}
   .wr-hold[data-state="live"]{opacity:1;}
@@ -1206,16 +1205,14 @@
   .wr-climber[data-tier="2"]{filter:drop-shadow(0 6px 5px rgba(0,0,0,0.3)) drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 60%, transparent));}
   .wr-climber[data-tier="3"]{filter:drop-shadow(0 6px 5px rgba(0,0,0,0.3)) drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 85%, transparent));}
   .wr-fx{position:absolute;top:204px;width:0;height:0;z-index:1;pointer-events:none;}
-  .wr-fx[data-lane="0"]{left:16.667%;} .wr-fx[data-lane="1"]{left:50%;} .wr-fx[data-lane="2"]{left:83.333%;}
   .wr-ring{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;box-sizing:border-box;border:3px solid var(--accent);opacity:0;}
   .wr-puff{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;opacity:0;background:color-mix(in srgb, var(--text) 22%, var(--surface));}
   .wr-fx-on .wr-ring{animation:wr-ring .42s cubic-bezier(.15,.7,.3,1) both;}
   .wr-fx-on .wr-puff{animation:wr-puff .5s ease-out both;}
   .wr-fx-hot .wr-ring{border-width:4px;}
   #gmScore.wr-score-pop{animation:wr-pop .26s cubic-bezier(.2,.9,.3,1.4);}
-  .wr-lane{position:absolute;top:0;bottom:0;width:33.333%;z-index:2;border:0;padding:0;cursor:pointer;background:transparent;color:var(--text);
+  .wr-lane{position:absolute;top:0;bottom:0;z-index:2;border:0;padding:0;cursor:pointer;background:transparent;color:var(--text);
     touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden;}
-  .wr-lane-0{left:0;} .wr-lane-1{left:33.333%;} .wr-lane-2{left:66.666%;}
   .wr-lane::before{content:"";position:absolute;inset:0;opacity:0;pointer-events:none;background:color-mix(in srgb, var(--text) 10%, transparent);}
   .wr-lane[data-flash="hit"]::before{background:color-mix(in srgb, var(--send) 26%, transparent);animation:wr-flash .3s ease-out;}
   .wr-lane[data-flash="slip"]::before{background:color-mix(in srgb, var(--text-dim) 30%, transparent);animation:wr-flash .36s ease-out;}
@@ -1223,7 +1220,7 @@
   .wr-lane:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;}
   .wr-pad{position:absolute;left:50%;bottom:10px;margin-left:-28px;width:56px;height:56px;border-radius:28px;box-sizing:border-box;display:grid;place-items:center;
     border:2px solid color-mix(in srgb, var(--text) 25%, transparent);background:color-mix(in srgb, var(--surface) 70%, transparent);}
-  .wr-lane-1 .wr-pad{bottom:8px;opacity:0.55;}
+  .wr-lane.wr-mid .wr-pad{bottom:8px;opacity:0.55;}
   .wr-pad b{font-family:"Bebas Neue",sans-serif;font-size:24px;font-weight:400;line-height:1;}
   .wr-slip{position:absolute;left:50%;top:64px;transform:translateX(-50%);white-space:nowrap;padding:5px 14px;border-radius:16px;z-index:3;pointer-events:none;
     font-family:"Bebas Neue",sans-serif;font-size:24px;letter-spacing:0.04em;color:var(--text);background:var(--surface);border:2px solid var(--text-dim);opacity:0;}
@@ -1236,6 +1233,11 @@
   .wr-run[data-tier="2"], .wr-run[data-tier="3"]{border-color:var(--accent);}
   .wr-run-pop b{animation:wr-pop .24s cubic-bezier(.2,.9,.3,1.4);}
   .wr-run-hot{box-shadow:0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);}
+  .wr-seg{display:flex;gap:6px;justify-content:center;margin:2px 0 0;}
+  .wr-seg button{min-height:44px;min-width:76px;padding:0 12px;border-radius:22px;border:2px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:700;font-size:14px;cursor:pointer;touch-action:manipulation;}
+  .wr-seg button small{display:block;font-size:10.5px;font-weight:600;color:var(--text-dim);letter-spacing:0.02em;}
+  .wr-seg button[aria-checked="true"]{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 16%, var(--surface));}
+  .wr-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   @keyframes wr-flash{from{opacity:1;}to{opacity:0;}}
   @keyframes wr-pop{from{transform:scale(1.35);}to{transform:scale(1);}}
   @keyframes wr-slip{0%{transform:translateX(-50%) translateY(-6px);opacity:0;}15%{transform:translateX(-50%) translateY(0);opacity:1;}70%{transform:translateX(-50%) translateY(0);opacity:0.9;}100%{transform:translateX(-50%) translateY(4px);opacity:0;}}
@@ -3552,7 +3554,7 @@
       // GAMES (Play): only a best score and a play count per game. Never touches XP, levels, streaks or holds.
       games:{ chalkUp:{ best:0, plays:0 }, holdHop:{ best:0, plays:0 }, chalkRhythm:{ best:0, plays:0, perfectBest:0 }, dyno:{ best:0, plays:0, cleanBest:0 },
               routeRead:{ best:0, plays:0, longest:0 }, summitStack:{ best:0, plays:0, tallest:0, perfects:0 }, reachTimer:{ best:0, plays:0, bestStreak:0 },
-              wallRun:{ best:0, plays:0, longestRun:0 },
+              wallRun:{ best:0, plays:0, longestRun:0, lanes:4, bestL3:0, bestL4:0, bestL5:0 },
               _meta:{ playDays:[], chalkMigrated:false } },
       activeSessionId:null
     };
@@ -3563,7 +3565,7 @@
   var GAMES_FIELDS = {
     chalkUp:{}, holdHop:{},                     // legacy: preserved (holdHop and chalkRhythm are no longer on the menu)
     chalkRhythm:{ perfectBest:9999 }, dyno:{ cleanBest:9999 }, routeRead:{ longest:9999 },
-    summitStack:{ tallest:9999, perfects:999999 }, reachTimer:{ bestStreak:9999 }, wallRun:{ longestRun:9999 }
+    summitStack:{ tallest:9999, perfects:999999 }, reachTimer:{ bestStreak:9999 }, wallRun:{ longestRun:9999, bestL3:9999, bestL4:9999, bestL5:9999 }
   };
   function gamesClamp(v, max){ var n = Math.floor(Number(v)); return isFinite(n) && n>0 ? Math.min(n, max) : 0; }
   function gamesNormalize(g){
@@ -3574,6 +3576,7 @@
       Object.keys(GAMES_FIELDS[id]).forEach(function(k){ o[k] = gamesClamp(r[k], GAMES_FIELDS[id][k]); });
       out[id] = o;
     });
+    var wl = Math.floor(Number(out.wallRun.lanes)); out.wallRun.lanes = wl>=3 && wl<=5 ? wl : 4;   // Wall Run difficulty: 3 Easy, 4 Normal, 5 Hard
     var meta = src._meta && typeof src._meta==="object" && !Array.isArray(src._meta) ? src._meta : {};
     var m = Object.assign({}, meta, { playDays:Array.isArray(meta.playDays) ? meta.playDays.slice(0, 400) : [], chalkMigrated:!!meta.chalkMigrated });
     // Chalk Up's best moves to Chalk Rhythm exactly once (best only, plays reset); the chalkUp key stays.
@@ -4604,7 +4607,7 @@
     }
   }
   function musicWanted(){
-    if(!state.settings.music || document.hidden) return null;
+    if(!state.settings.music || document.hidden || wrTrackOn) return null;   // Wall Run plays its own track
     var gmO = document.getElementById("gamesOverlay"), cuO = document.getElementById("customizeOverlay");
     if(gmO && !gmO.hidden && !gmO.classList.contains("gm-closing")) return "rest";
     if(cuO && !cuO.hidden) return "chalk";
@@ -11796,51 +11799,61 @@
   }
   /* ==== reachTimer END ==== */
   /* ==== wallRun BEGIN (V2: replaces Reach Timer on the menu; wallRun* functions, .wr- CSS, gmRegister({id:"wallRun", ...})) ==== */
-  // Wall Run: the climber ascends; holds come down the wall in three lanes (left / middle / right) and you tap each hold's lane as it
-  // reaches the climber's hands. A hit climbs one move; a miss, a late tap or a stray tap slips one move (floor 0), no fail state, the
-  // round goes on. Score = highest point reached. Everything is on the round clock (performance.now() minus gm.t0), so pausing is free.
+  // Wall Run (piano-tiles style): the climber ascends; holds come down the wall in 3, 4 or 5 lanes (Easy / Normal / Hard) and you tap each
+  // hold's lane as it reaches the climber's hands. A hit climbs one move and plays a note of the pentatonic tune; a miss, a late tap or a
+  // stray tap slips one move (floor 0), no fail state, the round goes on. Score = highest point reached. Everything is on the round clock
+  // (performance.now() minus gm.t0), so pausing is free. Rest tool, not training: calm, flowing, a little addictive.
   var WR_ROUND_MS = 45000, WR_RAMP_MS = 25000, WR_FIRST_MS = 2200, WR_MAX_RUN = 3, WR_SLIP_COOLDOWN = 350, WR_POOL = 12, WR_STEP_PX = 26;
+  var wrTrackOn = false;   // true while Wall Run's own backing track runs (the SOUNDS block's generic rest loop steps aside)
   /*WALLRUN-PURE-BEGIN*/
   // gap = mean time between holds, look = how long a hold is on the wall before it is due. A hold can be taken from `early` ms before it is due
   // (reach for it as it comes) to `late` ms after (it slides past your hands). half = (early+late)/2, so 2*half is the whole window.
-  // Linear ramp over WR_RAMP_MS (25 s), then a plateau. Top speed: window 400 ms (260 early, 140 late), a hold is visible for 900 ms (650 ms before its window opens).
-  function wallPhase(t){
+  // Linear ramp over WR_RAMP_MS (25 s), then a plateau. Each entry is [start, top-speed]. Window at top speed: Easy 430 ms, Normal 400 ms,
+  // Hard 320 ms (never under ~300); a hold is on the wall for 1.0 / 0.9 / 0.85 s at the top, always >= ~600 ms of sight before its window opens.
+  var WR_MODES = {
+    3:{ gap:[1000, 480], look:[2100, 1000], early:[360, 270], late:[260, 160] },
+    4:{ gap:[950, 420],  look:[2000, 900],  early:[350, 260], late:[250, 140] },
+    5:{ gap:[860, 340],  look:[1850, 850],  early:[330, 210], late:[230, 110] }
+  };
+  function wallPhase(t, lanes){
     t = Math.max(0, Number(t)||0);
-    var u = Math.min(1, t/WR_RAMP_MS), mix = function(a, b){ return Math.round(a+(b-a)*u); };
-    var early = mix(350, 260), late = mix(250, 140);
-    return { u:u, gap:mix(950, 400), look:mix(2000, 900), early:early, late:late, half:Math.round((early+late)/2) };
+    var m = WR_MODES[lanes] || WR_MODES[4];
+    var u = Math.min(1, t/WR_RAMP_MS), mix = function(r){ return Math.round(r[0]+(r[1]-r[0])*u); };
+    var early = mix(m.early), late = mix(m.late);
+    return { u:u, gap:mix(m.gap), look:mix(m.look), early:early, late:late, half:Math.round((early+late)/2) };
   }
-  // Fair minimum time from one hold to the next by lane distance (0 same lane, 1 next lane, 2 across the wall).
-  var WR_FLOOR = [280, 340, 420];
+  // Fair minimum time from one hold to the next by lane distance (0 same lane, 1 next lane, 2.. further across the wall).
+  var WR_FLOOR = [280, 340, 420, 470, 510];
   var WR_CELLS = [1, 1, 0.75, 0.75, 1.5, 0.6];
   var WR_BURST_P = 0.22;   // chance that a hold starts a short run (2 to 4 holds) at the fastest fair spacing
-  // Seeded hold sequence: [{ i, lane (0|1|2), due (ms on the round clock) }]. Same seed, same wall.
-  function wallNotes(seed, maxT){
-    var rnd = mulberry32((seed>>>0) ^ 0x57414c4c), end = maxT==null ? WR_ROUND_MS+3000 : maxT;
-    var out = [], lane = Math.floor(rnd()*3), due = WR_FIRST_MS, run = 1, burst = 0;
+  // Seeded hold sequence: [{ i, lane (0..lanes-1), due (ms on the round clock), m (lane count) }]. Same seed and lane count, same wall.
+  function wallNotes(seed, maxT, lanes){
+    lanes = WR_MODES[lanes] ? lanes : 4;
+    var rnd = mulberry32((seed>>>0) ^ 0x57414c4c ^ (lanes*0x9e37)), end = maxT==null ? WR_ROUND_MS+3000 : maxT;
+    var out = [], lane = Math.floor(rnd()*lanes), due = WR_FIRST_MS, run = 1, burst = 0;
     while(due<end && out.length<400){
-      out.push({ i:out.length, lane:lane, due:due });
-      var ph = wallPhase(due), want;
+      out.push({ i:out.length, lane:lane, due:due, m:lanes });
+      var ph = wallPhase(due, lanes), want;
       if(burst>0){ burst--; want = Math.max(WR_FLOOR[0], Math.round(ph.gap*0.55)); }
       else {
         want = Math.max(WR_FLOOR[0], Math.round(ph.gap*WR_CELLS[Math.floor(rnd()*WR_CELLS.length)]));
         if(ph.u>0.12 && rnd()<WR_BURST_P){ burst = 1+Math.floor(rnd()*3); want = Math.max(WR_FLOOR[0], Math.round(ph.gap*0.55)); }
       }
       var cand = [];
-      for(var l=0;l<3;l++){ var d = Math.abs(l-lane); if(WR_FLOOR[d]<=want && !(d===0 && run>=WR_MAX_RUN)) cand.push(l); }
-      if(!cand.length){ want = WR_FLOOR[1]; cand = lane===1 ? [0, 2] : [1]; }
-      // lane changes are likelier than repeats, the middle is a stepping stone
-      var wsum = 0, ws = cand.map(function(c){ var w = c===lane ? 1 : Math.abs(c-lane)===1 ? 2 : 1.4; wsum += w; return w; });
+      for(var l=0;l<lanes;l++){ var d = Math.abs(l-lane); if(WR_FLOOR[d]<=want && !(d===0 && run>=WR_MAX_RUN)) cand.push(l); }
+      if(!cand.length){ want = WR_FLOOR[1]; if(lane>0) cand.push(lane-1); if(lane<lanes-1) cand.push(lane+1); }
+      // lane changes are likelier than repeats; next-door lanes read as a flowing tune, big jumps are rarer
+      var wsum = 0, ws = cand.map(function(c){ var dd = Math.abs(c-lane), w = dd===0 ? 1 : dd===1 ? 2 : dd===2 ? 1.4 : 0.8; wsum += w; return w; });
       var r = rnd()*wsum, pick = cand[cand.length-1];
       for(var k=0;k<cand.length;k++){ r -= ws[k]; if(r<0){ pick = cand[k]; break; } }
       run = pick===lane ? run+1 : 1; lane = pick; due += want;
     }
     return out;
   }
-  function wallHalf(note){ return wallPhase(note.due).half; }
-  function wallEarly(note){ return wallPhase(note.due).early; }
-  function wallLate(note){ return wallPhase(note.due).late; }
-  function wallLook(note){ return wallPhase(note.due).look; }
+  function wallHalf(note){ return wallPhase(note.due, note.m).half; }
+  function wallEarly(note){ return wallPhase(note.due, note.m).early; }
+  function wallLate(note){ return wallPhase(note.due, note.m).late; }
+  function wallLook(note){ return wallPhase(note.due, note.m).look; }
   function wallNew(){ return { h:0, peak:0, hits:0, slips:0, streak:0, bestRun:0, lastSlip:-1e9, done:{} }; }
   function wallHit(st, i){ st.done[i] = 1; st.h++; st.hits++; st.streak++; if(st.h>st.peak) st.peak = st.h; if(st.streak>st.bestRun) st.bestRun = st.streak; }
   function wallSlip(st, t){ st.h = Math.max(0, st.h-1); st.slips++; st.streak = 0; st.lastSlip = t; }
@@ -11877,45 +11890,129 @@
   // Where a hold is on its way down, 0 = just appeared at the top, 1 = at the climber's hands (due).
   function wallProgress(note, t){ return 1-(note.due-t)/wallLook(note); }
   function wallRunTier(n){ n = Math.max(0, Math.floor(Number(n))||0); return n<3 ? 0 : n<8 ? 1 : n<15 ? 2 : 3; }
+  // Lane choices: 3 Easy, 4 Normal, 5 Hard. Anything else is Normal. The tune note for the k-th hit walks up and down the pentatonic scale.
+  function wallLanesOf(v){ v = Math.floor(Number(v)); return v>=3 && v<=5 ? v : 4; }
+  function wallTuneStep(hits){ var p = Math.max(0, Math.floor(hits)-1) % 18; return p<=9 ? p : 18-p; }
   /*WALLRUN-PURE-END*/
+  var WR_NAMES = { 3:"Easy", 4:"Normal", 5:"Hard" }, WR_KEYS = ["A", "S", "D", "F", "G"];
+  function wrLanes(){ return wallLanesOf(state.games.wallRun && state.games.wallRun.lanes); }
+  function wrBestFor(n){ var g = state.games.wallRun || {}; return Math.max(0, Math.floor(Number(g["bestL"+n]))||0); }
   var wrReducedOverride = null;   // tests only
   function wrReduced(){ return gmReducedWith(wrReducedOverride); }
   var WR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="8" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="6" r="2"/><path d="M12 3v3M6 20h12"/></svg>';
+
+  // -- difficulty choice, drawn into the shell's intro panel (the shell has no hook for it) --
+  function wrIntroSeg(){
+    setTimeout(function(){
+      var p = document.querySelector("#gmStage .gm-intro"), t = p && p.querySelector("#gmIntroTitle"), btn = p && p.querySelector("#gmStartBtn");
+      if(!p || gm || !btn || !t || !/Wall Run/.test(t.textContent) || p.querySelector(".wr-seg")) return;
+      var w = document.createElement("div"); w.className = "wr-seg"; w.setAttribute("role", "radiogroup"); w.setAttribute("aria-label", "Difficulty");
+      w.innerHTML = [3, 4, 5].map(function(n){ return '<button type="button" role="radio" data-lanes="'+n+'" aria-checked="false">'+WR_NAMES[n]+' <small>'+n+' lanes</small></button>'; }).join("");
+      p.insertBefore(w, btn);
+      var bestEl = p.querySelector(".gm-intro-best");
+      function paint(){
+        var cur = wrLanes();
+        [].forEach.call(w.querySelectorAll("button"), function(b){ b.setAttribute("aria-checked", String(+b.getAttribute("data-lanes")===cur)); });
+        if(bestEl){ var b = wrBestFor(cur); bestEl.textContent = (b ? "Best "+b : "No score yet")+" · "+WR_NAMES[cur]; }
+        gmSay(WR_NAMES[cur]+": "+cur+" lanes. Calm, no pressure. Turn on Music in Settings for the backing track.");
+      }
+      w.addEventListener("click", function(e){
+        var b = e.target.closest("button[data-lanes]"); if(!b) return;
+        state.games.wallRun.lanes = wallLanesOf(b.getAttribute("data-lanes")); saveState(); paint();
+      });
+      paint();
+    }, 0);
+  }
   gmRegister({
     id:"wallRun", title:"Wall Run", order:4, blurb:"Tap each hold's lane as the wall rushes down.",
     icon:WR_ICON,
-    intro:{ title:"Wall Run", text:"Holds come down the wall in three lanes. Tap the lane of each hold as it reaches your hands to climb a move. A miss slips you one move and the climb goes on. The wall speeds up for 45 seconds. Score is your highest point.", hint:"Calm, no pressure. A slip is just a move." },
-    hud0:function(best){ return "Height 0 · Best "+best; },
+    get intro(){
+      wrIntroSeg();
+      return { title:"Wall Run", text:"Holds come down the wall in lanes: 3 on Easy, 4 on Normal, 5 on Hard. Tap the lane of each hold as it reaches your hands to climb a move and play a note. A miss slips you one move and the climb goes on. The wall speeds up for 45 seconds. Score is your highest point.", hint:"Calm, no pressure. A slip is just a move. Turn on Music in Settings for the backing track." };
+    },
+    hud0:function(best){ return "Height 0 · Best "+Math.max(wrBestFor(wrLanes()), 0); },
     start:function(){ wallRunStart(); },
-    state:function(){ return { score:gm.peak||0, actions:gm.taps||0, extra:{ longestRun:gm.bestRun||0 } }; },
+    state:function(){ var ex = { longestRun:gm.bestRun||0 }; ex["bestL"+(gm.lanes||4)] = gm.peak||0; return { score:gm.peak||0, actions:gm.taps||0, extra:ex }; },
     pause:function(){},
     resume:function(){ if(gm && gm.frame) gmRaf = requestAnimationFrame(gm.frame); }
   });
+
+  // -- the backing track (code-made, like every sound here): Am - F - C - G pad and bass, a soft marimba arpeggio and hats that come in as the wall
+  // speeds up. Only while a Wall Run round is running, only with Music and Game sounds on, tempo by difficulty. It is independent of musicSync(). --
+  var WR_BPM = { 3:88, 4:104, 5:120 };
+  var WR_CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  var wrTrack = null;
+  SFX.wrslip = function(c, o, t){ sfxTone(c, o, t, { f:190, f2:140, d:0.16, v:0.06 }); };   // a miss is a soft low thud, not a buzz
+  function wrMusicWanted(g){ return !!(state.settings.music && state.settings.gameSound && !document.hidden && gm===g && !g.paused); }
+  function wrMusicStop(){
+    var m = wrTrack; wrTrack = null;
+    if(m){
+      clearInterval(m.timer);
+      try{ var t = m.c.currentTime; m.bus.gain.cancelScheduledValues(t); m.bus.gain.setValueAtTime(m.bus.gain.value, t); m.bus.gain.linearRampToValueAtTime(0, t+0.4); }catch(e){}
+      setTimeout(function(){ try{ m.bus.disconnect(); }catch(e){} }, 600);
+    }
+    if(wrTrackOn){ wrTrackOn = false; musicSync(); }
+  }
+  function wrMusicSteps(c, o, bpm, from, to, t0, u){
+    var e8 = 60/bpm/2;
+    for(var k=from;k<to;k++){
+      var t = t0+k*e8+(k%2 ? e8*0.12 : 0), ch = WR_CHORDS[Math.floor(k/8) % WR_CHORDS.length], q = k%8;
+      if(q===0){ sfxChord(c, o, t, ch, 0.04, e8*8, 0.02); sfxTone(c, o, t, { f:sfxMidi(ch[0]-24), d:e8*3.5, v:0.16, a:0.02 }); }
+      if(q===4) sfxTone(c, o, t, { f:sfxMidi(ch[0]-24), d:e8*2.5, v:0.1, a:0.02 });
+      if(u>0.12 && q%2===1) sfxNz(c, o, t, { type:"highpass", f:7000, d:0.03, v:0.025+0.02*u });
+      if(u>0.35 && q%2===0) sfxMarimba(c, o, t, sfxMidi(ch[(q/2) % 3]+24), 0.035+0.02*u);
+      if(u>0.7 && q%4===2) sfxTok(c, o, t, 1200, 0.18);
+    }
+  }
+  function wrMusicStart(g){
+    if(wrTrack || !state.settings.music || !state.settings.gameSound) return;
+    var b = sfxOut(); if(!b) return;
+    var c = b.c, bus = c.createGain(), lp = sfxLowpass(c, b.dry, 3000), bpm = WR_BPM[g.lanes] || 104, e8 = 60/bpm/2;
+    bus.gain.value = 0; bus.gain.setValueAtTime(0, c.currentTime); bus.connect(lp);
+    var m = { c:c, bus:bus, k:0, t0:c.currentTime+0.1, level:-1 };
+    m.timer = setInterval(function(){
+      if(gm!==g || wrTrack!==m){ if(wrTrack===m) wrMusicStop(); else clearInterval(m.timer); return; }
+      var want = wrMusicWanted(g), lvl = !want || !gmSoundOk() ? 0 : timerQuietNow(Date.now(), 4500) ? 0.02 : SFX_LEVEL.music;   // silent in the last 3.5 s, ducked near timer beeps
+      if(lvl!==m.level){ m.level = lvl; bus.gain.setTargetAtTime(lvl, c.currentTime, lvl<0.05 ? 0.08 : 0.5); }
+      if(!want || c.state!=="running") return;
+      var due = musicDue(m.k, c.currentTime, m.t0, e8), u = wallPhase(performance.now()-g.t0, g.lanes).u;
+      if(due.to>due.from){ try{ wrMusicSteps(c, bus, bpm, due.from, due.to, m.t0, u); }catch(e){} }
+      m.k = due.to;
+    }, 60);
+    wrTrack = m; wrTrackOn = true; musicSync();
+  }
+
   function wallRunStart(){
     var f = gmFrames(); gmPreload(f);
-    var holds = "", k, lanes = "", names = ["Left lane", "Middle lane", "Right lane"], keys = ["L", "M", "R"];
+    var N = wrLanes(), holds = "", k, lanes = "", divs = "", ctr = function(l){ return ((l+0.5)*100/N).toFixed(3); };
+    var HS = N>=5 ? 0.86 : 1;                                    // 5 lanes: holds drawn a little smaller so neighbours never touch
     for(k=0;k<WR_POOL;k++) holds += '<span class="wr-hold" data-state="off" data-lane="0" aria-hidden="true">'+gmArtHtml("wr.hold").replace('class="gm-art ', 'class="wr-art gm-art ')
       + '<span class="wr-x">×</span><span class="wr-fuse"><i></i></span></span>';
     var fx = "", PUFF = [[-26,-18],[24,-22],[-30,8],[28,10],[0,-30]];
     for(k=0;k<6;k++){ fx += '<span class="wr-fx" data-lane="0" aria-hidden="true"><span class="wr-ring"></span>';
       for(var q=0;q<PUFF.length;q++) fx += '<span class="wr-puff" style="--dx:'+PUFF[q][0]+'px;--dy:'+PUFF[q][1]+'px"></span>';
       fx += '</span>'; }
-    for(k=0;k<3;k++) lanes += '<button type="button" class="wr-lane wr-lane-'+k+'" id="wr'+keys[k]+'" data-lane="'+k+'" aria-label="'+names[k]+'"><span class="wr-pad"><b>'+keys[k]+'</b></span></button>';
-    gmEl("gmStage").innerHTML = '<div class="wr-wall" id="wrWall" aria-hidden="true"></div><div class="wr-div wr-div-1" aria-hidden="true"></div><div class="wr-div wr-div-2" aria-hidden="true"></div>'
+    for(k=0;k<N;k++){
+      var mid = Math.abs(k-(N-1)/2)<=0.5;                        // the pad(s) under the climber stay a little quieter
+      lanes += '<button type="button" class="wr-lane'+(mid ? ' wr-mid' : '')+'" id="wrP'+k+'" data-lane="'+k+'" aria-label="Lane '+(k+1)+' of '+N+', key '+WR_KEYS[k]+'" style="left:'+(k*100/N).toFixed(3)+'%;width:'+(100/N).toFixed(3)+'%"><span class="wr-pad"><b>'+WR_KEYS[k]+'</b></span></button>';
+      if(k>0) divs += '<div class="wr-div" style="left:'+(k*100/N).toFixed(3)+'%" aria-hidden="true"></div>';
+    }
+    gmEl("gmStage").innerHTML = '<div class="wr-wall" id="wrWall" aria-hidden="true"></div>'+divs
       + '<div class="wr-line" aria-hidden="true"></div><div class="wr-holds" id="wrHolds">'+holds+'</div>'+fx
       + '<div class="wr-slip" id="wrSlip" aria-hidden="true"></div>'
       + '<div class="wr-run" id="wrRun" data-tier="0" aria-hidden="true"><b>0</b><small>clean</small></div>'
       + '<div class="gm-climber wr-climber" id="gmClimber"><img id="gmClimberImg" alt="Your climber"></div>' + lanes;
     var img = gmEl("gmClimberImg"), climber = gmEl("gmClimber"), wall = gmEl("wrWall"), runEl = gmEl("wrRun"), slipEl = gmEl("wrSlip");
     outfitFollow(img, climber); gmSetSrc(img, f.idle[0]);
-    var g = gmBegin("wallRun", f, { fxi:0, notes:null, st:wallNew(), lo:0, peak:0, bestRun:0, taps:0, pose:0, lastSec:-1, shown:{} });
-    g.notes = wallNotes(g.seed);
-    var els = [].slice.call(gmEl("wrHolds").children), laneEls = keys.map(function(c){ return gmEl("wr"+c); });
+    var g = gmBegin("wallRun", f, { fxi:0, notes:null, st:wallNew(), lo:0, peak:0, bestRun:0, taps:0, pose:0, lastSec:-1, shown:{}, lanes:N, hits:0 });
+    g.notes = wallNotes(g.seed, null, N);
+    var els = [].slice.call(gmEl("wrHolds").children), laneEls = []; for(k=0;k<N;k++) laneEls.push(gmEl("wrP"+k));
     var STAGE_H = 352, LINE_Y = 172, TOP_Y = -64;     // a hold's top edge: from TOP_Y to LINE_Y (its middle meets the climber's hands; the climber and .wr-line sit 42 px higher than they used to, so the pads stay clear)
     var rowY = [LINE_Y, LINE_Y-78, LINE_Y-150];       // reduced motion: the next three holds wait in fixed rows
+    var bestHere = wrBestFor(N);
     function attr(el, name, v){ if(el.getAttribute(name)!==v) el.setAttribute(name, v); }
     function paintHeight(){
-      gmHud(g.peak, "Height "+g.st.h+" · Best "+Math.max(g.peak, state.games.wallRun.best));
+      gmHud(g.peak, "Height "+g.st.h+" · Best "+Math.max(g.peak, bestHere));
       g.lastSec = Math.max(0, Math.ceil((WR_ROUND_MS-(performance.now()-g.t0))/1000));
       gmEl("gmTime").textContent = g.lastSec+"s";
       wall.style.setProperty("--wy", (g.st.h*WR_STEP_PX)+"px");
@@ -11924,7 +12021,7 @@
     var fxEls = [].slice.call(gmEl("gmStage").querySelectorAll(".wr-fx")), scoreEl = gmEl("gmScore");
     function burst(lane){
       var el = fxEls[g.fxi++ % fxEls.length];
-      el.setAttribute("data-lane", String(lane)); el.classList.remove("wr-fx-on"); void el.offsetWidth; el.classList.add("wr-fx-on");
+      el.setAttribute("data-lane", String(lane)); el.style.left = ctr(lane)+"%"; el.classList.remove("wr-fx-on"); void el.offsetWidth; el.classList.add("wr-fx-on");
       el.classList.toggle("wr-fx-hot", g.st.streak>=8);
     }
     function popScore(){
@@ -11941,7 +12038,9 @@
       if(ms) gmLater(function(){ if(gm===g && g.pose===tok) gmSetSrc(img, g.frames.idle[0]); }, ms);
       return tok;
     }
-    function lean(lane){ climber.style.setProperty("--rx", (lane-1)*30+"px"); }
+    var LEAN = N===3 ? 30 : N===4 ? 22 : 17, mc = (N-1)/2;
+    function lean(lane){ climber.style.setProperty("--rx", (lane-mc)*LEAN+"px"); }
+    function leanHome(){ lean(mc); }
     function flash(lane, kind){
       var b = laneEls[lane]; b.removeAttribute("data-flash"); void b.offsetWidth; b.setAttribute("data-flash", kind);
       gmLater(function(){ if(gm===g && b.getAttribute("data-flash")===kind) b.removeAttribute("data-flash"); }, 340);
@@ -11951,20 +12050,20 @@
       gmLater(function(){ if(gm===g) slipEl.classList.remove("wr-slip-on"); }, 700);
     }
     function onHit(i, lane){
-      g.peak = g.st.peak; g.bestRun = g.st.bestRun; g.shown[i] = performance.now();
-      gmLater(function(){ if(gm===g){ gmSfx("runhit", g.st.streak); gmBuzz(8); } }, 30);
-      var tok = pose(lane===0 ? g.frames.reachL : lane===2 ? g.frames.reachR : g.frames.pull, 380);
+      g.peak = g.st.peak; g.bestRun = g.st.bestRun; g.shown[i] = performance.now(); g.hits++;
+      gmLater(function(){ if(gm===g){ gmSfx("runhit", wallTuneStep(g.hits)); gmBuzz(8); } }, 30);   // each hit plays the next note of the tune
+      var tok = pose(lane<mc-0.1 ? g.frames.reachL : lane>mc+0.1 ? g.frames.reachR : g.frames.pull, 380);
       lean(lane); burst(lane); popScore();
       climber.style.setProperty("--ry", "-5px");
       gmLater(function(){ if(gm===g) climber.style.setProperty("--ry", "0px"); }, 140);
-      gmLater(function(){ if(gm===g && g.pose===tok) lean(1); }, 240);
+      gmLater(function(){ if(gm===g && g.pose===tok) leanHome(); }, 240);
       gmSay(g.st.streak>=4 ? "Up. Height "+g.st.h+", "+g.st.streak+" clean." : "Up. Height "+g.st.h+".");
       paintRun(true); paintHeight();
     }
     function onSlip(why, noteIdx){
       if(noteIdx!=null && noteIdx>=0) g.shown[noteIdx] = performance.now();
-      gmLater(function(){ if(gm===g) gmSfx("slip"); }, 30);
-      pose(g.frames.hit, 420); lean(1);
+      gmLater(function(){ if(gm===g) gmSfx("wrslip"); }, 30);
+      pose(g.frames.hit, 420); leanHome();
       climber.style.setProperty("--ry", "14px");
       gmLater(function(){ if(gm===g) climber.style.setProperty("--ry", "0px"); }, 380);
       showSlip(why);
@@ -11979,32 +12078,36 @@
       var res = wallTap(g.st, g.notes, lane, t, g.lo);
       // holds that expired just before this tap were already slipped in the sweep; show the miss for the last one
       if(res.verdict==="hit"){ flash(lane, "hit"); onHit(res.i, lane); }
-      else if(res.verdict==="slip"){ flash(lane, "slip"); onSlip(g.st.slips-before>1 ? "Slip \u00B7 missed" : "Slip \u00B7 wrong lane"); }
+      else if(res.verdict==="slip"){ flash(lane, "slip"); onSlip(g.st.slips-before>1 ? "Slip · missed" : "Slip · wrong lane"); }
       else flash(lane, "tap");
-      if(res.verdict!=="slip" && g.st.slips-before>0) onSlip("Slip \u00B7 missed");   // a hold expired in the same instant as this tap
+      if(res.verdict!=="slip" && g.st.slips-before>0) onSlip("Slip · missed");   // a hold expired in the same instant as this tap
     }
     laneEls.forEach(function(b, lane){
       b.addEventListener("pointerdown", function(e){ if(e.button>0) return; e.preventDefault(); judgeTap(lane, e.timeStamp); });
       b.addEventListener("click", function(e){ if(e.detail===0) judgeTap(lane); });
       b.addEventListener("contextmenu", function(e){ e.preventDefault(); });
     });
+    // keys: 1..N, A S D F G for the first lanes; arrows for 3 and 4 lanes (3: left, up or down, right; 4: left, down, up, right)
+    var ARROWS = N===3 ? { ArrowLeft:0, ArrowUp:1, ArrowDown:1, ArrowRight:2 } : N===4 ? { ArrowLeft:0, ArrowDown:1, ArrowUp:2, ArrowRight:3 } : {};
     gmKey = function(e){
-      if(e.repeat) return;
-      var k = e.key, lane = k==="ArrowLeft" || k==="a" || k==="A" || k==="1" ? 0 : k==="ArrowUp" || k==="ArrowDown" || k==="s" || k==="S" || k==="2" ? 1 : k==="ArrowRight" || k==="d" || k==="D" || k==="3" ? 2 : -1;
-      if(e.ctrlKey || e.metaKey || e.altKey) return;
+      if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      var key = e.key, lane = -1;
+      if(ARROWS[key]!=null) lane = ARROWS[key];
+      else if(key.length===1){ var li = "asdfg".indexOf(key.toLowerCase()); lane = li>=0 && li<N ? li : (key>="1" && key<=String(N) ? +key-1 : -1); }
       if(lane>=0){ e.preventDefault(); judgeTap(lane); }
     };
     document.addEventListener("keydown", gmKey);
-    laneEls[1].focus({ preventScroll:true });
+    laneEls[Math.floor(N/2)].focus({ preventScroll:true });
     if(wrReduced()) gmEl("gmStage").classList.add("wr-rm");
-    lean(1); paintHeight(); paintRun(false);
+    leanHome(); paintHeight(); paintRun(false);
     gmSay("Go. Tap the lane of the hold.");
+    wrMusicStart(g);
     function frame(){
       if(gm!==g || g.paused) return;
       var t = performance.now()-g.t0;
       if(t>=WR_ROUND_MS){ wallRunFinish(g); return; }
       var missed = wallSweep(g.st, g.notes, t, g.lo);
-      if(missed.length) onSlip("Slip \u00B7 missed", missed[missed.length-1]);
+      if(missed.length) onSlip("Slip · missed", missed[missed.length-1]);
       while(g.lo<g.notes.length && (g.st.done[g.lo] && g.shown[g.lo]!=null && performance.now()-g.shown[g.lo]>420) && g.notes[g.lo].due+wallLate(g.notes[g.lo])<t) g.lo++;
       // draw: holds i in [lo, ...) that have appeared. Normal motion slides them down; reduced motion keeps the next three in fixed rows.
       var used = {}, rank = 0, now = performance.now(), rm = wrReduced();
@@ -12020,9 +12123,9 @@
         if(rm){
           if(g.st.done[i]){ y = rowY[0]; } else { if(rank>=3){ used[i%WR_POOL] = 0; continue; } y = rowY[rank]; rank++; }
         } else y = TOP_Y+(LINE_Y-TOP_Y)*p;
-        if(el._n!==i){ el._n = i; attr(el, "data-lane", String(n.lane)); }
+        if(el._n!==i){ el._n = i; attr(el, "data-lane", String(n.lane)); el.style.left = "calc("+ctr(n.lane)+"% - 32px)"; }
         attr(el, "data-state", state);
-        el.style.transform = "translate3d(0,"+y.toFixed(1)+"px,0)";
+        el.style.transform = "translate3d(0,"+y.toFixed(1)+"px,0)"+(HS<1 ? " scale("+HS+")" : "");
         var fz = el.querySelector(".wr-fuse i");
         if(fz && state!=="hit" && state!=="miss") fz.style.transform = "scaleX("+Math.max(0, Math.min(1, (n.due-t)/Math.min(wallLook(n), 1200))).toFixed(3)+")";
       }
@@ -12036,15 +12139,18 @@
   }
   function wallRunFinish(g){
     wallSweep(g.st, g.notes, WR_ROUND_MS, g.lo);
-    var parts = [];
+    var parts = [], prev = wrBestFor(g.lanes);
+    parts.push(WR_NAMES[g.lanes]+(g.peak>prev && g.peak>0 ? " · new best here" : ""));
     if(g.st.bestRun>1) parts.push("Longest clean run "+g.st.bestRun);
     parts.push(g.st.slips+(g.st.slips===1 ? " slip" : " slips"));
-    gmOver("wallRun", g.peak, { title:"Good climb.", note:parts.join(" · "), actions:g.taps, extra:{ longestRun:g.st.bestRun } });
+    var ex = { longestRun:g.st.bestRun }; ex["bestL"+g.lanes] = g.peak;
+    gmOver("wallRun", g.peak, { title:"Good climb.", note:parts.join(" · "), actions:g.taps, extra:ex });
   }
   if(window.__cruxTest){
     Object.assign(window.__cruxGames, { wallPhase:wallPhase, wallNotes:wallNotes, wallNew:wallNew, wallTap:wallTap, wallSweep:wallSweep, wallRound:wallRound,
       wallHalf:wallHalf, wallEarly:wallEarly, wallLate:wallLate, wallLook:wallLook, wallProgress:wallProgress, wallRunTier:wallRunTier, WR_ROUND_MS:WR_ROUND_MS, WR_FLOOR:WR_FLOOR, WR_MAX_RUN:WR_MAX_RUN,
-      WR_SLIP_COOLDOWN:WR_SLIP_COOLDOWN, wallReduced:function(v){ wrReducedOverride = v; } });
+      WR_SLIP_COOLDOWN:WR_SLIP_COOLDOWN, wallLanesOf:wallLanesOf, wallTuneStep:wallTuneStep, wallReduced:function(v){ wrReducedOverride = v; },
+      wallTrack:function(){ return { on:!!wrTrack, flag:wrTrackOn, bpm:wrTrack ? WR_BPM[gm && gm.lanes] : 0 }; } });
   }
   /* ==== wallRun END ==== */
 
