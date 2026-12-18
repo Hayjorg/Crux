@@ -5544,6 +5544,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     }
     P.dismount(); await wait(300);
   });
+  test("Hold to hold: from the hangboard onto the board he climbs across to a board hold: no drop to the floor, no mount jump", async function(){
+    await climbBoot(function(s){ s.character.decorations = ["hangboard"]; });
+    var P = W.__cruxPerch, C = W.__cruxClimb, seen = {}, on = true;
+    expect(P.to("hangboard")===true, "couldn't hang on the hangboard"); await wait(300);
+    (async function(){ while(on){ seen[dev_frameName().replace(/^.*\//, "")] = 1; await wait(8); } })();
+    await mountNow(); await wait(100); on = false;
+    var names = Object.keys(seen);
+    expect(C.state() && C.state().mode==="wall" && !P.state(), "not on the board: "+JSON.stringify(C.state())+" perch "+JSON.stringify(P.state()));
+    expect(names.every(function(f){ return /^climb-(hang-two|reach-(left|right)|mid-reach-(left|right)-v2)\.png$/.test(f); }), "frames other than his hang and climb poses (the floor or the mount jump): "+names.join());
+  });
   // ---- end Home perch tests ----
 
   // ---- update app tests ----
