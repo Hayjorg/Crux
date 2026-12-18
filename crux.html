@@ -11914,7 +11914,7 @@
         var cur = wrLanes();
         [].forEach.call(w.querySelectorAll("button"), function(b){ b.setAttribute("aria-checked", String(+b.getAttribute("data-lanes")===cur)); });
         if(bestEl){ var b = wrBestFor(cur); bestEl.textContent = (b ? "Best "+b : "No score yet")+" · "+WR_NAMES[cur]; }
-        gmSay(WR_NAMES[cur]+": "+cur+" lanes. Calm, no pressure. Turn on Music in Settings for the backing track.");
+        gmSay(WR_NAMES[cur]+": "+cur+" lanes. Calm, no pressure. Music follows the game sound setting.");
       }
       w.addEventListener("click", function(e){
         var b = e.target.closest("button[data-lanes]"); if(!b) return;
@@ -11938,12 +11938,12 @@
   });
 
   // -- the backing track (code-made, like every sound here): Am - F - C - G pad and bass, a soft marimba arpeggio and hats that come in as the wall
-  // speeds up. Only while a Wall Run round is running, only with Music and Game sounds on, tempo by difficulty. It is independent of musicSync(). --
+  // speeds up. Only while a Wall Run round is running, only with Game sounds on, tempo by difficulty. It is independent of musicSync(). --
   var WR_BPM = { 3:88, 4:104, 5:120 };
   var WR_CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
   var wrTrack = null;
   SFX.wrslip = function(c, o, t){ sfxTone(c, o, t, { f:190, f2:140, d:0.16, v:0.06 }); };   // a miss is a soft low thud, not a buzz
-  function wrMusicWanted(g){ return !!(state.settings.music && state.settings.gameSound && !document.hidden && gm===g && !g.paused); }
+  function wrMusicWanted(g){ return !!(state.settings.gameSound && !document.hidden && gm===g && !g.paused); }
   function wrMusicStop(){
     var m = wrTrack; wrTrack = null;
     if(m){
@@ -11965,7 +11965,7 @@
     }
   }
   function wrMusicStart(g){
-    if(wrTrack || !state.settings.music || !state.settings.gameSound) return;
+    if(wrTrack || !state.settings.gameSound) return;
     var b = sfxOut(); if(!b) return;
     var c = b.c, bus = c.createGain(), lp = sfxLowpass(c, b.dry, 3000), bpm = WR_BPM[g.lanes] || 104, e8 = 60/bpm/2;
     bus.gain.value = 0; bus.gain.setValueAtTime(0, c.currentTime); bus.connect(lp);

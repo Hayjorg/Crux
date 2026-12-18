@@ -3268,7 +3268,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(g.lanes===3 && g.taps===t0+4, "Easy: arrows work, key 4 doesn't: "+(g.taps-t0));
     await click("closeGamesBtn", 250);
   });
-  test("Games: Wall Run's backing track runs only during a round with Music and Game sounds on, and stops with it", async function(){
+  test("Games: Wall Run's backing track runs only during a round with Game sounds on (the Music switch does not matter), and stops with it", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.music = true; seed.settings.gameSound = true;
     await boot(seed); await goHome();
     var G = W.__cruxGames;
@@ -3282,9 +3282,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("closeGamesBtn", 350);
     await wait(150);
     expect(!G.wallTrack().on && !G.wallTrack().flag, "the track must stop when the round is closed");
-    var s2 = saved(); s2.settings.music = false; await boot(s2); await goHome();
+    var s2 = saved(); s2.settings.music = false; s2.settings.gameSound = true; await boot(s2); await goHome();
     await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
-    expect(!W.__cruxGames.wallTrack().on, "Music off: no track");
+    expect(W.__cruxGames.wallTrack().on, "Music setting off but Game sounds on: Wall Run still has its track");
     await click("closeGamesBtn", 250);
     var s3 = saved(); s3.settings.music = true; s3.settings.gameSound = false; await boot(s3); await goHome();
     await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
