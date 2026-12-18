@@ -2436,11 +2436,11 @@
       </div>
       <div class="switch-row">
         <div><div class="switch-label">Vibrate</div><div class="switch-desc">Buzz when the timer changes</div></div>
-        <button type="button" class="switch" data-setting="timerVibrate" aria-pressed="false"><span class="switch-thumb"></span></button>
+        <button type="button" class="switch" data-setting="timerVibrate" aria-pressed="false" aria-label="Vibrate"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
         <div><div class="switch-label">Speak</div><div class="switch-desc">Say Work, Rest, the set number and 3-2-1</div></div>
-        <button type="button" class="switch" data-setting="timerVoice" aria-pressed="false"><span class="switch-thumb"></span></button>
+        <button type="button" class="switch" data-setting="timerVoice" aria-pressed="false" aria-label="Speak"><span class="switch-thumb"></span></button>
       </div>
       <div class="theme-row" style="margin-top:12px;">
         <button type="button" class="btn btn-ghost" id="timerTestSound" style="flex:1;padding:10px 12px;">Test sound</button>
@@ -2463,7 +2463,7 @@
       <p class="settings-section-title">Timer logging</p>
       <div class="switch-row">
         <div><div class="switch-label">Note each set</div><div class="switch-desc">After each work interval, offer a quick note for load and effort</div></div>
-        <button type="button" class="switch" data-setting="timerSetLog" aria-pressed="false"><span class="switch-thumb"></span></button>
+        <button type="button" class="switch" data-setting="timerSetLog" aria-pressed="false" aria-label="Note each set"><span class="switch-thumb"></span></button>
       </div>
     </div>
 
@@ -2473,23 +2473,23 @@
       <div id="loggingFieldsSwitches">
         <div class="switch-row">
           <div><div class="switch-label">Climb name</div><div class="switch-desc">Name the problem or route — builds a project history</div></div>
-          <button type="button" class="switch" data-setting="askClimbName" aria-pressed="false"><span class="switch-thumb"></span></button>
+          <button type="button" class="switch" data-setting="askClimbName" aria-pressed="false" aria-label="Climb name"><span class="switch-thumb"></span></button>
         </div>
         <div class="switch-row">
           <div><div class="switch-label">Felt grade</div><div class="switch-desc">Boulder or route grade, your own read</div></div>
-          <button type="button" class="switch" data-setting="askGrade" aria-pressed="false"><span class="switch-thumb"></span></button>
+          <button type="button" class="switch" data-setting="askGrade" aria-pressed="false" aria-label="Felt grade"><span class="switch-thumb"></span></button>
         </div>
         <div class="switch-row">
           <div><div class="switch-label">Effort (RPE)</div><div class="switch-desc">1–10 rate of perceived exertion — on by default</div></div>
-          <button type="button" class="switch" data-setting="askEffort" aria-pressed="false"><span class="switch-thumb"></span></button>
+          <button type="button" class="switch" data-setting="askEffort" aria-pressed="false" aria-label="Effort (RPE)"><span class="switch-thumb"></span></button>
         </div>
         <div class="switch-row">
           <div><div class="switch-label">Fall reason</div><div class="switch-desc">Footwork, grip, power, etc. — falls only</div></div>
-          <button type="button" class="switch" data-setting="askReason" aria-pressed="false"><span class="switch-thumb"></span></button>
+          <button type="button" class="switch" data-setting="askReason" aria-pressed="false" aria-label="Fall reason"><span class="switch-thumb"></span></button>
         </div>
         <div class="switch-row">
           <div><div class="switch-label">Note</div><div class="switch-desc">One-line freeform note</div></div>
-          <button type="button" class="switch" data-setting="askNote" aria-pressed="false"><span class="switch-thumb"></span></button>
+          <button type="button" class="switch" data-setting="askNote" aria-pressed="false" aria-label="Note"><span class="switch-thumb"></span></button>
         </div>
       </div>
     </div>
@@ -2511,7 +2511,7 @@
       </div>
       <div id="exportFallback" hidden style="margin-top:12px;">
         <p class="settings-section-hint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
-        <textarea id="exportFallbackText" class="note-input" rows="5" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
+        <textarea id="exportFallbackText" class="note-input" rows="5" aria-label="Backup text to copy" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
       </div>
       <div class="danger-row">
         <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
@@ -2577,11 +2577,11 @@
       <!-- END THE WALL dev tools -->
       <div class="switch-row">
         <div><div class="switch-label">Preview every gym</div><div class="switch-desc">See all four new rooms and their decorations now, before you reach their levels</div></div>
-        <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false"><span class="switch-thumb"></span></button>
+        <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false" aria-label="Preview every gym"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
         <div><div class="switch-label">Room Lab</div><div class="switch-desc">Placement-testing squares in Customize and the Garage</div></div>
-        <button type="button" class="switch" data-setting="devRoomLab" aria-pressed="false"><span class="switch-thumb"></span></button>
+        <button type="button" class="switch" data-setting="devRoomLab" aria-pressed="false" aria-label="Room Lab"><span class="switch-thumb"></span></button>
       </div>
     </div>
   </div>
