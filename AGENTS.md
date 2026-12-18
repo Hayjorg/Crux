@@ -189,18 +189,43 @@ A small, optional play area for rest times, using the player's own climber. Remo
   2. **Route Read** `routeRead`, 60 s, a spray wall. 5 x 5 irregular wall (holds only where the generator puts them), two interleaved routes in
      different colour + shape; one is called, tap its holds in order from memory (N 4 to 10, start 5; N+1 on a clean route, N-1 after a loss).
      A wrong tap loses that route (it is re-shown for 1.8 s, then the next route). +N per route. `{best, plays, longest}`.
+     **Twist rounds (2026-12-18, owner asked for a twist):** routes 1 and 2 of a round are plain, then every 3rd route (index 2, 5, 8 ...) is a twist worth x2 points,
+     announced for 1 s (banner with icon, name, plain rule, "Worth x2") before its show; the label keeps a pill (icon + name + x2) and one line of rule while playing. Each block of three twists has each kind once in an order fixed by the round seed (`routeTwistAt(seed, idx)`).
+     **Down-climb** (tap from the last hold back to the first, numbers shown as usual), **Mirror** (after the show the wall flips left-right and you tap the flipped route; `routeMirror`), **Flash** (show is 60 % of the time, min 1.8 s). A wrong tap still just loses that route. Pure rules (`routeTwistAt/ShowMs`, `routePoints`, `routeMirror`, `routeTapOrder`) sit in the ROUTE-PURE block; reduced motion keeps every rule (instant flip, no pop). No saved field added (`{best, plays, longest}`).
      Bot: `node dev/route-bot-run.js` (`dev/route-bot.js` is its model).
-  3. **Summit Stack** `summitStack`, 45 s (v2). A block slides over the tower; tap to drop; overhang is trimmed (never below 30 % width);
-     Perfect (<= 6 px) gives +1 and regains width. Topple rule: a drop whose centre is more than half a width off the tower topples and costs the
-     top tier (score is the round peak). Crossing time ramps in 50 ms steps, 2400 -> 1350 ms over 22 blocks (405 ms window at the floor);
-     the first 3 blocks are learn blocks. Flag at 30 blocks (re-plants if the tower drops under it). `{best, plays, tallest, perfects}`.
-     Bot: `node dev/stack-bot.js`.
-  4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu). Holds come down a three-lane wall in a seeded sequence; tap a hold's lane
-     as it reaches the climber's hands. Window is early-heavy: 350/250 ms early/late at the start -> 260/140 ms at top (400 ms total, reached by
-     25 s then a plateau); a hold is on the wall 2.0 -> 0.9 s (>= 600 ms of sight before its window), mean gap 950 -> 400 ms with doubles and
-     short runs (2-4 holds), floors by lane distance (280/340/420 ms), same lane <= 3 in a row. A hit climbs one move; a miss, a late tap or a
-     stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on). Score = peak height. Reduced motion: next three holds in fixed
-     rows with a fuse bar. `{best, plays, longestRun}`. Bot: `node dev/wallrun-bot.js`.
+     The bot models twist rounds too (twist recall x1.35 down / x1.5 mirror / x1.45 flash, x2 points) and prints pass rate per twist and mean scores with and without twists.
+  3. **Summit Stack** `summitStack`, 45 s (v3, 2026-12, owner asked for it harder). A block slides over the tower; tap to drop. Real stability: blocks are
+     equal height/density (mass ~ width); for every block, the centre of mass of it and everything above must lie within 45 % of the half-width
+     (`SS_GRIP`, rounded edges) of the block below (`stackBalance`). If not, that block and everything above it TOPPLES (rotates about the support
+     edge, slides, falls, fades, camera kick; reduced motion: fade out) and the tiers are lost (score is the round peak). A block that falls clean off a
+     tower also clips the top block. Overhang chips off by at most 12 % of the block below, the rest stays and loads the tower; every non-perfect
+     block is 10 px narrower (floor 36 %); Perfect (<= 6 px) regains 6 % of base. First 3 blocks are learn blocks (snapped on). Crossing time
+     1800 -> 1100 ms over 13 blocks; from block 9 a surge (up to 0.10) makes the slider quick through the middle and slow at the ends.
+     Reaction window (block width x crossing time / 320 / (1+pi x surge)) is >= ~300 ms at the floor (owner relaxed the old 400 ms rule). A green
+     strip on the tower shows every safe landing spot (red when barely holding). Flag at 30 blocks. `{best, plays, tallest, perfects}`.
+     Bot (`node dev/stack-bot.js`): tallest tower about 12 / 16 / 25 blocks for beginner / average / strong (45 s).
+  4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu; piano-tiles style rest tool, 2026-12). Holds come down the wall in 3, 4 or 5 lanes in a seeded
+     sequence; tap a hold's lane as it reaches the climber's hands, each hit plays the next note of a pentatonic tune (same C-major-pentatonic-from-C6 as the game sounds).
+     **Difficulty** is a segmented control injected into the shell's intro (`wrIntroSeg`, via the def's `intro` getter; the shell has no hook): Easy = 3 lanes, Normal = 4
+     (default), Hard = 5. Choice saved in `state.games.wallRun.lanes` (3..5, else 4, clamped in `gamesNormalize`). Score is still peak height; `best` is the overall best, and
+     `bestL3/bestL4/bestL5` (flat fields, Math.max extras) are the best per difficulty. Pacing per lane count (`WR_MODES`, **progressive difficulty, 2026-12-18: one linear ramp over the whole 45 s round, no plateau**, `WR_RAMP_MS` = 45 s; past 45 s the end values hold):
+     window early/late 360/260 -> 270/160 (430 ms) Easy, 350/250 -> 260/140 (400 ms) Normal, 330/230 -> 210/110 (320 ms) Hard (the only level under 400 ms; never under ~300);
+     a hold is on the wall 2.1 -> 0.95 / 2.0 -> 0.86 / 1.85 -> 0.80 s (>= 590 ms of sight before its window); mean gap 1000 -> 440 / 950 -> 380 / 860 -> 300 ms. The pattern mix tightens
+     with the same clock (`wallMix(u)`, u 0..1): quick runs of 2-4 holds start at 8 % per hold and reach 46 %, short cells (doubles) 20 % -> 60 % of gaps, long lane jumps (weight 0.7 -> 2.0 for
+     2 lanes, 0.4 -> 1.6 for 3+) rise while next-door lanes (2 -> 1.4) and same-lane repeats (1 -> 0.7) fall; runs reach 4 holds only after 40 % of the round. **Five levels** of 9 s (`wallLevel(t)`, 0..4,
+     shown as "Level 1..5"): a plaque with five pips top right (`#wrLvl`), the iron hands bar's lamp glow brightens (`.wr-line[data-lv]`), a short cheer ("Level 3 / Rolling", `SFX.wrlevel` rising
+     marimba, `#wrCheer`, shown static in reduced motion) at each new level, and the music steps up with it (see Music). Floors by lane distance (280/340/420/470/510 ms), same lane <= 3 in a row, next-door lanes preferred. A hit climbs one move; a miss, a late tap or a
+     stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on; the slip sound is a soft thud). Keys: 1..N, A S D F G, arrows at 3 (left, up/down, right) and 4 lanes.
+     Lanes are laid out inline (left %), pads 56 px, the pads under the climber are dimmed.
+     **Look (2026-12-18, "stylize the games to match the characters and backgrounds"):** the stage is the player's painted gym (`.gm-painted`); each lane is a dark timber rail (`.wr-rail`) bolted to it with
+     chalk streaks, scrolling bolt heads and a wood grain; the hands line is an iron bar with bolt heads and a warm lamp glow; the falling pieces are **real painted holds**, one per lane, so a lane is readable
+     from its hold alone: red jug, yellow, blue pyramid, green jug, purple sloper (`WR_HOLD_ART` = `r2_hold_red`, `r2_hold_yellow`, `r2_hold_blue`, `h2_jug`, `h2_sloper`), registered with `gmArtRegister` into the new
+     GAME_ART slots `wr.hold0..4` (the generic `wr.hold` stays a plain default); the live hold glows warm, a hit pops with a chalk puff and a warm glow, a miss greys with a cream X; pads are 56 px round wooden
+     buttons that sink when pressed; labels are cream Bebas Neue with a dark outline. **No new image files** (all five holds already have uploaded blob ids). Reduced motion: next three holds in fixed rows with a fuse bar (any lane count).
+     **Music:** a code-made backing loop (Am-F-C-G pad and bass, marimba arpeggio and hats that come in as the wall speeds up; 88 / 104 / 120 bpm by difficulty) lives in Wall Run's own region
+     (`wrMusicStart/Stop`; **tiers:** the layers come in by level, 2 hats / 3 marimba arpeggio / 4 woodblock / 5 pulsing bass and a high shimmer, and the tempo steps +3.5 % per level, the beat grid re-based so it stays continuous), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.gameSound` on
+     (the app-wide Music switch is off by default and does not matter here, owner asked for Wall Run music); silent in the last 3.5 s of a timer phase, ducked near timer beeps, silent when paused or hidden, stops with the round.
+     `{best, plays, longestRun, lanes, bestL3, bestL4, bestL5}`. Bot: `node dev/wallrun-bot.js [seeds] [path to an older crux.html]` (per difficulty; hit rate by level L1..L5, falls level after level, e.g. Normal average 94/93/91/88/85 %, Hard average 93/91/89/85/81 %, Hard beginner 80 -> 67 %; the old build plateaued from L4 on).
   Retired: Reach Timer is off the menu (unregistered; its pure rules, `GAME_ART` slots and saved `reachTimer` data are kept). Hold Hop is
   retired (saved `holdHop` kept). Chalk Rhythm is cut (code, `.cr-` CSS, art slots, tests); its saved `chalkRhythm` data and the legacy
   `chalkUp` key are kept (gamesNormalize keeps unknown ids; the one-time `_meta.chalkMigrated` copy is unchanged).
@@ -212,7 +237,7 @@ A small, optional play area for rest times, using the player's own climber. Remo
   Math.max), `gmBeep`/`gmBuzz` (setting `settings.gameSound`, silent in the last 3 s of a rest), `gmPause`/`gmResume`, `gamesWatch` (rest
   hand-off), `GAME_ART` slots with `gmArt`/`gmArtRegister`.
 - **GAME_ART slots** (each draws as a plain shape with `src:null`; set `src` through `gmArtRegister(slot, file, blobId)` to swap in a PNG
-  without touching game logic): `ss.ledge ss.block ss.flag`, `rr.hold rr.ring`, `dy.ledge dy.hold`, `wr.hold`, `rt.hold rt.ghost` (retired),
+  without touching game logic): `ss.ledge ss.block ss.flag`, `rr.hold rr.ring`, `dy.ledge dy.hold`, `wr.hold` (`wr.hold0..4` are registered painted holds), `rt.hold rt.ghost` (retired),
   `ui.perfect ui.good ui.best ui.summit`, `card.dyno card.routeRead card.summitStack card.wallRun` (`card.reachTimer` kept).
 - **Adding a game:** (1) add a region `/* ==== myGame BEGIN/END ==== */` after the last one inside the GAMES block, with its pure rules
   between `/*MYGAME-PURE-BEGIN*/` and `-END*/`; (2) CSS under its own prefix after `.gm-art-img`; (3) `gmRegister({...})` with a fresh
