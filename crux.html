@@ -8129,7 +8129,9 @@
      IN MEMORY ONLY: nothing here is saved. Remove: delete this block, the `climbBoard` row of ENVIRONMENTS, the
      `.climb-holds` CSS, the `cl_mid_*` rows of IMG.wall, the hooks marked `// HOME CLIMB hook`, and the "Home climb:" tests. */
   var CLIMB_REL = 0.075;    // wall scale: px per 1024-frame unit on a 375 px wide scene (0.11 in the lab; smaller reads more solid)
-  var CLIMB_MOUNT_MS = 1100, CLIMB_FALL_MIN_MS = 1000; // the size eases over these (Home perch polish 2: longer and smoother than 540 / 430)
+  var CLIMB_MOUNT_MS = 750, CLIMB_FALL_MIN_MS = 850; // 2026-12-18: the owner found the slow even shrink odd. Getting on, most of the shrink comes first (he steps back to the wall, then climbs); dropping off, most of the growth comes as he lands (he comes toward you)
+  var CLIMB_WALK_MS = 440; // the step toward the wall before the jump (the drawn step clip's length)
+  function climbEaseOut(t){ return 1-(1-t)*(1-t); } function climbEaseIn(t){ return t*t; }
   var CLIMB_RISE = 48, CLIMB_STEP_GAP = 70, CLIMB_LOAD_MS = 95, CLIMB_TWEEN_MS = 205, CLIMB_REST_MS = 3000, CLIMB_PREVIEW_MIN = 0.08;
   var CLIMB_LEAN = 12, CLIMB_FOLLOW = 12, CLIMB_SEED = 7, CLIMB_TILT = 14, CLIMB_TURN = 26, CLIMB_SWAP = 0.40, CLIMB_MAX_HOLDS = 8, CLIMB_MIN_HOLDS = 3;
   // Measured once on the runtime frames, in 1024x1536 frame units: hi / lo = gripping fists (hi is the one that holds on),
@@ -8141,7 +8143,7 @@
     M2:{ hi:[215,128.4], fa:[494,1404.8], fb:[778.3,1024], head:[529.6,374.4], torso:[470.4,737.6], bb:{cx:522.4,cy:742.4,y1:1404.8} },  // mid, right-hand move (held fist is the left one)
     M3:{ hi:[913.6,277.7], fa:[581,1353.6], fb:[266.4,1014.4], head:[513.6,361.6], torso:[515.2,772.8], bb:{cx:548,cy:756,y1:1353.6} }, // mid, left-hand move
     J1:{ bb:{cx:510.4,cy:878.4,y1:1344} }, J2:{ bb:{cx:544.8,cy:814.4,y1:1344} }, J3:{ bb:{cx:504.8,cy:852,y1:1320} },
-    L1:{ bb:{cx:527.2,cy:887.2,y1:1344} }, L2:{ bb:{cx:512,cy:872,y1:1344} }, ID:{ bb:{cx:512,cy:864,y1:1344} }
+    L1:{ bb:{cx:527.2,cy:887.2,y1:1344} }, L2:{ bb:{cx:512,cy:872,y1:1344} }, S1:{ bb:{cx:512,cy:864,y1:1344} }, S2:{ bb:{cx:512,cy:864,y1:1344} }, S3:{ bb:{cx:512,cy:864,y1:1344} }, ID:{ bb:{cx:512,cy:864,y1:1344} }
   };
   var CLIMB_HOLD_HAND = ["h_jug","r2_hold_red","h2_jug","r2_hold_blue","r2_hold_yellow","h2_jug","r2_hold_grey","h_jug","r2_hold_sand"];
   var CLIMB_HOLD_FOOT = ["h_foot","h2_chip"];
@@ -8154,7 +8156,7 @@
   function climbAddr(k){
     var w = IMG.wall, m = IMG.mascot;
     return k==="RL" ? w.cl_reach_l : k==="RR" ? w.cl_reach_r : k==="CH" ? w.cl_chalk : k==="M2" ? w.cl_mid_r2 : k==="M3" ? w.cl_mid_l2 :
-      k==="J1" ? m.jump[0] : k==="J2" ? m.jump[1] : k==="J3" ? m.jump[2] : k==="L1" ? m.land[0] : k==="L2" ? m.land[1] : m.idle[0];
+      k==="J1" ? m.jump[0] : k==="J2" ? m.jump[1] : k==="J3" ? m.jump[2] : k==="L1" ? m.land[0] : k==="S1" ? m.step[0] : k==="S2" ? m.step[1] : k==="S3" ? m.step[2] : k==="L2" ? m.land[1] : m.idle[0];
   }
   function climbSrc(k){ return climberFrame(climbAddr(k)); } // the mid frames only ever draw on the default variant (climbMidOn), where this is the address itself
   function climbOutfitted(){ // any equipped, unlocked outfit piece (the in-between frames have no outfit art)
@@ -8579,7 +8581,7 @@
     c.fallStop = function(){ cancelAnimationFrame(raf); clearTimeout(tm); };
     function frame(){
       if(homeClimb!==c || c.landed) return;
-      var t = performance.now()-t0, tt = climbClamp(t/total, 0, 1), y = y0 + (yEnd-y0)*tt*tt, s = s0 + (g.k-s0)*perchSmoother(tt), x = from[0] + (x1-from[0])*tt;
+      var t = performance.now()-t0, tt = climbClamp(t/total, 0, 1), y = y0 + (yEnd-y0)*tt*tt, s = s0 + (g.k-s0)*climbEaseIn(tt), x = from[0] + (x1-from[0])*tt;
       if(tt>=1 || t>3000){ c.fallStop(); land(); return; }
       climbDraw({ key:"J2", a:[bb.cx, bb.cy], P:[x, y], th:(cur.th||0)*(1-tt), s:s, mir:false });
       c.fallStop(); raf = requestAnimationFrame(frame); tm = setTimeout(frame, 40);
@@ -8593,7 +8595,7 @@
     if(c.mode==="mount"){ climbClear(c); climbShowStance(c, 0); }
   }
   function climbPreload(cb){
-    var keys = ["RL", "RR", "CH", "J1", "J2", "J3", "L1", "L2", "ID"].concat(climbMidOn() ? ["M2", "M3"] : []), left = keys.length, done = false;
+    var keys = ["RL", "RR", "CH", "J1", "J2", "J3", "L1", "L2", "S1", "S2", "S3", "ID"].concat(climbMidOn() ? ["M2", "M3"] : []), left = keys.length, done = false;
     function fin(){ if(done) return; done = true; climbFramesReady = true; cb(); }
     if(!climbArt()){ fin(); return; }
     keys.forEach(function(k){ var im = new Image(); var mid = k==="M2" || k==="M3"; im.onload = function(){ if(--left<=0) fin(); }; im.onerror = function(){ if(mid) climbMidBad = true; if(--left<=0) fin(); }; im.src = climbSrc(k); if(im.complete){ im.onload = im.onerror = null; if(mid && !im.naturalWidth) climbMidBad = true; left--; } });
@@ -8618,16 +8620,27 @@
       if(c.mid && !climbMidOn()) c.mid = false; // a mid frame failed to load: the no-mid path
       if(prefersReducedMotion){ climbShowStance(c, 0); return; }
       var stance = climbStanceSpec(c, 0), j3 = CLIMB_A.J3.bb, end = climbScr(stance, [CLIMB_A.RL.bb.cx, CLIMB_A.RL.bb.cy]), shadow = document.getElementById("characterShadow");
-      climbDraw(climbFloorSpec(c, "J1", x0));
+      // 2026-12-18, the owner: "if there is a walk towards the wall that would make sense for the shrinking". He first walks a step toward the wall's foot and
+      // into the room (feet rise a little, size eases about half way down), then crouches and jumps on from there, shrinking the rest of the way.
+      var dirW = end[0] >= x0 ? 1 : -1, xw = x0 + dirW*Math.min(Math.abs(end[0]-x0)*0.6, g.boxW*0.45), yw = g.floorY - g.boxH*0.05, sw = g.k + (s-g.k)*0.5;
+      climbAnim(c, CLIMB_WALK_MS, function(t){
+        var e = perchSmoother(t), ms = t*CLIMB_WALK_MS*440/CLIMB_WALK_MS, key = ms<120 ? "S1" : ms<220 ? "S2" : ms<370 ? "S3" : "ID", sp = climbFloorSpec(c, key, x0+(xw-x0)*e, g.k+(sw-g.k)*e);
+        sp.P[1] = g.floorY + (yw-g.floorY)*e; sp.mir = dirW<0; shadow.style.opacity = String(1-0.6*e); climbDraw(sp);
+      }, function(){
+        var sp = climbFloorSpec(c, "J1", xw, sw); sp.P[1] = yw; sp.mir = dirW<0; climbDraw(sp); jump();
+      });
+      function jump(){
+      x0 = xw; g = Object.assign({}, g, { floorY:yw, k:sw });
       climbFx([{ scale:"1 1", easing:"ease-out" }, { scale:"1.07 0.88" }], 150);
       climbLater(c, function(){
         climbFx([{ scale:"0.94 1.08", rotate:"0deg", easing:"ease-out" }, { scale:"1 1", rotate:"-4deg", offset:0.4 }, { scale:"0.98 1.03", rotate:"3deg" }], CLIMB_MOUNT_MS);
         var c0 = [x0, g.floorY - (j3.y1-j3.cy)*g.k - 8];
-        climbAnim(c, CLIMB_MOUNT_MS, function(t){ // the size eases from the floor climber's to the wall size along the whole jump (smootherstep, every display frame), not in a rush
-          shadow.style.opacity = String(Math.max(0, 1-t*3));
-          climbDraw({ key:"J3", a:[j3.cx, j3.cy], P:[c0[0]+(end[0]-c0[0])*t, c0[1]+(end[1]-c0[1])*t - Math.sin(t*Math.PI)*70], th:c.R.lean*t, s:g.k+(s-g.k)*perchSmoother(t), mir:false });
+        climbAnim(c, CLIMB_MOUNT_MS, function(t){ // the size: most of it early (ease-out), every display frame; the body: slow off the floor and slow into the catch
+          shadow.style.opacity = String(Math.max(0, 0.4-t*1.2));
+          climbDraw({ key:"J3", a:[j3.cx, j3.cy], P:[c0[0]+(end[0]-c0[0])*perchSmoother(t), c0[1]+(end[1]-c0[1])*perchSmoother(t) - Math.sin(t*Math.PI)*50], th:c.R.lean*perchSmoother(t), s:g.k+(s-g.k)*climbEaseOut(t), mir:false });
         }, function(){ var before = c.cur; climbShowStance(c, 0); if(!c.busy) climbLatch(c, before, true); });
       }, 140);
+      }
     }
     fallback = climbLater(c, go, 700);
     climbPreload(go);

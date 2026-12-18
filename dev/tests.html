@@ -5003,7 +5003,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var fs = await sampleScale(async function(){ C.fall(); var t0 = Date.now(); while(Date.now()-t0<6000 && C.state()) await wait(30); }, 250);
     var rf = scaleSteps(fs, "fall", 600); rep.push("fall "+Math.round(rf.T)+" ms, max step "+rf.maxStep.toFixed(4));
     expect(C.state()===null && C.pending()===0 && /idle\//.test(fileOf(stageSrc())), "the fall didn't end on the floor");
-    expect(C.mountMs>=1000 && C.fallMs>=900, "the board's size easing should be longer than before (540 / 430 ms)");
+    expect(C.mountMs>=700 && C.fallMs>=800, "the size easing onto and off the board got too short"); // 2026-12-18: a walk toward the wall now takes part of the shrink, so the jump itself is shorter
   });
 
   test("Home perch polish 2: every perch kind gets a contact shadow of the floor climber's colour; sit / stand on the object's own picture; hang on the wall", async function(){
