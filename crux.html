@@ -10704,7 +10704,6 @@
           gmSetSrc(img, s<0.08 ? f.jump[0] : s<0.42 ? f.jump[1] : s<0.84 ? f.jump[2] : f.hit);
           return s<1;
         });
-        if(rm) host.style.transform = "translateY("+(-rise).toFixed(1)+"px)";
         later(flightEnd, function(){
           place(g.h); still(host, "transform", "none");
           gmSetSrc(img, f.hit);
@@ -10738,7 +10737,6 @@
           return true;
         });
         scene.style.transition = "none";
-        if(rm){ host.style.transform = "translateY("+(-top).toFixed(1)+"px)"; }
         later(flightEnd+FD, function(){
           gmSetSrc(img, f.hit); squash([{ scale:"1.08 .9" }, { scale:"1 1" }], 220);
           place(g.h); still(host, "transform", "none");
