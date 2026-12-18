@@ -154,6 +154,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!other.some(function(k){ return /crux|crimpet|state/i.test(k); }), "app also saves under: "+other.join(", "));
   });
 
+  test("Settings: every on/off switch has a name a screen reader can read", async function(){
+    await boot(TEMPLATE); await goHome(); await click("openSettingsBtn");
+    var unnamed = qa(".switch").filter(function(b){ return !(b.getAttribute("aria-label")||"").trim() && !b.getAttribute("aria-labelledby"); });
+    expect(!unnamed.length, "switches with no name: "+unnamed.map(function(b){ return b.id || b.dataset.setting; }).join(", "));
+    expect(($("exportFallbackText").getAttribute("aria-label")||"").trim(), "the backup text box has no name");
+    await click("closeSettingsBtn");
+  });
   test("Logging Flash, Send and Fall saves attempts, XP and counts", async function(){
     await boot(TEMPLATE); await startOrResume();
     await log("flash"); await log("send"); await log("fall");
@@ -5611,14 +5618,6 @@ and the project rules. It runs on its own private copy of the data, never your r
     var keys = Object.keys(STORE).sort().join(); expect(!/update|upd/i.test(keys) && !/update|upd/i.test(STORE[KEY]||""), "an update field reached the save");
   });
   // ---- end update app tests ----
-
-  test("Settings: every on/off switch has a name a screen reader can read", async function(){
-    await boot(TEMPLATE); await goHome(); await click("openSettingsBtn");
-    var unnamed = qa(".switch").filter(function(b){ return !(b.getAttribute("aria-label")||"").trim() && !b.getAttribute("aria-labelledby"); });
-    expect(!unnamed.length, "switches with no name: "+unnamed.map(function(b){ return b.id || b.dataset.setting; }).join(", "));
-    expect(($("exportFallbackText").getAttribute("aria-label")||"").trim(), "the backup text box has no name");
-    await click("closeSettingsBtn");
-  });
 
   /* ---------- runner ---------- */
   var running = false;
