@@ -2445,6 +2445,18 @@
       </div>
     </div>
 
+    <div class="settings-section" id="soundsSection">
+      <p class="settings-section-title">Sounds</p>
+      <div class="switch-row">
+        <div><div class="switch-label">App sounds</div><div class="switch-desc">Sends, level ups, badges and your climber at Home. Games have their own switch in Play.</div></div>
+        <button type="button" class="switch" data-setting="appSound" aria-pressed="false" aria-label="App sounds"><span class="switch-thumb"></span></button>
+      </div>
+      <div class="switch-row">
+        <div><div class="switch-label">Music</div><div class="switch-desc">Quiet music in Play and Customize. It fades out before timer beeps.</div></div>
+        <button type="button" class="switch" data-setting="music" aria-pressed="false" aria-label="Music"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
+
     <div class="settings-section" id="timerLogSection" hidden>
       <p class="settings-section-title">Timer logging</p>
       <div class="switch-row">
@@ -2928,12 +2940,12 @@
     // --- caps: neutral-grey base art assets/outfit/cap/, colourised by tint.color ---
     // --- bandanas: neutral-grey base art assets/outfit/bandana/, colourised by tint.color ---
     // --- buckets / berets / headlamps: neutral-grey base art assets/outfit/<bucket|beret|headlamp>/, colourised by tint.color ---
-    "headlamp-black":        { slot:"headband", kind:"headlamp", name:"Headlamp · Black", art:"headlamp", tint:{ color:"#1c1c1f" }, unlock:{ level:7 }, frames:null, skip:[] },
-    "headlamp-red":          { slot:"headband", kind:"headlamp", name:"Headlamp · Red", art:"headlamp", tint:{ color:"#c8322d" }, unlock:{ level:10 }, frames:null, skip:[] },
-    "headlamp-orange":       { slot:"headband", kind:"headlamp", name:"Headlamp · Orange", art:"headlamp", tint:{ color:"#e8731f" }, unlock:{ level:15 }, frames:null, skip:[] },
-    "headlamp-teal":         { slot:"headband", kind:"headlamp", name:"Headlamp · Teal", art:"headlamp", tint:{ color:"#1f7f86" }, unlock:{ level:20 }, frames:null, skip:[] },
-    "headlamp-navy":         { slot:"headband", kind:"headlamp", name:"Headlamp · Navy", art:"headlamp", tint:{ color:"#1f3566" }, unlock:{ level:26 }, frames:null, skip:[] },
-    "headlamp-cream":        { slot:"headband", kind:"headlamp", name:"Headlamp · Cream", art:"headlamp", tint:{ color:"#efe6cc" }, unlock:{ level:32 }, frames:null, skip:[] },
+    "headlamp-black":        { slot:"headband", kind:"headlamp", name:"Headlamp · Black", art:"headlamp", tint:{ color:"#1c1c1f" }, unlock:{ level:7 }, frames:null, skip:["climb/climb-pull"] },
+    "headlamp-red":          { slot:"headband", kind:"headlamp", name:"Headlamp · Red", art:"headlamp", tint:{ color:"#c8322d" }, unlock:{ level:10 }, frames:null, skip:["climb/climb-pull"] },
+    "headlamp-orange":       { slot:"headband", kind:"headlamp", name:"Headlamp · Orange", art:"headlamp", tint:{ color:"#e8731f" }, unlock:{ level:15 }, frames:null, skip:["climb/climb-pull"] },
+    "headlamp-teal":         { slot:"headband", kind:"headlamp", name:"Headlamp · Teal", art:"headlamp", tint:{ color:"#1f7f86" }, unlock:{ level:20 }, frames:null, skip:["climb/climb-pull"] },
+    "headlamp-navy":         { slot:"headband", kind:"headlamp", name:"Headlamp · Navy", art:"headlamp", tint:{ color:"#1f3566" }, unlock:{ level:26 }, frames:null, skip:["climb/climb-pull"] },
+    "headlamp-cream":        { slot:"headband", kind:"headlamp", name:"Headlamp · Cream", art:"headlamp", tint:{ color:"#efe6cc" }, unlock:{ level:32 }, frames:null, skip:["climb/climb-pull"] },
     // --- shirts: neutral-grey base art assets/outfit/shirt/ (replaces the cream tee), colourised by tint.color ---
     "tee-red":               { slot:"shirt", name:"Tee · Red", art:"shirt", tint:{ color:"#c8322d" }, unlock:{ level:4 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-navy":              { slot:"shirt", name:"Tee · Navy", art:"shirt", tint:{ color:"#1f3566" }, unlock:{ level:6 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
@@ -2993,6 +3005,147 @@
   // Uploaded copies of the variant art, keyed "<variant id>/<folder>/<name>" -> blob id. EMPTY until Claude uploads
   // assets/mascot/climber/variants/ to the Artifact (hard rule 2); a frame with no id here only works locally.
   var CLIMBER_VARIANT_BLOB = {
+    "moss/blink/blink-01": "697a19e811f9b22cc57c9f459d2611d9",
+    "moss/blink/blink-02": "222ae7530f70473f178cf9e34ef57224",
+    "moss/cheer/cheer-1": "839d39c17e54d726265d5c401cd8e197",
+    "moss/cheer/cheer-2": "0550150097dfdb6db8d279c22297a672",
+    "moss/cheer/cheer-3": "441af1ad24e4fefde2178659ef57a82e",
+    "moss/climb/climb-chalk-up": "6c95bc3d727ceb350e49e0c0971a7273",
+    "moss/climb/climb-hang-two": "5f32b69850d5bb4d31eb822049801991",
+    "moss/climb/climb-pull": "f85ab939aa98dcfe1fef2efaa0df74e0",
+    "moss/climb/climb-reach-left": "0747a595b6134dfc689c98a446c8da0e",
+    "moss/climb/climb-reach-right": "0d5ed4b50cff4e01399b2a1df7e8fafc",
+    "moss/idle/idle-01": "4166572caf394861d0155ae4c563cf7c",
+    "moss/idle/idle-02": "00c09808731ee5da7de6dc8df5af32bb",
+    "moss/idle/idle-03": "4acad72d96d225732b54bb0a7455847b",
+    "moss/idle/idle-04": "de7382e9ac0addd779119efee01c60f4",
+    "moss/jump/jump-01": "05663237feed85b693dce3e1e4914784",
+    "moss/jump/jump-02": "099d278e4599fb9b40aa65cab870d807",
+    "moss/jump/jump-03": "42e23aed5b0f8fec9fd9867f5d87547f",
+    "moss/land/land-01": "cf25ce48f37bee6c9bba310d1b35a24f",
+    "moss/land/land-02": "f82fa952cd052fafaf681709ace1c4ff",
+    "moss/move/move-chalk-clap-1": "8fb9462f70a19ebffb091b3fb5270a05",
+    "moss/move/move-chalk-clap-2": "f73b83a9dbf7a11a0dab121025595e5f",
+    "moss/move/move-chalk-clap-3": "999584c5486a7457c3a66158b69ddd13",
+    "moss/move/move-dance-1": "f1057e5cac454412cf6667cc760676f1",
+    "moss/move/move-dance-2": "367603f8b9ea11dd8ed48195ce09d592",
+    "moss/move/move-dance-3": "f6f751d2206f2fd26555d5a808847987",
+    "moss/move/move-dance-4": "33762e8737122646e6b18d13c29c93db",
+    "moss/move/move-fist-pump-1": "d906e85216829b50dbe2cc01b3fd05f6",
+    "moss/move/move-fist-pump-2": "f118f6b1eb34a5f82d167cc6bc7cf434",
+    "moss/move/move-fist-pump-3": "bd715f8f329fe8c37ecbc6542e41b1a0",
+    "moss/move/move-wave-1": "02d232d287e927228d7fb57253ab8666",
+    "moss/move/move-wave-2": "68407964ee68fd78bd5bb2da252211ca",
+    "moss/move/move-wave-3": "13f361adc80d530ecda1036b708030f7",
+    "moss/move/move-wave-4": "c196bd750c89881d08bc32a2ee77f4ae",
+    "moss/rest/rest-day": "96838273ae409576fab92c70604e1a0b",
+    "moss/sit/ledge-sit-look": "b6cfef2169691e2259198661984c8605",
+    "moss/sit/ledge-sit": "0d4c48da02f543fcbd1460ca6b588677",
+    "moss/step/step-01": "dfe8dcc457ed0c0a6265fd20f6873c8c",
+    "moss/step/step-02": "f58bbff716f1da3f77bad409b978b3ff",
+    "moss/step/step-03": "ea2d9e67d8094a41e8092e3ca4ebe32e",
+    "moss/summit/summit-flag-1": "865dd01beb2cc0686b51ff7af0319fc1",
+    "moss/summit/summit-flag-2": "26ca689d40887eed23520d2376a97155",
+    "moss/face/face-focused": "e6bce2167f72525b0eac424a5f6cd988",
+    "moss/face/face-neutral": "393acd5bb6c7f85865d3b995c77fb1f4",
+    "moss/face/face-sheepish": "43dea304c1da2a5bf989b7e11be1200c",
+    "moss/face/face-stoked": "681269ebabb7edd6175679aff343ec4e",
+    "moss/face/face-surprised": "c48b4bd4841e6fe855cb20311898e979",
+    "moss/face/face-tired": "002c3a8498c91cecadc413290b1d9fed",
+    "sandstone/blink/blink-01": "3f2f120f9ccdd5a563627b70741f1912",
+    "sandstone/blink/blink-02": "803d8e33c752e06cfce20a1c304c6bf0",
+    "sandstone/cheer/cheer-1": "6e1b6f74a4c0cddd5f2c8f44499a84bf",
+    "sandstone/cheer/cheer-2": "b87a82a655e840f5d7c3f067e49054eb",
+    "sandstone/cheer/cheer-3": "8b07cfcc2d7e7146efaf07bc7c09e153",
+    "sandstone/climb/climb-chalk-up": "b4bd9d39b4564e5321bd2e4698c787ab",
+    "sandstone/climb/climb-hang-two": "d01e1557c88910828681adb6989ac40d",
+    "sandstone/climb/climb-pull": "d9dcb54dfdf82e4651490809017bb31c",
+    "sandstone/climb/climb-reach-left": "0904698a69b79043e8b3f9088df3eaae",
+    "sandstone/climb/climb-reach-right": "8526804d555eaa6a25d1a23ba28deaf9",
+    "sandstone/idle/idle-01": "9cc0ea76eeb76e9d6b608d41e438a01e",
+    "sandstone/idle/idle-02": "302ea512abce9554fb1875b09d2c01b4",
+    "sandstone/idle/idle-03": "e7eb01a19a62f9d12bb95944a4c66b44",
+    "sandstone/idle/idle-04": "16ed230c2c11afb57b5dfb9269a4b245",
+    "sandstone/jump/jump-01": "d936977be4b7510684e131298c4996b9",
+    "sandstone/jump/jump-02": "c522b9fa9ca4531892312b915fbd5f34",
+    "sandstone/jump/jump-03": "c58b54bf590c6436905219e194a4b9c6",
+    "sandstone/land/land-01": "97b40a3ae0c1c108dcebada603548af3",
+    "sandstone/land/land-02": "c915f279abf5c882b1edf198653ceb56",
+    "sandstone/move/move-chalk-clap-1": "2e1b777a2abf066e853abda59ded4148",
+    "sandstone/move/move-chalk-clap-2": "7f940e0653f875eef4a2cd951d5d2a36",
+    "sandstone/move/move-chalk-clap-3": "1c9cfe9e1deeb74ef64a1fe2d1a035c1",
+    "sandstone/move/move-dance-1": "626901b9d255698bdd25bcca1bc9a8ef",
+    "sandstone/move/move-dance-2": "7e83b66e644fe326866e7b6856ec557b",
+    "sandstone/move/move-dance-3": "8042f9eac65a0db55702c5ce487410b0",
+    "sandstone/move/move-dance-4": "73f485353d2404b134832f83d38602ea",
+    "sandstone/move/move-fist-pump-1": "ce8415045d884655e321295c183848e5",
+    "sandstone/move/move-fist-pump-2": "939ca05d8e4aa0832b14e5226d1c3a95",
+    "sandstone/move/move-fist-pump-3": "6026ff5eb056856491dcd9be3ec87ae8",
+    "sandstone/move/move-wave-1": "ef886cde7a6787a10f267365c839b576",
+    "sandstone/move/move-wave-2": "19d1db3b48aa95623d65d862895b6148",
+    "sandstone/move/move-wave-3": "90da6a407f83adadc3afc7604fa9242d",
+    "sandstone/move/move-wave-4": "08f64100d60f977ac607d5ef24c91657",
+    "sandstone/rest/rest-day": "34dd0b400f239fdec45af2248ef213df",
+    "sandstone/sit/ledge-sit-look": "801483d88eaa51762bb64a6302c4b14c",
+    "sandstone/sit/ledge-sit": "1815dd6e33c21e23572dc9214a500a86",
+    "sandstone/step/step-01": "a606a3c22859110e7166b093e5024d73",
+    "sandstone/step/step-02": "dd0b84e2b842bd8f872b0aa355752ae6",
+    "sandstone/step/step-03": "b82ed6848e941d77eec3cf115e077c53",
+    "sandstone/summit/summit-flag-1": "857d500e6c0347b7f04a08c0380ebbdf",
+    "sandstone/summit/summit-flag-2": "e892741aee695e479de9dc4523a8dc3d",
+    "sandstone/face/face-focused": "e38e18cb848ae02abe1cba3c28ddeceb",
+    "sandstone/face/face-neutral": "393acd5bb6c7f85865d3b995c77fb1f4",
+    "sandstone/face/face-sheepish": "fb29c19b4d4a7b089374d82b8c38afbf",
+    "sandstone/face/face-stoked": "fb949dbace5573c91bc3419febd11392",
+    "sandstone/face/face-surprised": "c48b4bd4841e6fe855cb20311898e979",
+    "sandstone/face/face-tired": "279ec24188651d87be61d976519e8b19",
+    "slate/blink/blink-01": "e85d11be543f0081d682ffe51a1e1a52",
+    "slate/blink/blink-02": "dbb5eb8833419ee98d4a6c134aabe42e",
+    "slate/cheer/cheer-1": "67c247ecd014e97c934d7eb8a6960bb9",
+    "slate/cheer/cheer-2": "2f890332d836a3652932046a6c143a7c",
+    "slate/cheer/cheer-3": "fa9b2d77a5ad63bda13ce37d3a3b6596",
+    "slate/climb/climb-chalk-up": "ab24f2cf8cc43716a1ffa9705263f89f",
+    "slate/climb/climb-hang-two": "4c6fb54fd2be0d424d2544c982fd8642",
+    "slate/climb/climb-pull": "1832f382721a3427de68c497329ba2b1",
+    "slate/climb/climb-reach-left": "377f0ea05cf2e57aa0d1dfc036d9cb1f",
+    "slate/climb/climb-reach-right": "3d2ffc9f0128f60498bfac87c0ca0d30",
+    "slate/idle/idle-01": "8aa952729eafef7d594d51f6e939fe1b",
+    "slate/idle/idle-02": "07c7a78a31ee63b3d9e20df44dcc0073",
+    "slate/idle/idle-03": "1393da501075bee8fc8c1a28ea652226",
+    "slate/idle/idle-04": "ece0df035778dd09082b66b1d562f0ab",
+    "slate/jump/jump-01": "415c6979ec8ed0ef1674da25eabebb0e",
+    "slate/jump/jump-02": "f3f06164bce5eaf90a7dc4480739f447",
+    "slate/jump/jump-03": "c05ea6ea1e42429402767ad21ef75a79",
+    "slate/land/land-01": "3d0888c9a4ed77cc8965d931ff2e51a0",
+    "slate/land/land-02": "1125f166869436e97e419b66849d0e9f",
+    "slate/move/move-chalk-clap-1": "458f1d79f4a6b90bc0228d3e73fb5fee",
+    "slate/move/move-chalk-clap-2": "447f446a5d52b52f112dd82e7b2a9b56",
+    "slate/move/move-chalk-clap-3": "662ce4982642e7cd4d4489672699132b",
+    "slate/move/move-dance-1": "10c94d7b4fa3e67464ef05e9cf489bfc",
+    "slate/move/move-dance-2": "4a9d1d23577cfd704491b464066e4fac",
+    "slate/move/move-dance-3": "e91dad976eaa42a59e6197b4f3d846be",
+    "slate/move/move-dance-4": "a5ac1b51009c97879ad611045d70fda7",
+    "slate/move/move-fist-pump-1": "02ed0cd2d58a2c3d4051b3b242e6f9a6",
+    "slate/move/move-fist-pump-2": "0b39b2efa077f6f087021f964f79619a",
+    "slate/move/move-fist-pump-3": "ccf69eca75c46ff22aa335bdab4e4193",
+    "slate/move/move-wave-1": "9065734902c407bccc6b84d0ea50b509",
+    "slate/move/move-wave-2": "8c72b576a495396eff83c1666f1516d5",
+    "slate/move/move-wave-3": "f52119b93c3e051a98e78cace0aa7f98",
+    "slate/move/move-wave-4": "2a66a78c778f065f3a9c207267d28678",
+    "slate/rest/rest-day": "058b05208a2388c2486a6765238103a4",
+    "slate/sit/ledge-sit-look": "f51b03b5f2cbff330028d9d8b4055c29",
+    "slate/sit/ledge-sit": "9391f79daedaaa97fb7d99a062d3e721",
+    "slate/step/step-01": "df6dbcdc2665bc2e636a7d6625e440d5",
+    "slate/step/step-02": "1733d6ac2f253735c7e88b8a7c554c25",
+    "slate/step/step-03": "cf1f7a84b48402c076bf64b628de54f5",
+    "slate/summit/summit-flag-1": "d0c12163721b8200fb9d040fef32b863",
+    "slate/summit/summit-flag-2": "c415c54c382615947562005f8100d9a1",
+    "slate/face/face-focused": "c7f87daf39c47074e9a941aef044e687",
+    "slate/face/face-neutral": "393acd5bb6c7f85865d3b995c77fb1f4",
+    "slate/face/face-sheepish": "0d64bce74f3b743d0a4f96cd6b163a80",
+    "slate/face/face-stoked": "759a7b396fd2316b5ab69215e8886cc7",
+    "slate/face/face-surprised": "c48b4bd4841e6fe855cb20311898e979",
+    "slate/face/face-tired": "adb2106aa1e315fb905313edb4e9a8f6"
   };
   // Uploaded copies of the layer art, keyed "<item id>/<folder>/<name>" -> blob id. EMPTY until Claude
   // uploads assets/outfit/ to the Artifact (hard rule 2); an item with no id here only works locally.
@@ -3116,7 +3269,162 @@
     "teal/step/step-02": "d18810905625f5a680bc2363a8cb23bc",
     "teal/step/step-03": "f29adc11c23c95b072db5c92b0f5a9c5",
     "teal/summit/summit-flag-1": "97d0c764a51fa77d7515695ac0beb901",
-    "teal/summit/summit-flag-2": "9b48d62ddc1833fd11ff60428aaf094c"
+    "teal/summit/summit-flag-2": "9b48d62ddc1833fd11ff60428aaf094c",
+    "headlamp/blink/blink-01": "c94e222ae2e46bf5dd226aa0baacf018",
+    "headlamp/blink/blink-02": "ee43cf6f9b7dd7b33975a45e5b715f8b",
+    "headlamp/cheer/cheer-1": "f871f2d692521c93a10585ddbc73751d",
+    "headlamp/cheer/cheer-2": "c03b2e22d176d015e58220420fdd43c3",
+    "headlamp/cheer/cheer-3": "a1ecc782fa3189d6e5ac507be085e312",
+    "headlamp/climb/climb-chalk-up": "1edb2190e875d0eaf53bbaaa2ea5e4c7",
+    "headlamp/climb/climb-hang-two": "58d266ba651e6db8bfc8f3e2926eb3f8",
+    "headlamp/climb/climb-reach-left": "056194fbddd730bea6a285af6974a499",
+    "headlamp/climb/climb-reach-right": "d9a631ef57a0b21864461c9520be0ce0",
+    "headlamp/idle/idle-01": "998b32d73061753fbf7b9de188ac2691",
+    "headlamp/idle/idle-02": "998b32d73061753fbf7b9de188ac2691",
+    "headlamp/idle/idle-03": "1c57027ef8ab18f57ce085d2b208ae69",
+    "headlamp/idle/idle-04": "1c57027ef8ab18f57ce085d2b208ae69",
+    "headlamp/jump/jump-01": "4ddb1365eb0d42b9b6dc22b4155317aa",
+    "headlamp/jump/jump-02": "939d01d89b5d75d315e34b5a9071c277",
+    "headlamp/jump/jump-03": "3795beb4990872fa9e09f838ddefac83",
+    "headlamp/land/land-01": "2490acb718f2dc95c3524d4de99456cf",
+    "headlamp/land/land-02": "51a5230773a7f933e9acda95f4034c96",
+    "headlamp/move/move-chalk-clap-1": "e5e6a2e343e89838e64b6cd7a42a435f",
+    "headlamp/move/move-chalk-clap-2": "b72d47ad767838f26d7c6567ba22df1d",
+    "headlamp/move/move-chalk-clap-3": "28a167a23a92e1d323e7fb98b60ede23",
+    "headlamp/move/move-dance-1": "d9f3ab22e9e51f3dd50e86f047c74078",
+    "headlamp/move/move-dance-2": "3c077f9e0fd4f05d2138211d0bb2dd5d",
+    "headlamp/move/move-dance-3": "cdc7b7e179a6013b42993c181196db70",
+    "headlamp/move/move-dance-4": "ccc574cf3a4618c1363ee41ec3b5a96f",
+    "headlamp/move/move-fist-pump-1": "1a4acd99663bb87439e1460e339fa5d2",
+    "headlamp/move/move-fist-pump-2": "c34c1387f369ea74e95d89c9fca96241",
+    "headlamp/move/move-fist-pump-3": "62c8fc25c50c5897d6e587331b214684",
+    "headlamp/move/move-wave-1": "5b41490a1d5ea450a9f6d0c8b337e59a",
+    "headlamp/move/move-wave-2": "56661ac7d9c11c63447ea1835d63682c",
+    "headlamp/move/move-wave-3": "a4230066e1385e28ec8c31e744e6c915",
+    "headlamp/move/move-wave-4": "f6969befb2845d4e06a83d3b7bf9be3d",
+    "headlamp/rest/rest-day": "45d2f676c7e2e1425da2746fa1b1e34a",
+    "headlamp/sit/ledge-sit-look": "3ffbed1df5331df4ae69eafa1ffadf19",
+    "headlamp/sit/ledge-sit": "47d12c9390b381bce15da980bbbf5335",
+    "headlamp/step/step-01": "23d1a8e74fcb68aa0b17dcda2cd12bf8",
+    "headlamp/step/step-02": "0b8fe5321e85852303379f5936e34540",
+    "headlamp/step/step-03": "b7bd8b2ed6e65cc8137d8da496f967f4",
+    "headlamp/summit/summit-flag-1": "278e4c78ba711b5dfb8520a85e280bdc",
+    "headlamp/summit/summit-flag-2": "2e0a23aeec170531de59bf2962593b58",
+    "painted-beanie/blink/blink-01": "6f1da0021800787911b17638bb14a686",
+    "painted-beanie/blink/blink-02": "3aa163db80b058878e84fc67e8a22d2f",
+    "painted-beanie/cheer/cheer-1": "bfa29342583c61542e9df087d032d57b",
+    "painted-beanie/cheer/cheer-2": "ff7bd3958bd8af3e2758806e9130c05b",
+    "painted-beanie/cheer/cheer-3": "13da79c767a83a7c13116c65074001bc",
+    "painted-beanie/idle/idle-01": "e1788325d44798b9b897252c1170efd9",
+    "painted-beanie/idle/idle-02": "e1788325d44798b9b897252c1170efd9",
+    "painted-beanie/idle/idle-03": "07fdf94a6afaa06c588dd2d7000ef4bf",
+    "painted-beanie/idle/idle-04": "07fdf94a6afaa06c588dd2d7000ef4bf",
+    "painted-beanie/jump/jump-01": "8eda5667cd69240cc1a5f467ab2f4035",
+    "painted-beanie/jump/jump-02": "6d7564156f7b766fe060e1bc68e88899",
+    "painted-beanie/jump/jump-03": "0e5f6fa1912f5aa94a3b14188e95a3f9",
+    "painted-beanie/land/land-01": "500d74128bc902bbebc0a4164ff0bc16",
+    "painted-beanie/land/land-02": "fcda7036046a861bcae182765e6d05b5",
+    "painted-beanie/move/move-chalk-clap-1": "8b4e6708371bb5a6edf8b0e3be3d9b49",
+    "painted-beanie/move/move-chalk-clap-2": "a8e419ef3385beb34e5924e86f22c608",
+    "painted-beanie/move/move-chalk-clap-3": "b48521f1ceea1bcdd9aefbf903b4c2cd",
+    "painted-beanie/move/move-dance-1": "9d30751039fee6fa9bfa28f18cdd1bf1",
+    "painted-beanie/move/move-dance-2": "fca6a9cb88adb2f1bd57f17aa661cbaf",
+    "painted-beanie/move/move-dance-3": "fdc5e109e0d631bbaea4518d328607d3",
+    "painted-beanie/move/move-dance-4": "95339b2c1a6e121dd85628090b17ad23",
+    "painted-beanie/move/move-fist-pump-1": "9b0f0d4904f783e63924ad5786f8bca7",
+    "painted-beanie/move/move-fist-pump-2": "8a64a6a47e5945d1ead7d8ca76decc35",
+    "painted-beanie/move/move-fist-pump-3": "c7125cd251ffcdbf7ccfd613423469d2",
+    "painted-beanie/move/move-wave-1": "9c6f83a9a69f1a87a66e42c7aa3fc663",
+    "painted-beanie/move/move-wave-2": "25f11134571a55a6fe14a0e36dabcec8",
+    "painted-beanie/move/move-wave-3": "310d62c5df75360efc5cc4954fc99ec0",
+    "painted-beanie/move/move-wave-4": "197f482ba9232e4e0927f1886b6f8790",
+    "painted-beanie/rest/rest-day": "279c8dcce86f142909775de4960dfd6e",
+    "painted-beanie/sit/ledge-sit-look": "40034212d04d4704b0dde410905453fb",
+    "painted-beanie/sit/ledge-sit": "580eea3af2e94391bb19fab00cac4683",
+    "painted-beanie/step/step-01": "8bfa6ca5ea391bc8f6059aa7bec88316",
+    "painted-beanie/step/step-02": "e3f7863e9b229c6eaeae52ead4f14eb7",
+    "painted-beanie/step/step-03": "2b997fddd26d9b6de10d968f0857142f",
+    "painted-beanie/summit/summit-flag-1": "a1dcb4b1432db3d44bebb339155fb7e4",
+    "painted-beanie/summit/summit-flag-2": "06c858d9e14643b9d25aff35c842dda7",
+    "shirt/blink/blink-01": "dbb9359f5e19289e26f6cf8187eb4795",
+    "shirt/blink/blink-02": "38a6c92ab9bfee891fcdf38311a13c14",
+    "shirt/cheer/cheer-1": "13e81a684e725df12b218915c11f1ad9",
+    "shirt/cheer/cheer-2": "3a79d80d121e34de2cb2de7feb9d9a77",
+    "shirt/cheer/cheer-3": "1e5e4c7d6a4839c03419b08147e66542",
+    "shirt/climb/climb-chalk-up": "f70b59edcc60be57bf890be7bdd49d3e",
+    "shirt/climb/climb-hang-two": "34a18d924a29a1986990559d650eea86",
+    "shirt/climb/climb-pull": "7490f216e1c91cc9547c35f2c18329b3",
+    "shirt/climb/climb-reach-left": "e77d62874883b9ec972c5b622d04ff77",
+    "shirt/climb/climb-reach-right": "a75d603e7dabb11c75f2772d520fcb4b",
+    "shirt/idle/idle-01": "4699a5e519ca3451c5ef50a140a162db",
+    "shirt/idle/idle-02": "d409ce8308646bce6bf84ee16843084c",
+    "shirt/idle/idle-03": "96008139324646aca8bd88fb6db6399b",
+    "shirt/idle/idle-04": "8c999f71ed1448deec7003753570b3ac",
+    "shirt/jump/jump-01": "d3110603347b56bdd658cd303f9bd0c9",
+    "shirt/jump/jump-02": "f2dbc81693911b4221d13185a98e02c1",
+    "shirt/jump/jump-03": "ac44b1f61f34dc592dcbbf849e849878",
+    "shirt/land/land-01": "2c4f520c7107ef7e6f200092f6309a3d",
+    "shirt/land/land-02": "01e7e0787d63d8ed344ec6ef379b1563",
+    "shirt/move/move-dance-1": "7b4d940ffbfb861a6568e3c710e28b2c",
+    "shirt/move/move-dance-2": "666da8a95ebb36e0718e2d084da3e2ad",
+    "shirt/move/move-dance-3": "4d59a8b778446e7a357dd05f396b13d7",
+    "shirt/move/move-dance-4": "5172d9e627c220cf3526186f00546696",
+    "shirt/move/move-fist-pump-1": "9545731da92731e68fc70481d8231a59",
+    "shirt/move/move-fist-pump-2": "eac85fc66e0b67a11b2ec21c9e2f5d3a",
+    "shirt/move/move-fist-pump-3": "3c664cfe50e2baf598102d4ac0114e7e",
+    "shirt/move/move-wave-1": "114cc0e2f52e0f07c39e7c18d5d952bd",
+    "shirt/move/move-wave-2": "2843aeecfa57986b00ce80d760144f3a",
+    "shirt/move/move-wave-3": "f691b5cff2f8eaffc185ac30dcca0c36",
+    "shirt/move/move-wave-4": "a3106f760970c93d401ea2e19a43fc91",
+    "shirt/rest/rest-day": "a7856900d52c9f3ea0e95b295773c6a6",
+    "shirt/sit/ledge-sit-look": "38581cddf5d103d141943dce4553f113",
+    "shirt/sit/ledge-sit": "d72b0d4c0fcc8aa3f2001a8868909af9",
+    "shirt/step/step-01": "1a10da5bd485d8f872de852882172cf6",
+    "shirt/step/step-02": "9ac36e033b60a1aa22d2a2cd9353c111",
+    "shirt/step/step-03": "fa1e762a2c3271f7d1a51a11f51a7c01",
+    "shirt/summit/summit-flag-1": "0e6d4026452532d430699cb84e75d5fa",
+    "shirt/summit/summit-flag-2": "41433dd80f8cc4900626cb8d1b0b73be",
+    "shorts/blink/blink-01": "6320815b6c8bb499c44593ffe5c751c5",
+    "shorts/blink/blink-02": "6320815b6c8bb499c44593ffe5c751c5",
+    "shorts/cheer/cheer-1": "bfc655cabb47c64c391494b06ce4498e",
+    "shorts/cheer/cheer-2": "b8027dc140e7c595e745fd6d60766780",
+    "shorts/cheer/cheer-3": "3055a1162cf86cad6432eb99fe606cb8",
+    "shorts/climb/climb-chalk-up": "971907e1fa9c17e3e82a7da24195e7e1",
+    "shorts/climb/climb-hang-two": "392f4a2dcacae71f0335c4d65e336bb5",
+    "shorts/climb/climb-reach-right": "82ee1411686055ca7d6631b2a3c2ddf7",
+    "shorts/idle/idle-01": "6320815b6c8bb499c44593ffe5c751c5",
+    "shorts/idle/idle-02": "5a0a11468011d5d49ae226ef313c371d",
+    "shorts/idle/idle-03": "64e64f733f81c892e8e676e8ce8989cb",
+    "shorts/idle/idle-04": "db3699d94f57e4ed4c63c316c2631e32",
+    "shorts/jump/jump-01": "129097f99c24d1d8b36e8f1ce8bc6a94",
+    "shorts/jump/jump-02": "15924011ee1bbbe0a2bbe978057d6db4",
+    "shorts/jump/jump-03": "2408ef975fbb8998d7b2e2b955808e92",
+    "shorts/land/land-01": "a2d250c262b6e2cc5f34f0b7d19775b1",
+    "shorts/land/land-02": "3ad2a4877cbc288d082e711a73f640c4",
+    "shorts/move/move-chalk-clap-1": "eaa38301a8ded36aeee01d7a470188dd",
+    "shorts/move/move-chalk-clap-2": "c9c99391bb43d2a259d5beb5f5bb33b0",
+    "shorts/move/move-chalk-clap-3": "a911b72b9d8b26ff43a0babc1cc1c879",
+    "shorts/move/move-dance-1": "c86e5ac85f8827fdbba23aca40b7568d",
+    "shorts/move/move-dance-2": "a9a470515880e858aff6d4b8011ed2e6",
+    "shorts/move/move-dance-3": "1b8e845767a998ecc22f57278b8f2bdc",
+    "shorts/move/move-dance-4": "61a8c35cf0ecc74de78eb2088348bdc2",
+    "shorts/move/move-fist-pump-1": "b33c817e0aad3d2d94c979f73a7e8e5e",
+    "shorts/move/move-fist-pump-2": "ef6ff53ca47459bf367b3c5f68402745",
+    "shorts/move/move-fist-pump-3": "333189fed060f30575f115ecdcd5f3f9",
+    "shorts/move/move-wave-1": "d57bce8eea8d71a94741b277a066ab67",
+    "shorts/move/move-wave-2": "cd2ac9c72d2ac87df3646a9109675329",
+    "shorts/move/move-wave-3": "96ff9b0a2f24216da37496509cccb621",
+    "shorts/move/move-wave-4": "f529f9c5687027af58dba4731e4c02b8",
+    "shorts/sit/ledge-sit-look": "b9469d18ed9f4538af27b880f775a5ce",
+    "shorts/sit/ledge-sit": "e9c1d36e2d1c9f097c18992185430bd0",
+    "shorts/step/step-01": "852fd680fc4156da5d5ec5e466f74382",
+    "shorts/step/step-02": "8a52cfdd0d4745d4caf16a748945b9db",
+    "shorts/step/step-03": "7158e52049fd89678d21276e0ee6b3bc",
+    "shorts/summit/summit-flag-1": "d9b74191f7707008e126e8dc12cffe70",
+    "shorts/summit/summit-flag-2": "3c6fde84a87657d210aaf5a42b9db73a",
+    "blue/climb/climb-hang-two": "c3165d7b6f87aff2603392ebf00bd70f",
+    "teal/climb/climb-hang-two": "a0752603593ff8b42a6f5abe215a94b7",
+    "teal-knit/climb/climb-hang-two": "8a9649e3fad13a5cfa1a0e5d04750cd5"
 };
 
   function defaultState(){
@@ -3131,7 +3439,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -3315,6 +3623,9 @@
     merged.settings.timerVibrate = merged.settings.timerVibrate !== false;
     merged.settings.timerVoice = merged.settings.timerVoice === true;
     merged.settings.timerSetLog = merged.settings.timerSetLog === true;
+    // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
+    merged.settings.appSound = merged.settings.appSound !== false;
+    merged.settings.music = merged.settings.music === true;
     // Per-set log (session.setLog): older sessions and backups have none. Only adds the key and tidies bad rows.
     merged.sessions.forEach(function(se){ if(se && typeof se==="object") se.setLog = normSetLog(se.setLog); });
     // One-time upgrades, each gated on its own settingsVersion so a person's later choice
@@ -3690,8 +4001,8 @@
     document.getElementById("roomLabSection").hidden = !state.settings.devRoomLab;
     renderRoomLabList();
   }
-  function openCustomize(){ renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; }
-  function closeCustomize(){ document.getElementById("customizeOverlay").hidden = true; }
+  function openCustomize(){ renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; musicSync(); }
+  function closeCustomize(){ document.getElementById("customizeOverlay").hidden = true; musicSync(); }
 
   /* ---------------- climb name & location autocomplete ---------------- */
   function refreshClimbNameList(){
@@ -3956,10 +4267,14 @@
 
   function ensureAudio(){
     if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx=null; } }
-    // iOS suspends the context whenever the page is backgrounded; it only comes back via resume().
-    if(audioCtx && audioCtx.state==="suspended" && audioCtx.resume){ audioCtx.resume().catch(function(){}); }
+    // iOS suspends the context whenever the page is backgrounded (or "interrupted" by a call); it only comes back via resume().
+    if(audioCtx && audioCtx.state!=="running" && audioCtx.state!=="closed" && audioCtx.resume){ try{ var rp = audioCtx.resume(); if(rp && rp.catch) rp.catch(function(){}); }catch(e){} }
     return audioCtx;
   }
+  // Browsers only let audio start from a tap or key press. A timer restored on launch has had neither, so wake the audio on the next one.
+  ["pointerup","click","keydown"].forEach(function(ev){
+    document.addEventListener(ev, function(){ if(audioCtx ? audioCtx.state!=="running" : timer.running) ensureAudio(); }, true);
+  });
   var lastTimerBeepAt = 0;   // when a non-game beep last started: game sounds stay clear of it (see gmSoundOk)
   function beep(freq, dur, vol, fromGame){
     if(!fromGame){
@@ -3982,6 +4297,272 @@
       osc.start(now); osc.stop(now + dur/1000);
     }catch(e){}
   }
+
+  /* ==== SOUNDS BEGIN (2026-12) ====
+     Every sound is made in code with Web Audio on the shared audioCtx: no audio files, nothing to upload, works offline.
+     Designed and play-tested in the sound lab (a separate page: "Crux sound lab"); the ids below match its cards.
+     Groups, each with its own level into one compressor (+ a small room reverb):
+       "timer"  timerTone(kind): the work bell, the rest gong, the wood 3-2-1; follows settings.timerVolume, marks lastTimerBeepAt.
+       "app"    sfx(id): logging, celebrations, Home, Customize; settings.appSound; never over a timer beep or the last 3.5 s of a phase.
+       "game"   gmSfx(id) (games block): settings.gameSound through gmSoundOk().
+       music    musicSync(): settings.music, only while Play or Customize is open, ducked near timer beeps.
+     Removable: delete this block, the sfx(/gmSfx(/timerTone(/musicSync( calls, the "Sounds" settings section and appSound/music. */
+  var sfxBus = null, sfxPlayed = 0, sfxLastId = "", sfxHist = [];   // counters and the last ids played: for dev/tests.html
+  var SFX_LEVEL = { timer:0.55, app:0.25, game:0.3, music:0.22 };
+  function sfxOut(){
+    var c = ensureAudio(); if(!c) return null;
+    if(sfxBus && sfxBus.c===c) return sfxBus;
+    try{
+      var comp = c.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15; comp.connect(c.destination);
+      var len = Math.floor(c.sampleRate*1.1), ir = c.createBuffer(2, len, c.sampleRate);
+      for(var ch=0; ch<2; ch++){ var d = ir.getChannelData(ch); for(var i=0;i<len;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 3.2); }
+      var conv = c.createConvolver(); conv.buffer = ir;
+      var wet = c.createGain(); wet.gain.value = 0.16; conv.connect(wet); wet.connect(comp);
+      var dry = c.createGain(); dry.connect(comp); dry.connect(conv);
+      var nb = c.createBuffer(1, c.sampleRate*2, c.sampleRate), nd = nb.getChannelData(0);
+      for(var k=0;k<nd.length;k++) nd[k] = Math.random()*2-1;
+      sfxBus = { c:c, dry:dry, noise:nb, groups:{} };
+    }catch(e){ sfxBus = null; }
+    return sfxBus;
+  }
+  function sfxGroupOut(name, level){
+    var b = sfxOut(); if(!b) return null;
+    var g = b.groups[name]; if(!g){ g = b.c.createGain(); g.connect(b.dry); b.groups[name] = g; }
+    g.gain.value = level; return g;
+  }
+  // -- voices (t is in audio-clock seconds; o is the node to play into) --
+  function sfxMidi(m){ return 440*Math.pow(2, (m-69)/12); }
+  var SFX_PENT = [84, 86, 88, 91, 93, 96, 98, 100, 103, 105];   // C major pentatonic from C6: above the timer's 440-880 Hz
+  function sfxPent(step){ step = Math.max(0, Math.floor(step||0)); return sfxMidi(SFX_PENT[step % SFX_PENT.length]); }
+  function sfxEnv(g, t, a, d, v){
+    g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);   // the .value line matters: without it a new node starts at full gain for a block (a click)
+    g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t+a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+a+d);
+  }
+  function sfxTone(c, o, t, p){
+    var s = c.createOscillator(), g = c.createGain(), a = p.a||0.002, d = p.d||0.2;
+    s.type = p.type||"sine"; s.frequency.setValueAtTime(p.f, t);
+    if(p.f2) s.frequency.exponentialRampToValueAtTime(p.f2, t+(p.glide||a+d));
+    sfxEnv(g, t, a, d, p.v||0.3); s.connect(g); g.connect(o); s.start(t); s.stop(t+a+d+0.05);
+  }
+  function sfxNz(c, o, t, p){
+    var s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), a = p.a||0.002, d = p.d||0.1;
+    s.buffer = sfxBus.noise; fl.type = p.type||"bandpass"; fl.frequency.value = p.f||1000; fl.frequency.setValueAtTime(p.f||1000, t);
+    if(p.f2) fl.frequency.exponentialRampToValueAtTime(p.f2, t+a+d);
+    fl.Q.value = p.q||1; sfxEnv(g, t, a, d, p.v||0.3);
+    s.connect(fl); fl.connect(g); g.connect(o); s.start(t, Math.random()*1.5); s.stop(t+a+d+0.05);
+  }
+  function sfxWob(c, o, t, p){   // a tone with vibrato: slide whistle, springs
+    var s = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain(), d = p.d||0.3;
+    s.type = p.type||"sine"; s.frequency.setValueAtTime(p.f, t);
+    if(p.f2) s.frequency.exponentialRampToValueAtTime(p.f2, t+(p.glide||d));
+    l.frequency.value = p.rate||12; lg.gain.setValueAtTime(p.f*(p.depth||0.03), t);
+    if(p.settle) lg.gain.exponentialRampToValueAtTime(p.f*0.002, t+d);
+    l.connect(lg); lg.connect(s.frequency); sfxEnv(g, t, p.a||0.005, d, p.v||0.2); s.connect(g); g.connect(o);
+    s.start(t); l.start(t); s.stop(t+d+0.05); l.stop(t+d+0.05);
+  }
+  function sfxVoice(c, o, t, p){   // a tiny cartoon vowel: a buzzy tone through two moving formant filters
+    var s = c.createOscillator(), g = c.createGain(), d = p.d||0.15;
+    s.type = "sawtooth"; s.frequency.setValueAtTime(p.f, t); s.frequency.exponentialRampToValueAtTime(p.f2||p.f, t+d);
+    sfxEnv(g, t, 0.012, d, p.v||0.5);
+    [[p.F1, p.F1b, 7], [p.F2, p.F2b, 9]].forEach(function(fm){
+      var bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = fm[2]; bp.frequency.value = fm[0];
+      bp.frequency.setValueAtTime(fm[0], t); bp.frequency.linearRampToValueAtTime(fm[1]||fm[0], t+d); s.connect(bp); bp.connect(g);
+    });
+    g.connect(o); s.start(t); s.stop(t+d+0.05);
+  }
+  function sfxLowpass(c, o, f){ var x = c.createBiquadFilter(); x.type = "lowpass"; x.frequency.value = f; x.connect(o); return x; }
+  function sfxChime(c, o, t, f, v, d){ d = d||1; v = v||0.2;
+    sfxTone(c, o, t, { f:f, v:v, d:d }); sfxTone(c, o, t, { f:f*2, v:v*0.22, d:d*0.5 }); sfxTone(c, o, t, { f:f*3.01, v:v*0.08, d:d*0.3 });
+    sfxNz(c, o, t, { type:"highpass", f:6000, d:0.012, v:v*0.25 }); }
+  function sfxMarimba(c, o, t, f, v){ v = v||0.25;
+    sfxTone(c, o, t, { f:f, v:v, d:0.38 }); sfxTone(c, o, t, { f:f*3.93, v:v*0.22, d:0.07 }); sfxNz(c, o, t, { f:f*2, q:3, d:0.012, v:v*0.3 }); }
+  function sfxMetal(c, o, t, f, v){
+    [[1,1,0.55],[1.47,0.6,0.42],[2.09,0.45,0.3],[2.56,0.35,0.22],[3.22,0.25,0.16],[4.1,0.18,0.12]].forEach(function(p){
+      sfxTone(c, o, t, { f:f*p[0]*(1+(Math.random()-0.5)*0.006), v:v*p[1], d:p[2] }); });
+    sfxNz(c, o, t, { type:"highpass", f:5000, d:0.012, v:v*0.6 }); }
+  function sfxEp(c, o, t, f, v, d){ d = d||1.5;   // a soft electric piano (FM)
+    var car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), g = c.createGain();
+    car.frequency.value = f; mod.frequency.value = f;
+    mg.gain.setValueAtTime(f*2.2, t); mg.gain.exponentialRampToValueAtTime(f*0.04, t+0.7);
+    mod.connect(mg); mg.connect(car.frequency); sfxEnv(g, t, 0.006, d, v); car.connect(g); g.connect(o);
+    car.start(t); mod.start(t); car.stop(t+d+0.1); mod.stop(t+d+0.1); }
+  function sfxSparkle(c, o, t, n, v){ for(var i=0;i<n;i++) sfxTone(c, o, t+Math.random()*0.35, { f:3000+Math.random()*3500, v:v*(0.5+Math.random()*0.5), d:0.05+Math.random()*0.05 }); }
+  function sfxSlap(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { f:2200, q:0.9, d:0.05, v:0.6*k }); sfxNz(c, o, t, { type:"lowpass", f:350, d:0.07, v:0.45*k }); sfxTone(c, o, t, { f:160, f2:90, d:0.07, v:0.35*k }); }
+  function sfxThud(c, o, t, k){ k = k||1;
+    sfxTone(c, o, t, { f:95, f2:48, d:0.28, v:0.55*k }); sfxNz(c, o, t, { type:"lowpass", f:500, f2:120, a:0.004, d:0.2, v:0.5*k }); }
+  function sfxFwump(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { type:"lowpass", f:700, f2:180, a:0.012, d:0.28, v:0.45*k }); sfxTone(c, o, t, { f:120, f2:70, d:0.2, v:0.25*k }); }
+  function sfxClink(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { type:"highpass", f:4500, d:0.01, v:0.15*k }); sfxMetal(c, o, t, 2350, 0.18*k); sfxMetal(c, o, t+0.075, 2620, 0.09*k); }
+  function sfxTok(c, o, t, f, k){ k = k||1;
+    sfxTone(c, o, t, { f:f, f2:f*0.9, d:0.1, v:0.35*k }); sfxTone(c, o, t, { f:f*3.9, d:0.03, v:0.07*k }); sfxNz(c, o, t, { f:2500, q:2, d:0.008, v:0.2*k }); }
+  function sfxBlock(c, o, t, f, k){ k = k||1; f = f||150;
+    sfxTone(c, o, t, { f:f, f2:f*0.7, d:0.12, v:0.45*k }); sfxNz(c, o, t, { type:"lowpass", f:1500, d:0.04, v:0.35*k }); sfxNz(c, o, t, { f:3200, q:2, d:0.006, v:0.15*k }); }
+  function sfxPuff(c, o, t, k){ k = k||1;
+    sfxNz(c, o, t, { f:600, f2:2600, q:0.6, a:0.05, d:0.45, v:0.4*k }); sfxNz(c, o, t+0.03, { type:"highpass", f:5000, a:0.03, d:0.3, v:0.07*k }); }
+  function sfxClap(c, o, t, k){ k = k||1;
+    [0, 0.008, 0.017].forEach(function(dt){ sfxNz(c, o, t+dt, { f:1300, q:1.2, d:0.02, v:0.35*k }); }); sfxNz(c, o, t+0.02, { f:1300, q:1, d:0.09, v:0.2*k }); }
+  function sfxBoing(c, o, t, k){ k = k||1;
+    sfxWob(c, o, t, { f:230, f2:420, glide:0.05, d:0.45, rate:17, depth:0.22, settle:true, v:0.28*k }); sfxTone(c, o, t, { f:110, f2:70, d:0.1, v:0.25*k }); }
+  function sfxChord(c, o, t, notes, v, d, strum){ notes.forEach(function(m, i){ sfxEp(c, o, t+i*(strum||0), sfxMidi(m), v, d); }); }
+  // -- the sounds (lab card ids). Change-pending picks are marked "pick:" with the lab's other options --
+  var SFX = {
+    // logging
+    send:function(c, o, t){ sfxSlap(c, o, t); sfxChime(c, o, t+0.04, sfxMidi(84), 0.22, 0.8); sfxChime(c, o, t+0.12, sfxMidi(91), 0.25, 1); },
+    flash:function(c, o, t){ sfxSlap(c, o, t); [84, 88, 91, 96].forEach(function(m, i){ sfxChime(c, o, t+0.04+i*0.06, sfxMidi(m), 0.2, 0.9); }); sfxSparkle(c, o, t+0.25, 6, 0.05); },
+    fall:function(c, o, t){   // pick: "Fall: oof!" (lab also has pad bounce, slide whistle)
+      sfxVoice(c, o, t, { f:240, f2:160, d:0.2, v:1.6, F1:650, F1b:520, F2:1050, F2b:900 }); sfxThud(c, o, t+0.05, 0.7); sfxPuff(c, o, t+0.08, 0.4); },
+    undo:function(c, o, t){ sfxTone(c, o, t, { type:"triangle", f:1400, f2:1000, d:0.1, v:0.3 }); },
+    start:function(c, o, t){ [84, 91, 96].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.09, sfxMidi(m), 0.22); }); },
+    finish:function(c, o, t){ sfxChord(c, o, t, [65, 69, 72, 76], 0.09, 2.2, 0.03); sfxChime(c, o, t+0.15, sfxMidi(96), 0.12, 1.4); },
+    // celebrations
+    level:function(c, o, t){ sfxChord(c, o, t, [72, 76, 79], 0.09, 1.6); [84, 88, 91, 96].forEach(function(m, i){ sfxChime(c, o, t+0.05+i*0.06, sfxMidi(m), 0.2, 0.9); }); sfxChime(c, o, t+0.35, sfxMidi(100), 0.15, 1.4); sfxSparkle(c, o, t+0.4, 8, 0.05); },
+    badge:function(c, o, t){ sfxClink(c, o, t); sfxChime(c, o, t+0.1, sfxMidi(91), 0.22, 1.2); sfxSparkle(c, o, t+0.15, 5, 0.05); },
+    unlock:function(c, o, t){ sfxFwump(c, o, t, 0.45); sfxClink(c, o, t+0.08, 0.6); [86, 91, 98].forEach(function(m, i){ sfxChime(c, o, t+0.18+i*0.09, sfxMidi(m), 0.13, 1); }); },
+    wallhold:function(c, o, t){ sfxChime(c, o, t, sfxMidi(86), 0.2, 0.9); sfxChime(c, o, t+0.1, sfxMidi(93), 0.22, 1.2); sfxSparkle(c, o, t+0.15, 4, 0.04); },
+    ledge:function(c, o, t){ sfxChord(c, o, t, [65, 69, 72], 0.07, 1.8); [84, 88, 91, 96, 100].forEach(function(m, i){ sfxChime(c, o, t+0.05+i*0.07, sfxMidi(m), 0.2, 1); });
+      for(var i=0;i<10;i++) sfxNz(c, o, t+0.4+Math.random()*0.6, { f:1500+Math.random()*2500, q:4, d:0.04, v:0.12 }); sfxSparkle(c, o, t+0.4, 10, 0.05); },
+    // Home and Customize
+    pick:function(c, o, t){ sfxTone(c, o, t, { f:320, f2:640, d:0.12, v:0.3 }); sfxNz(c, o, t, { type:"highpass", f:3000, d:0.02, v:0.15 }); },
+    drop:function(c, o, t){ sfxFwump(c, o, t); },
+    grab:function(c, o, t, step){ sfxSlap(c, o, t, 0.5); sfxMarimba(c, o, t+0.01, sfxPent(step), 0.14); },   // pick: "Grab: musical" (also crisp, chalky)
+    chalk:function(c, o, t){ sfxClap(c, o, t, 0.8); sfxClap(c, o, t+0.16, 0.9); sfxPuff(c, o, t+0.2, 0.8); },   // pick: "Chalk: clap and puff" (also pat pat poof, big cloud)
+    equip:function(c, o, t){ sfxNz(c, o, t, { f:900, f2:3200, q:0.8, a:0.05, d:0.16, v:0.25 }); sfxMetal(c, o, t+0.15, 2900, 0.08); },
+    decor:function(c, o, t){ sfxTok(c, o, t, 300); },
+    // games
+    latch:function(c, o, t, step){ sfxSlap(c, o, t, 0.8); sfxMarimba(c, o, t+0.02, sfxPent(step), 0.25); },
+    dynodrop:function(c, o, t){ sfxBoing(c, o, t, 0.8); },   // pick: "Dyno drop: boing" (also whistle, whoops)
+    routetap:function(c, o, t, step){ sfxMarimba(c, o, t, sfxPent(step), 0.28); },
+    routedone:function(c, o, t){ [84, 88, 91, 96].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.07, sfxMidi(m), 0.16); }); sfxSparkle(c, o, t+0.25, 4, 0.04); },
+    routewrong:function(c, o, t){ sfxTok(c, o, t, 190); },
+    stack:function(c, o, t){ sfxBlock(c, o, t); },
+    perfect:function(c, o, t, step){ sfxBlock(c, o, t); sfxChime(c, o, t+0.02, sfxPent(6+Math.min(step||0, 3)), 0.18, 0.8); },
+    topple:function(c, o, t){ [150, 125, 100].forEach(function(f, i){ sfxBlock(c, o, t+[0, 0.12, 0.26][i], f, 0.5); }); sfxNz(c, o, t, { f:1800, f2:400, d:0.4, v:0.15 }); },
+    runhit:function(c, o, t, step){ sfxSlap(c, o, t, 0.7); sfxMarimba(c, o, t, sfxPent(step), 0.18); },
+    slip:function(c, o, t){ sfxNz(c, o, t, { f:1600, f2:300, q:1.5, a:0.01, d:0.22, v:0.3 }); sfxTone(c, o, t, { f:220, f2:150, d:0.15, v:0.12 }); },
+    best:function(c, o, t){ [84, 88, 91].forEach(function(m, i){ sfxMarimba(c, o, t+i*0.08, sfxMidi(m), 0.22); }); sfxChord(c, o, t+0.26, [72, 76, 79, 84], 0.07, 1.2); sfxChime(c, o, t+0.26, sfxMidi(96), 0.15, 1.1); sfxSparkle(c, o, t+0.3, 6, 0.04); },
+    // timer (same pitches as the old beeps: work 880, rest 440, 3-2-1 660, skip 520)
+    t_work:function(c, o, t){ sfxChime(c, o, t, 880, 0.3, 1.1); sfxMetal(c, o, t, 1760, 0.04); },
+    t_rest:function(c, o, t){ sfxMetal(c, sfxLowpass(c, o, 1800), t, 220, 0.25); sfxChime(c, o, t, 440, 0.2, 1.6); },   // pick: "Rest: soft gong" (also bells down, wood double)
+    t_count:function(c, o, t){ sfxTok(c, o, t, 660, 0.6); },
+    t_skip:function(c, o, t){ sfxTok(c, o, t, 520, 0.35); }
+  };
+  // While the audio clock is stopped (no tap yet, or the phone suspended it) currentTime stands still, so anything scheduled would
+  // pile up and play all at once later. Wait instead, and play only what is still fresh when the clock starts: the tap that woke it.
+  var SFX_FRESH_MS = 400, sfxWaiting = [];
+  function sfxWhenRunning(c, fn){
+    if(c.state==="running") return fn();
+    sfxWaiting.push({ at:Date.now(), fn:fn }); if(sfxWaiting.length>8) sfxWaiting.shift();
+    c.onstatechange = function(){
+      if(c.state!=="running") return;
+      var now = Date.now(), list = sfxWaiting; sfxWaiting = [];
+      list.forEach(function(w){ if(now-w.at<=SFX_FRESH_MS) w.fn(); });
+    };
+    return true;
+  }
+  function sfxPlay(group, level, id, step){   // true = played, or waiting for the audio clock to start
+    var fn = SFX[id]; if(!fn) return false;
+    var b = sfxOut(); if(!b) return false;
+    return sfxWhenRunning(b.c, function(){
+      var o = sfxGroupOut(group, level); if(!o) return false;
+      try{ fn(b.c, o, b.c.currentTime+0.01, step||0); sfxPlayed++; sfxLastId = id; sfxHist.push(id); if(sfxHist.length>20) sfxHist.shift(); return true; }catch(e){ return false; }
+    });
+  }
+  function timerQuietNow(now, lead){   // a timer beep just played, or the running timer is about to beep
+    if(now-lastTimerBeepAt<350) return true;
+    return !!(getActiveSession() && timer.running && timerRemainingMs(now)<=(lead||3500));
+  }
+  var sfxLater = [];   // delayed app sounds (the level and badge after a log): checked again when due, dropped when App sounds goes off
+  function sfx(id, step, delayMs){
+    if(state.settings.appSound===false) return false;
+    if(delayMs>0){
+      var h = setTimeout(function(){ sfxLater.splice(sfxLater.indexOf(h), 1); sfx(id, step); }, delayMs);
+      sfxLater.push(h); return true;
+    }
+    if(timerQuietNow(Date.now())) return false;
+    return sfxPlay("app", SFX_LEVEL.app, id, step);
+  }
+  function sfxAppMute(){   // App sounds was just switched off: drop what is waiting and cut what is ringing
+    sfxLater.forEach(clearTimeout); sfxLater = [];
+    var g = sfxBus && sfxBus.groups.app; if(g) g.gain.value = 0;   // the next app sound sets the level again
+  }
+  function timerTone(kind){
+    lastTimerBeepAt = Date.now();
+    var tvol = state.settings.timerVolume;
+    tvol = (typeof tvol==="number" && isFinite(tvol)) ? Math.max(0, Math.min(100, tvol)) : 70;
+    if(tvol<=0) return false;   // 0 is silent and makes no sound at all
+    return sfxPlay("timer", SFX_LEVEL.timer*tvol/70, "t_"+kind);
+  }
+  // -- music: two short generated loops, different every time. Off by default (settings.music). --
+  var MUSIC = {
+    rest:{ bpm:74, voice:"ep", hats:true, mel:0.32, chords:[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]] },   // "Rest loop": Play
+    chalk:{ bpm:96, voice:"mar", hats:false, mel:0.45, chords:[[48,55,64],[45,52,60],[41,48,57],[43,50,59]] }            // "Chalk-up": Customize
+  };
+  var MUSIC_MEL = [72, 74, 76, 79, 81, 84, 86, 88];
+  var music = null;
+  function musicSteps(c, o, s, from, to, t0, st){
+    var e8 = 60/s.bpm/2;
+    for(var k=from; k<to; k++){
+      var t = t0+k*e8+(k%2 ? e8*0.16 : 0), ch = s.chords[Math.floor(k/8) % s.chords.length];
+      if(k%8===0){
+        if(s.voice==="ep") sfxChord(c, o, t, ch, 0.045, e8*8, 0.025);
+        else ch.forEach(function(m, i){ sfxMarimba(c, o, t+i*0.02, sfxMidi(m+12), 0.07); });
+        sfxTone(c, o, t, { f:sfxMidi(ch[0]-12), d:e8*3.5, v:0.14, a:0.02 });
+      }
+      if(s.voice==="mar" && k%8===4) ch.forEach(function(m){ sfxMarimba(c, o, t, sfxMidi(m+12), 0.05); });
+      if(s.hats && k%2) sfxNz(c, o, t, { type:"highpass", f:7000, d:0.03, v:0.03 });
+      if(s.voice==="mar" && k%4===2) sfxTok(c, o, t, 1200, 0.25);
+      if(Math.random()<s.mel){
+        st.i = Math.max(0, Math.min(MUSIC_MEL.length-1, st.i+[-2,-1,1,2][Math.floor(Math.random()*4)]));
+        if(s.voice==="ep") sfxEp(c, o, t, sfxMidi(MUSIC_MEL[st.i]), 0.035, e8*3); else sfxMarimba(c, o, t, sfxMidi(MUSIC_MEL[st.i]+12), 0.06);
+      }
+    }
+  }
+  function musicWanted(){
+    if(!state.settings.music || document.hidden) return null;
+    var gmO = document.getElementById("gamesOverlay"), cuO = document.getElementById("customizeOverlay");
+    if(gmO && !gmO.hidden && !gmO.classList.contains("gm-closing")) return "rest";
+    if(cuO && !cuO.hidden) return "chalk";
+    return null;
+  }
+  function musicStop(){
+    if(!music) return;
+    var m = music; music = null; clearInterval(m.timer);
+    try{ var t = m.c.currentTime; m.bus.gain.cancelScheduledValues(t); m.bus.gain.setValueAtTime(m.bus.gain.value, t); m.bus.gain.linearRampToValueAtTime(0, t+0.4); }catch(e){}
+    setTimeout(function(){ try{ m.bus.disconnect(); }catch(e){} }, 600);
+  }
+  // Which eighth notes to schedule now: every one that starts inside the 250 ms lookahead. After a stall, the missed ones are skipped.
+  function musicDue(k, now, t0, e8){
+    var from = Math.max(k, Math.ceil((now-t0)/e8));
+    return { from:from, to:Math.max(from, Math.floor((now+0.25-t0)/e8)+1) };
+  }
+  function musicStart(id){
+    var b = sfxOut(); if(!b) return;
+    var c = b.c, s = MUSIC[id], bus = c.createGain(), lp = sfxLowpass(c, b.dry, 2800);
+    bus.gain.value = 0; bus.gain.setValueAtTime(0, c.currentTime); bus.connect(lp);
+    var m = { id:id, c:c, bus:bus, k:0, t0:c.currentTime+0.1, st:{ i:3 }, level:-1 }, e8 = 60/s.bpm/2;
+    m.timer = setInterval(function(){
+      if(musicWanted()!==m.id){ musicSync(); return; }
+      var want = timerQuietNow(Date.now(), 4500) ? 0.02 : SFX_LEVEL.music;   // duck under the timer's beeps
+      if(want!==m.level){ m.level = want; bus.gain.setTargetAtTime(want, c.currentTime, want<0.05 ? 0.08 : 0.6); }
+      if(c.state!=="running") return;
+      var due = musicDue(m.k, c.currentTime, m.t0, e8);
+      if(due.to>due.from){ try{ musicSteps(c, bus, s, due.from, due.to, m.t0, m.st); }catch(e){} }
+      m.k = due.to;
+    }, 60);
+    music = m;
+  }
+  function musicSync(){
+    var want = musicWanted();
+    if(music && music.id===want) return;
+    musicStop();
+    if(want) musicStart(want);
+  }
+  document.addEventListener("visibilitychange", function(){ musicSync(); });
+  /* ==== SOUNDS END ==== */
 
   // Timer-only vibrate and voice. The games and celebrations keep using buzz() directly.
   function timerBuzz(pattern){ if(state.settings.timerVibrate !== false) buzz(pattern); }
@@ -4074,6 +4655,12 @@
   }
   function setNumOf(tag){ var m = /SET (\d+)\/\d+(?! DONE)/.exec(tag||""); return m && !/DONE/.test(tag) ? +m[1] : 0; }
   function phaseWord(label){ label = String(label||""); return label.charAt(0).toUpperCase()+label.slice(1).toLowerCase(); }
+  // The bell always means "work starts" and the gong "work is over", so the cue follows the phase that comes NEXT (work can follow
+  // work when the rest between reps is 0). After the last phase there is no next: a work phase ends on the gong, a lone rest on the bell.
+  function timerPhaseCue(ended, next){
+    var kind = next ? next.kind : (ended.kind==="work" ? "rest" : "work");
+    timerTone(kind); timerBuzz(kind==="rest" ? [40,60,40] : 120);
+  }
   // Walk through every phase boundary that has already passed. Only a boundary crossed within
   // the last second gets its beep — catching up after the screen was off shouldn't fire a burst
   // of stale beeps. Returns whether the phase changed.
@@ -4084,7 +4671,7 @@
       var fresh = now - timer.phaseEndsAt < 1000;
       if(timer.program){
         var ended = timer.program[timer.pIndex];
-        if(fresh){ if(ended.kind==="work"){ beep(880,220,0.1); timerBuzz([40,60,40]); } else { beep(440,220,0.1); timerBuzz(120); } }
+        if(fresh) timerPhaseCue(ended, timer.program[timer.pIndex+1]);
         if(ended.kind==="work"){ timer.round += 1; setLogOfferWork(ended, timer.programMeta, now, timer.phaseEndsAt); }
         else if(timer.pIndex >= timer.program.length-1) setLogDismiss(); // program over on a rest: an older offer goes with it
         changed = true;
@@ -4102,8 +4689,8 @@
         timer.phaseEndsAt += timer.program[timer.pIndex].ms;
         continue;
       }
-      if(timer.phase==="work"){ timer.round += 1; if(fresh){ beep(880,220,0.1); timerBuzz([40,60,40]); } }
-      else if(fresh){ beep(440,220,0.1); timerBuzz(120); }
+      if(timer.phase==="work"){ timer.round += 1; if(fresh){ timerTone("rest"); timerBuzz([40,60,40]); } }
+      else if(fresh){ timerTone("work"); timerBuzz(120); }
       if(fresh) timerSpeak(timer.phase==="work" ? "Rest" : "Work");
       timer.phase = timer.phase==="work" ? "rest" : "work";
       timer.phaseEndsAt += phaseDurationMs(timer.phase);
@@ -4142,7 +4729,7 @@
     }
     timer.pIndex = to; timer.phase = prog[to].kind; timer.round = workPhasesBefore(to); timer.extraMs = 0;
     if(timer.running) timer.phaseEndsAt = now + prog[to].ms; else timer.remainingMs = prog[to].ms;
-    beep(520, 80, 0.05);
+    timerTone("skip");
     persistTimer(); renderTimer();
   }
   function timerAddMs(ms){
@@ -4185,7 +4772,7 @@
     timer.phaseEndsAt = timer.running ? t.phaseEndsAt : null;
     if(timer.running){
       if(syncTimer(Date.now())) persistTimer();
-      startTimerTicking();
+      if(timer.running) startTimerTicking();   // the program may have ended while the app was closed
     }
   }
 
@@ -4232,7 +4819,7 @@
     var phaseChanged = syncTimer(now);
     var secs = Math.ceil(timerRemainingMs(now)/1000);
     if(phaseChanged) persistTimer();
-    else if(timer.running && secs!==timer.lastShownSec && secs>=1 && secs<=3){ beep(660,90,0.06); timerSpeak(String(secs)); }
+    else if(timer.running && secs!==timer.lastShownSec && secs>=1 && secs<=3){ timerTone("count"); timerSpeak(String(secs)); }
     if(phaseChanged || secs!==timer.lastShownSec) renderTimer();
   }
   function fmtClock(sec){
@@ -4717,6 +5304,9 @@
 
     buddyReact(result==="fall" ? "sheepish" : (outcome.leveledUpTo ? "surprised" : "stoked"));
     buzz(outcome.leveledUpTo ? [30,70,30,70,60] : (result==="fall" ? 10 : 18));
+    sfx(result==="flash" ? "flash" : result==="fall" ? "fall" : "send");
+    if(outcome.leveledUpTo) sfx("level", 0, 450);
+    if(outcome.newlyUnlocked.length) sfx("badge", 0, outcome.leveledUpTo ? 1500 : 600);
 
     if(session.workout){ workoutOnLog(session, attempt); render(); }
     showComposer(attempt);
@@ -4780,7 +5370,7 @@
   function showNextCelebration(){
     var c = celebrations.shift();
     if(!c){ celebrationOpen = false; return; }
-    celebrationOpen = true; buzz([30,50,60]);
+    celebrationOpen = true; buzz([30,50,60]); if(c.sound) sfx(c.sound);
     var cleanup = null;
     var box = document.createElement("div"); box.className = "cel-sheet";
     box.innerHTML = '<div class="cel-card" role="dialog" aria-modal="true" aria-label="'+escapeHtml(c.title)+'">'
@@ -4818,7 +5408,7 @@
     return CHARACTER_STAGES.some(function(s){ return s.minLevel===n; }) || ENVIRONMENTS.some(function(e){ return e.minLevel===n; });
   }
   function celebrateRoom(env){
-    celebrate({ kicker:"New gym unlocked", title:env.name, tag:state.level>=env.minLevel ? "Gym · Level "+env.minLevel : "Gym · Wall reward", stand:false,
+    celebrate({ sound:"unlock", kicker:"New gym unlocked", title:env.name, tag:state.level>=env.minLevel ? "Gym · Level "+env.minLevel : "Gym · Wall reward", stand:false,
       pic:'<img class="cel-photo" src="'+env.thumb+'" alt="">',
       text:"Your climber can train here now, and it brings five decorations of its own.", primary:"Take a look", secondary:"Not now",
       onPrimary:function(){ state.character.selectedEnvironmentId = env.id; saveState(); renderCharacterCard(); } });
@@ -4826,7 +5416,7 @@
   function celebrateGear(stage){
     var last = stage.props[stage.props.length-1];
     var pics = { pad:IMG.gear.crashPadUnfolded, holds:IMG.wall.r2_hold_yellow, plant:IMG.gear.pottedPlant, lights:IMG.wall.r2_lights };
-    celebrate({ kicker:"Level "+stage.minLevel+" reached", title:stage.gear.charAt(0).toUpperCase()+stage.gear.slice(1), tag:"New gear", stand:true,
+    celebrate({ sound:"unlock", kicker:"Level "+stage.minLevel+" reached", title:stage.gear.charAt(0).toUpperCase()+stage.gear.slice(1), tag:"New gear", stand:true,
       pic:'<img class="cel-item" src="'+(pics[last]||pics.pad)+'" alt="">',
       text:"It's set up in your room now.", primary:"Nice" });
   }
@@ -4856,10 +5446,12 @@
     resetTimer();
     updateWakeLock();
     switchView("session");
+    sfx("start");
   }
   function finishSession(){
     var s = getActiveSession();
     if(!s) return;
+    sfx("finish");
     flushPendingSaves();
     pauseTimer();
     setLogDismiss();
@@ -5451,7 +6043,7 @@
     }
     return out;
   }
-  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz }; // dev/tests.html only
+  if(window.__cruxTest) window.__cruxSound = { beep:beep, ensureAudio:ensureAudio, buzz:timerBuzz, sfx:sfx, timerTone:timerTone, played:function(){ return sfxPlayed; }, last:function(){ return sfxLastId; }, hist:function(){ return sfxHist.slice(); }, ids:function(){ return Object.keys(SFX); }, music:function(){ return music ? music.id : null; }, musicDue:musicDue, whenRunning:sfxWhenRunning, ticking:function(){ return !!timerTickId; } }; // dev/tests.html only
   if(window.__cruxTest) window.__cruxTimer = { compile:compileTimerConfig, norm:normTimerConfig, skip:timerSkip, add:timerAddMs, get:function(){ return timer; }, load:loadTimerProgram, next:timerNextText, counters:timerCounters, saved:function(){ return state.customTimers; } }; // dev/tests.html only
   function restProgram(sec, tag){ return [{ kind:"rest", label:"REST", ms:sec*1000, tag:tag||"" }]; }
 
@@ -6227,7 +6819,7 @@
     render();
     clearTimeout(buddyTimer); buddyTimer = null;
     setBuddy("logBuddy", "focused");
-    buzz(8);
+    buzz(8); sfx("undo");
     showToast("Removed");
   }
 
@@ -6519,9 +7111,9 @@
       cl_chalk: asset("mascot/climber/default/climb/climb-chalk-up.png", "812ef9e49ac1541e71982f508aaf5c1f"),
       // Home climb in-between frames (default colours only; blob ids empty until Claude uploads them, rule 2)
       // Home polish: the two-hand hang (hangboard, rungs, rings). Default colours and no outfit only, like the mid frames; blob id empty until Claude uploads it.
-      cl_hang_two: asset("mascot/climber/default/climb/climb-hang-two.png"),
-      cl_mid_r2: asset("mascot/climber/default/climb/climb-mid-reach-right-v2.png"),
-      cl_mid_l2: asset("mascot/climber/default/climb/climb-mid-reach-left-v2.png"),
+      cl_hang_two: asset("mascot/climber/default/climb/climb-hang-two.png", "f30f299605f2d2af557b35bde57fc3f9"),
+      cl_mid_r2: asset("mascot/climber/default/climb/climb-mid-reach-right-v2.png", "8f9147b2c28eb0e82a16a74dd4e665e7"),
+      cl_mid_l2: asset("mascot/climber/default/climb/climb-mid-reach-left-v2.png", "60c29addefa5ee5631c61d8deb4687d3"),
       cl_sit_look: asset("mascot/climber/default/sit/ledge-sit-look.png", "d3d70eb4a651ac9ac3529b091ce65d46"),
       cl_rest: asset("mascot/climber/default/rest/rest-day.png", "b2094ad56215a3bc50ea204099d40a4f"),
       moves: {
@@ -7221,7 +7813,7 @@
       var envId = selectedEnvironment().id;
       var byEnv = state.character.decorPositionsByEnv || (state.character.decorPositionsByEnv = {});
       var positions = byEnv[envId] || (byEnv[envId] = {});
-      positions[el.getAttribute("data-decor-id")] = { x:x, y:y };
+      positions[el.getAttribute("data-decor-id")] = { x:x, y:y }; sfx("decor");
       saveState();
     }
   });
@@ -8047,7 +8639,7 @@
             later(function(){
               show(IMG.wall.cl_pull); shadow.style.opacity = "0";
               var tp = performance.now(), landed = false;
-              function land(){ if(landed) return; landed = true; perchFinishRun(); }
+              function land(){ if(landed) return; landed = true; perchFinishRun(); sfx("drop"); }
               later(land, PULL + 250); // animation frames pause in the background, so a timer makes sure the pull always finishes
               run.phase = function(now){ if(landed) return;
                 var u = Math.min(1, (now-tp)/PULL), e = u<0.5 ? 2*u*u : 1 - Math.pow(-2*u+2, 2)/2;
@@ -8114,7 +8706,7 @@
     g.state = "armed"; g.targets = perchTargets(selectedEnvironment().id, perchSceneBox());
     perchPreload(function(){});
     if(!g.climb) document.getElementById("characterBody").style.transform = "translateY(-"+Math.round((document.getElementById("characterWander").offsetHeight||0)*0.02)+"px)"; // a small lift: picked up
-    buzz(12);
+    buzz(12); sfx("pick");
     perchAim();
   }
   function perchAbort(){
@@ -8463,7 +9055,7 @@
     if(c.restTimer){ clearTimeout(c.restTimer); c.restTimer = 0; climbTimerCount--; }
     if(prefersReducedMotion) return;
     climbTimerCount++;
-    c.restTimer = setTimeout(function(){ c.restTimer = 0; climbTimerCount--; if(homeClimb===c && c.mode==="wall" && !c.busy && !c.dragging) climbShowChalk(c); }, CLIMB_REST_MS);
+    c.restTimer = setTimeout(function(){ c.restTimer = 0; climbTimerCount--; if(homeClimb===c && c.mode==="wall" && !c.busy && !c.dragging){ climbShowChalk(c); sfx("chalk"); } }, CLIMB_REST_MS);
   }
   function climbShowStance(c, i){
     climbDisarmRest(c); c.mode = "wall"; c.idx = i; c.desired = i; c.goal = null; c.f = 0; c.busy = false; c.loadT0 = 0;
@@ -8483,8 +9075,8 @@
   function climbCanMove(c, dir){ return c.idx+dir>=0 && c.idx+dir<c.R.n; }
   function climbDrift(c, i, dir, pin){ if(!window.__cruxTest) return; climbDriftMax = Math.max(climbDriftMax, climbDist(climbDom(climbPinAnchor(c, i, dir)), pin)); }
   function climbStepTo(c, dir, p0){
-    c.busy = true; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
-    function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); climbPump(c); }
+    c.busy = true; c.to = c.idx+dir; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
+    function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); sfx("grab", c.idx); climbPump(c); }
     if(prefersReducedMotion){ landed(); return; }               // no swing: the new stance is placed directly
     climbAnim(c, CLIMB_TWEEN_MS*(1 - p0*0.5), function(t){ var p = p0 + (1-p0)*t; climbDraw(climbPreviewSpec(c, i, dir, p)); climbDrift(c, i, dir, pin); }, landed);
   }
@@ -8513,8 +9105,8 @@
     var dirR = c.f>0 ? 1 : -1;
     if(Math.abs(c.f)>=0.5 && climbCanMove(c, dirR)){ var p0r = Math.abs(c.f); c.desired = c.idx+dirR; c.f = 0; climbStepTo(c, dirR, p0r); return; }
     if(!prefersReducedMotion && Math.abs(c.f)>CLIMB_PREVIEW_MIN && climbCanMove(c, dirR)){ // spring back
-      c.busy = true; var from = Math.abs(c.f), i = c.idx;
-      climbAnim(c, 100, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c); });
+      c.busy = true; c.to = c.idx; var from = Math.abs(c.f), i = c.idx;
+      climbAnim(c, 100, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); if(!c.dragging) climbArmRest(c); });
       return;
     }
     c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c);
@@ -8551,7 +9143,7 @@
     var from = climbScr(cur, [bb0.cx, bb0.cy]), maxX = Math.max(0, (g.W - 2*g.vis.x/100*g.W)/2 - g.boxW/2 - 6);
     var x1 = climbClamp(from[0], g.W/2 - maxX, g.W/2 + maxX), bb = CLIMB_A.J2.bb, shadow = document.getElementById("characterShadow");
     function land(){
-      if(c.landed) return; c.landed = true;
+      if(c.landed) return; c.landed = true; sfx("drop");
       if(prefersReducedMotion){ climbEnd(x1); return; }
       shadow.style.opacity = ""; climbDraw(climbFloorSpec(c, "L1", x1));
       climbLater(c, function(){ climbDraw(climbFloorSpec(c, "L2", x1)); climbLater(c, function(){ climbEnd(x1); }, 110); }, 90);
@@ -8640,7 +9232,7 @@
     return 0;
   }
   function climbDown(e){ // true when a climb drag started
-    var c = homeClimb; if(!c || c.busy) return false;
+    var c = homeClimb; if(!c || (c.busy && c.mode!=="wall")) return false; // a press during a move (about 0.1 s) counts: the move lands, and the press goes on from the hold it lands on (c.to)
     if(c.drag){ // a drag whose pointerup never came (lost capture, backgrounded) is replaced; a live one (same pointer, still captured) is kept
       var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){}
       if(c.drag.id===e.pointerId && cap) return false;
@@ -8650,8 +9242,9 @@
     var xy = climbXY(e); c.samples = [{ t:e.timeStamp, y:xy[1] }];
     if(c.mode==="chalk") climbExitChalk(c);
     if(c.mode!=="wall") return false;
-    climbDisarmRest(c); c.desired = c.idx; c.goal = null; c.pend = null; // a press cancels a climb to a hold that is still going
-    c.drag = { x0:xy[0], y0:xy[1], idx0:c.idx, id:e.pointerId, moved:false }; c.dragging = true; c.f = 0; c.loadT0 = 0;
+    var at = c.busy ? c.to : c.idx;
+    climbDisarmRest(c); c.desired = at; c.goal = null; c.pend = null; // a press cancels a climb to a hold that is still going
+    c.drag = { x0:xy[0], y0:xy[1], idx0:at, id:e.pointerId, moved:false }; c.dragging = true; c.f = 0; c.loadT0 = 0;
     try{ document.getElementById("characterStage").setPointerCapture(e.pointerId); }catch(err){}
     e.preventDefault();
     return true;
@@ -8661,10 +9254,10 @@
      The route is not fixed: the tapped hold is built into it as a stance (`climbPlan` -> `climbSplice`). From the stance he is on, a small search finds the shortest chain of stances (fixed fist spacing, hands alternating, each body
      turned at most CLIMB_PLAN_PASS[].max degrees, soles above the floor, kept inside the board where it can) that goes UP from his fist or DOWN through the hold his low fist is on, and lands the fist on the target's middle. The new
      stances replace the part of the route above (or below) him, the route is extended past the target with default stances, new holds fade in and old ones fade out, and `c.desired` is set: the existing `climbPump` makes the moves one at a time
-     (`CLIMB_STEP_GAP` apart, same swing / mid frames, chalk rest after). Nothing snaps: every stance's low fist is on the previous hold (the pin of each move). A fist already within CLIMB_TOL px of the middle (or of an existing route hold)
+     (`CLIMB_STEP_GAP` apart, same swing / mid frames, chalk rest after). Nothing snaps: every stance's low fist is on the previous hold (the pin of each move). A fist already on the middle (CLIMB_ON px) stays; an existing route hold within CLIMB_TOL px is moved exactly onto it (climbBend) and he
      just goes there. He never dismounts or falls for a wall hold. A hang target that is not on the wall (hangboard, campus rungs, gym rings, the one-fist holds off the board) is a JUMP UP from where he hangs (perchTravel, `fromWall`),
      not a drop to the floor first. A tap that comes while he is mounting or in a move waits (`c.pend`) until he is on a hold. Another tap re-aims; a press or drag, a resize, leaving Home and Arrange cancel it (c.desired = c.idx). Nothing is saved. */
-  var CLIMB_TOL = 4.5, CLIMB_PLAN_MAXN = 7, CLIMB_EXTEND = 3, climbHoldSeq = 0;
+  var CLIMB_TOL = 4.5, CLIMB_ON = 0.5, CLIMB_PLAN_MAXN = 7, CLIMB_EXTEND = 3, climbHoldSeq = 0;
   var CLIMB_PLAN_PASS = [ { set:[-30, -15, 0, 15, 30], max:55 }, { set:[-60, -30, 0, 30, 60], max:80 } ]; // the angles tried for the free stances, and the most any stance may be turned
   function climbOther(k){ return k==="RL" ? "RR" : "RL"; }
   function climbAngDeg(v){ return Math.atan2(v[1], v[0])*180/Math.PI; }
@@ -8724,11 +9317,37 @@
     })(0, A);
     return best;
   }
+  // Route hold j is a few px off the target T: move it exactly onto T and keep the route otherwise. The hold before it (on his side) gives way so both fist spacings stay the same, the holds past it shift along.
+  // The holds his fists are on now never move. False (nothing changed) when there is no room for that, a decoration's own hold would have to move or a sole would go below the floor: the planner finds a way then.
+  function climbBend(c, j, T){
+    var R = c.R, i = c.idx, dir = j>i ? 1 : -1, m = j-dir, a = j-2*dir, L = climbLimits(c.g), k;
+    if(j===i || (dir>0 ? a<i : a>i-1)) return false;
+    var A = R.hold[a], M = R.hold[m], J = R.hold[j], la = climbDist(A, M), lb = climbDist(M, J), dx = T[0]-A[0], dy = T[1]-A[1], D = Math.hypot(dx, dy);
+    if(D < Math.abs(la-lb)+0.01 || D > la+lb-0.01) return false;
+    var ax = (la*la - lb*lb + D*D)/(2*D), h = Math.sqrt(Math.max(0, la*la - ax*ax)), ux = dx/D, uy = dy/D;
+    var Q = [1, -1].map(function(sg){ return [A[0] + ux*ax - uy*sg*h, A[1] + uy*ax + ux*sg*h]; }).sort(function(p, q){ return climbDist(p, M)-climbDist(q, M); })[0];
+    function shift(p){ return [p[0]+T[0]-J[0], p[1]+T[1]-J[1]]; }
+    var hold = R.hold.map(function(p, q){ return q===j ? T : q===m ? Q : (q-j)*dir>0 ? shift(p) : p; }), S = dir<0 ? shift(R.S) : R.S, ths = [];
+    function ang(H, S0, q){ var lo = q>0 ? H[q-1] : S0; return climbAngDeg([H[q][0]-lo[0], H[q][1]-lo[1]]); }
+    for(k=0; k<R.n; k++){
+      ths.push(R.st[k].th + climbNormDeg(ang(hold, S, k) - ang(R.hold, R.S, k)));
+      if(hold[k]===R.hold[k] && ths[k]===R.st[k].th) continue;
+      if((R.st[k].real && k!==j && hold[k]!==R.hold[k]) || !climbPoseCheck(c, L, R.st[k].key, hold[k], ths[k]).floor) return false;
+    }
+    R.st = R.st.map(function(s, q){ return Object.assign({}, s, { th:ths[q], P:hold[q] }, q===j ? { real:true } : null); }); R.hold = hold; R.S = S;
+    climbRefoot(c);
+    return true;
+  }
+  function climbRefoot(c){ // the route changed: its footholds and the holds on screen follow
+    var R = c.R; R.n = R.st.length;
+    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:s.th, s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
+    climbDrawHolds(c, true);
+  }
   // The plan to put his gripping fist on T (scene px) from the stance he is on: { kind: here|route|up|down, idx, ... } or null (nothing found: the caller leaves him where he is).
   function climbPlan(c, T){
     var R = c.R, i = c.idx, C = R.hold[i], L = climbLimits(c.g), j, best = null;
-    if(climbDist(C, T) <= CLIMB_TOL) return { kind:"here", idx:i, c:0 };
-    for(j=0; j<R.n; j++) if(climbDist(R.hold[j], T) <= CLIMB_TOL) return { kind:"route", idx:j, c:0 };
+    if(climbDist(C, T) <= CLIMB_ON) return { kind:"here", idx:i, c:0 };
+    for(j=0; j<R.n; j++) if(climbDist(R.hold[j], T) <= CLIMB_ON || (climbDist(R.hold[j], T) <= CLIMB_TOL && climbBend(c, j, T))) return { kind:"route", idx:j, c:0 };
     var key = R.st[i].key, k1 = climbOther(key), lo = i>0 ? R.hold[i-1] : R.S;
     if(i===0 && climbDist(R.S, T) <= CLIMB_TOL){ var q = climbPoseCheck(c, L, k1, T, climbDefaultLo(c, L, k1, T).th); if(q.floor) return { kind:"down", nodes:[T], keys:[], ths:[], sign:-1, c:5 }; }
     for(var pi=0; pi<CLIMB_PLAN_PASS.length && !best; pi++){
@@ -8775,9 +9394,7 @@
       R.st = mk.concat(above); R.hold = mk.map(function(s){ return s.P; }).concat(aboveH);
       c.idx = mk.length;
     }
-    R.n = R.st.length;
-    R.foot = R.hold.map(function(p, q){ var s = R.st[q], sp = { a:s.a.hi, P:p, th:s.th, s:c.s, mir:false }; return [climbScr(sp, s.a.fa), climbScr(sp, s.a.fb)]; });
-    climbDrawHolds(c, true);
+    climbRefoot(c);
     return idxT;
   }
   function climbWallTarget(t){ // a one-fist hold decoration whose middle is on the board and inside the visible window, and low enough on the wall that his soles stay off the floor
@@ -9397,7 +10014,7 @@
     var r = WALL_REWARDS[i], big = i % WALL_LEDGE===0, conf = "", w = wallInfo(), rest = w.map[w.days[i-1]]==="rest";
     if(big && !prefersReducedMotion){ var cols = ["var(--accent)","var(--flash)","var(--send)","var(--fall)","var(--wl-gold)","var(--wl-purple)"];
       for(var k=0;k<26;k++) conf += '<i style="background:'+cols[k%cols.length]+';--dx:'+Math.round(Math.random()*340-170)+'px;--dy:'+Math.round(Math.random()*260-60)+'px;--r:'+Math.round(Math.random()*700-350)+'deg;animation-delay:'+(Math.random()*0.2).toFixed(2)+'s"></i>'; }
-    buzz(big ? [40,60,40,60,90] : [25,40,45]);
+    buzz(big ? [40,60,40,60,90] : [25,40,45]); sfx(big ? "ledge" : "wallhold");
     wallSheet('<img class="wl-rays" src="'+IMG.wall.rays+'" alt=""><img class="wl-sparkle" src="'+IMG.wall.sparkle+'" alt=""><div class="wl-confetti">'+conf+'</div>'+
       '<div class="wl-kicker">'+(big ? "Ledge "+(i/WALL_LEDGE)+" · hold "+i : "Hold "+i+" unlocked")+'</div>'+
       '<div class="wl-prize'+(r.kind==="gym" ? " gym" : "")+'">'+(r.kind==="gym" ? "" : '<img class="wl-plinth" src="'+IMG.wall.r2_plinth+'" alt="">')+wallPic(r, true)+(rest ? '<span class="wl-restbuddy"><span class="wl-mvbox"><img src="'+climberFrame(IMG.wall.cl_rest)+'" alt=""></span></span>' : "")+'</div>'+
@@ -9668,6 +10285,12 @@
     beep(freq, Math.min(dur||60, 120), Math.min(vol||0.08, 0.12), true); gmBeeps++;
     return true;
   }
+  // SOUNDS: a made-in-code game sound (SFX ids); counts as one beep for the tests, gated exactly like gmBeep
+  function gmSfx(id, step){
+    if(!gmSoundOk()) return false;
+    gmBeeps++; sfxPlay("game", SFX_LEVEL.game, id, step);
+    return true;
+  }
   function gmBuzz(pattern){ if(state.settings.gameSound) buzz(pattern); }       // buzz() already skips reduced motion
 
   // -- pause on hidden (design doc 4.4): the round waits; a tap resumes it with the clock shifted --
@@ -9779,6 +10402,7 @@
     extra = extra || {};
     var rec = recordRound(state.games, id, { score:score, actions:extra.actions, extra:extra.extra });
     if(rec.counted){ state.games = rec.games; saveState(); }
+    if(rec.counted && rec.newBest) gmSfx("best");
     var f = gm && gm.frames;
     gm = null;
     var low = gmRestLow();   // no "Play again" in the last 10 s of rest
@@ -9987,7 +10611,7 @@
         });
         later(flightEnd+DY_LATCH_MS-60, function(){ gmSetSrc(img, f.idle[0]); });
         say(j.clean ? "Latched, clean" : "Latched", t, 900);
-        gmBeep(440+Math.min(g.run, 8)*28, 70, 0.08); gmBuzz(8);
+        gmSfx("latch", g.h); gmBuzz(8);
         gmSay("Latched. Height "+g.h+".");
       } else {
         host.style.transform = "translateY("+(-j.m*DY_PX).toFixed(1)+"px)";
@@ -10002,7 +10626,7 @@
         later(flightEnd+DY_FALL_MS-260, function(){ place(g.h); still(host, "transform", "none"); ensureLedges(); });
         later(flightEnd+DY_FALL_MS-80, function(){ gmSetSrc(img, f.idle[0]); });
         say(DY_LABEL[j.kind], t, 1000);
-        gmBeep(220, 90, 0.05);
+        gmSfx("dynodrop");
         gmSay((j.kind==="short" ? "Short" : "Over")+(h0>0 ? ". Down a ledge, height "+g.h+"." : ". Try again."));
       }
       gmHud(g.peak, "Height "+g.h+" · Best "+Math.max(g.peak, state.games.dyno.best));
@@ -10317,7 +10941,7 @@
         cell.querySelector(".rr-badge").textContent = "";
         cell.classList.remove("rr-pop"); void cell.offsetWidth; cell.classList.add("rr-pop");
         g.step++; pipsTo(g.step);
-        gmBeep(routeTone(g.step), 45, 0.06); gmBuzz(8);
+        gmSfx("routetap", g.step-1); gmBuzz(8);
         if(g.step>=g.N){
           g.score += g.N; g.done++; if(g.N>g.longest) g.longest = g.N;
           var wasMax = g.N===RR_MAX;
@@ -10326,7 +10950,7 @@
           pose(wasMax ? g.frames.flag[0] : g.frames.cheer[0]);
           label(wasMax ? "Top of the wall." : "Nice. Next route.");
           gmHud(g.score, lineText()); gmSay("Route complete. "+g.score+" points.");
-          [440, 554, 659].forEach(function(fq, i){ gmLater(function(){ gmBeep(fq, 80, 0.1); }, i*90); });
+          gmSfx("routedone");
         } else {
           inputLabel(); pose(reachFor(g.route[g.step]));
           gmSay("Good. "+g.step+" of "+g.N+".");
@@ -10340,7 +10964,7 @@
         gmSay("Not that one. Here is the route, next one is shorter.");
         label("Look, that route is gone");
         pose(g.frames.hit);
-        gmBeep(262, 90, 0.05);
+        gmSfx("routewrong");
         var wrong = cell;
         paint(true); wrong.setAttribute("data-state", "wrong"); pipsTo(0); barOn(true);
         gmHud(g.score, lineText());
@@ -10562,6 +11186,7 @@
         g.fallY = ty-SS_BLOCK_H; g.phase = "fall"; g.fallAt = now; g.streak = 0;
         var lost = g.n>0;
         if(lost) loseTier(now);
+        gmSfx("topple");
         say(lost ? "Toppled. Down a block" : "Missed. Next block", false);
         gmSay(lost ? "Toppled. Down one block, "+g.n+" left." : "Missed the tower. Next block.");
         hud(); gmBuzz(14); return;
@@ -10579,10 +11204,9 @@
       if(g.score>g.peak) g.peak = g.score; if(g.n>g.peakN) g.peakN = g.n;
       if(r.perfect){ g.perfects++; g.streak++; } else g.streak = 0;
       hud();
-      gmBeep(110, 70, 0.12);
+      gmSfx(r.perfect ? "perfect" : "stack", g.streak);
       if(r.perfect){
-        var fq = stackStreakFreq(g.streak);
-        gmLater(function(){ if(gm===g) gmBeep(fq, 60, 0.08); }, 75); gmBuzz(8);
+        gmBuzz(8);
         burst(newC, ty-SS_BLOCK_H+SS_BLOCK_H/2, false);
         say(g.streak>=2 ? "Perfect ×"+g.streak : "Perfect", true);
       } else say("Good", false);
@@ -11038,8 +11662,7 @@
     }
     function onHit(i, lane){
       g.peak = g.st.peak; g.bestRun = g.st.bestRun; g.shown[i] = performance.now();
-      var fq = 440+lane*70+Math.min(g.st.streak, 8)*8;
-      gmLater(function(){ if(gm===g){ gmBeep(fq, 50, 0.08); gmBuzz(8); } }, 30);
+      gmLater(function(){ if(gm===g){ gmSfx("runhit", g.st.streak); gmBuzz(8); } }, 30);
       var tok = pose(lane===0 ? g.frames.reachL : lane===2 ? g.frames.reachR : g.frames.pull, 380);
       lean(lane);
       gmLater(function(){ if(gm===g && g.pose===tok) lean(1); }, 200);
@@ -11048,7 +11671,7 @@
     }
     function onSlip(why, noteIdx){
       if(noteIdx!=null && noteIdx>=0) g.shown[noteIdx] = performance.now();
-      gmLater(function(){ if(gm===g) gmBeep(250, 70, 0.05); }, 30);
+      gmLater(function(){ if(gm===g) gmSfx("slip"); }, 30);
       pose(g.frames.hit, 420); lean(1);
       climber.style.setProperty("--ry", "22px");
       gmLater(function(){ if(gm===g) climber.style.setProperty("--ry", "0px"); }, 300);
@@ -11182,6 +11805,7 @@
     renderGamesMenu();
     gamesWatch();
     if(!gmWatchId) gmWatchId = setInterval(gamesWatch, 250);
+    musicSync();
   }
   // Leaving a round by hand keeps what you scored, unless it is paused and never resumed (that records nothing).
   function gmBankRound(){
@@ -11198,6 +11822,7 @@
     var finish = function(){ gmCloseTimer = null; o.classList.remove("gm-closing"); o.hidden = true; gmEl("gmStage").innerHTML = ""; };
     if(now===true || prefersReducedMotion){ finish(); }
     else { o.classList.add("gm-closing"); gmCloseTimer = setTimeout(finish, 110); }
+    musicSync();
     if(gmOpener && gmOpener.focus && gmOpener.isConnected && !gmOpener.hidden){ try{ gmOpener.focus({ preventScroll:true }); }catch(e){} }
     gmOpener = null; gmFromRest = false;
   }
@@ -11512,6 +12137,7 @@
     var slot = btn.getAttribute("data-outfit-slot");
     if(!slot || OUTFIT_SLOTS.indexOf(slot)<0) return;
     state.character.outfit[slot] = btn.getAttribute("data-outfit-item") || null;
+    sfx("equip");
     saveState();
     outfitRefresh();
     renderCustomizeModal();
@@ -11527,6 +12153,7 @@
     var on = state.character.decorations||[];
     var idx = on.indexOf(id);
     if(idx>-1) on.splice(idx,1); else on.push(id);
+    sfx(idx>-1 ? "undo" : "decor");
     state.character.decorations = on;
     saveState();
     renderCharacterCard();
@@ -11657,6 +12284,8 @@
       saveState();
       renderSettingsModal();
       if(key==="timerSetLog") renderTimer();
+      if(key==="music") musicSync();
+      if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
     });
@@ -11668,7 +12297,7 @@
     saveState();
   });
   document.getElementById("timerTestSound").addEventListener("click", function(){
-    beep(880,220,0.1); timerBuzz([40,60,40]); timerSpeak("Work");
+    timerTone("work"); timerBuzz([40,60,40]); timerSpeak("Work");
   });
 
   document.getElementById("startBtn").addEventListener("click", function(){
