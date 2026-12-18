@@ -1434,7 +1434,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   // ---- Head items: the painted beanie (kind "hats") + headlamps (neutral-grey art, colourised at run time; cap/bandana/bucket/beret are parked, see AGENTS.md) ----
-  var HEADLAMP_SKIP = ["climb/climb-pull"]; // owner-approved: the headlamp isn't drawn on the climb-pull frame
+  var HEADLAMP_SKIP = []; // the headlamp has a layer for every frame (climb-pull added 2026-12-18)
   var BEANIE_SKIP = []; // owner-approved 2026-12-17: the painted beanie has all frames (back views use the idle hat moved onto each head)
   var HAT_FRAMES = ["blink/blink-01", "blink/blink-02", "cheer/cheer-1", "cheer/cheer-2", "cheer/cheer-3", "climb/climb-chalk-up", "climb/climb-hang-two", "climb/climb-pull", "climb/climb-reach-left", "climb/climb-reach-right", "idle/idle-01", "idle/idle-02", "idle/idle-03", "idle/idle-04", "jump/jump-01", "jump/jump-02", "jump/jump-03", "land/land-01", "land/land-02", "move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3", "move/move-dance-1", "move/move-dance-2", "move/move-dance-3", "move/move-dance-4", "move/move-fist-pump-1", "move/move-fist-pump-2", "move/move-fist-pump-3", "move/move-wave-1", "move/move-wave-2", "move/move-wave-3", "move/move-wave-4", "rest/rest-day", "sit/ledge-sit-look", "sit/ledge-sit", "step/step-01", "step/step-02", "step/step-03", "summit/summit-flag-1", "summit/summit-flag-2"];
   test("Hats: every head item has its art folder with all 40 frames, valid unlock fields and a valid tint", async function(){
