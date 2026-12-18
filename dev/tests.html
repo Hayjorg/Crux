@@ -5612,6 +5612,21 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
   // ---- end update app tests ----
 
+  test("Media: the empty Media heading hides when photos can't be added, and shows once a session or attempt has some", async function(){
+    var base = clone(TEMPLATE); base.settings.ackSafety = Date.now();
+    await boot(base); await ackSafety(); await startOrResume(); // no assets capability here, so nothing can be added
+    expect($("sessionPhotoStrip").closest("[data-media-block]").hidden, "the session screen shows an empty Media heading");
+    var now = Date.now(), pic = [{ id:"ph1", url:"data:image/png;base64,iVBORw0KGgo=", type:"image/png" }];
+    function ended(id, photos){ return { id:id, startedAt:now-7200000, endedAt:now-3600000, timerConfig:{ workSec:45, restSec:90 }, note:"", photos:photos, attempts:[{ id:id+"a", result:"send", xp:20, ts:now-5000000, seq:1, photos:photos }] }; }
+    var s = clone(base); s.sessions = [ended("m1", []), ended("m2", pic)]; s.activeSessionId = null;
+    await boot(s);
+    for(var row of [["m1", true], ["m2", false]]){
+      await goHome(); await click(q('[data-id="'+row[0]+'"]'), 250);
+      expect($("detailPhotoStrip").closest("[data-media-block]").hidden===row[1], row[0]+": detail Media hidden is "+!row[1]);
+      expect(saved().sessions.find(function(x){ return x.id===row[0]; }).photos.length===(row[1] ? 0 : 1), row[0]+": photos changed in the save");
+    }
+  });
+
   /* ---------- runner ---------- */
   var running = false;
   var ONLY = (new URLSearchParams(location.search)).get("only") || "";

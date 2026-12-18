@@ -2217,11 +2217,13 @@
       <input type="text" id="sessionLocationInput" class="note-input" list="locationList" maxlength="60" placeholder="Gym or crag (optional)" style="margin-bottom:14px;">
       <p class="eyebrow">Session notes</p>
       <textarea id="sessionNoteInput" maxlength="600" placeholder="What did you work on today? (optional)"></textarea>
+      <div data-media-block hidden>
       <p class="eyebrow" style="margin-top:14px;">Media</p>
       <div class="photo-strip" id="sessionPhotoStrip"></div>
       <div class="photo-actions">
         <button type="button" class="btn btn-ghost photo-add-btn" id="addPhotoBtn" hidden>Add photo/video</button>
         <input type="file" id="photoFileInput" accept="image/*,video/*" capture="environment" multiple hidden>
+      </div>
       </div>
     </section>
 
@@ -2324,11 +2326,13 @@
       <input type="text" id="detailLocationInput" class="note-input" list="locationList" maxlength="60" placeholder="Gym or crag (optional)" style="margin-bottom:14px;">
       <p class="eyebrow">Session notes</p>
       <textarea id="detailNoteInput" maxlength="600" placeholder="No notes for this session."></textarea>
+      <div data-media-block hidden>
       <p class="eyebrow" style="margin-top:14px;">Media</p>
       <div class="photo-strip" id="detailPhotoStrip"></div>
       <div class="photo-actions">
         <button type="button" class="btn btn-ghost photo-add-btn" id="detailAddPhotoBtn" hidden>Add photo/video</button>
         <input type="file" id="detailPhotoFileInput" accept="image/*,video/*" capture="environment" multiple hidden>
+      </div>
       </div>
     </section>
 
@@ -5751,7 +5755,7 @@
       '<div class="composer-row"><span class="c-label">Effort (RPE)</span><div class="grade-wrap"><div class="chip-row chip-scroll">'+effortChips+'</div><span class="c-hint">1 felt easy · 10 all-out max</span></div></div>'+
       '<div class="composer-row ae-reason-row"'+(a.result!=="fall"?" hidden":"")+'><span class="c-label">What happened?</span><div class="chip-row">'+reasonChips+'</div></div>'+
       '<input type="text" class="note-input ae-note" maxlength="80" placeholder="Add a note (optional)">'+
-      '<div class="composer-row" style="margin-top:10px;"><span class="c-label">Media</span><div class="grade-wrap">'+
+      '<div class="composer-row" data-media-block style="margin-top:10px;"><span class="c-label">Media</span><div class="grade-wrap">'+
         '<div class="photo-strip ae-media-strip"></div>'+
         (assetsNS ? '<button type="button" class="btn btn-ghost photo-add-btn ae-media-add">Add photo/video</button><input type="file" class="ae-media-input" accept="image/*,video/*" capture="environment" multiple hidden>' : "")+
       '</div></div>'+
@@ -6748,6 +6752,9 @@
     if(!container) return;
     var items = holder.photos || [];
     var canEdit = !!assetsNS;
+    // No photos and no way to add one (the installed app has no assets capability): hide the empty "Media" heading too.
+    var mediaBlock = container.closest("[data-media-block]");
+    if(mediaBlock) mediaBlock.hidden = !items.length && !canEdit;
     container.innerHTML = items.map(function(p){
       var isVideo = !!(p.type && p.type.indexOf("video/")===0);
       var mediaHtml = isVideo
