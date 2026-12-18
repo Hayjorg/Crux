@@ -3095,6 +3095,48 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
   // ---- end summitStack polish tests ----
 
+  // ---- games code polish tests ----
+  test("Games: Summit Stack's climber stands ON the top block (no float), at the start and after drops", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed); await goHome();
+    var G = W.__cruxGames, C = G.stackConst, SOLE = 0.874;   // every climber frame's soles end at 87.4% of its canvas (measured from the art)
+    await click("openGamesBtn", 250); await click("gmCard_summitStack", 150); await click("gmStartBtn", 150);
+    await wait(300);
+    function gap(){
+      var im = $("gmClimberImg").getBoundingClientRect(), blks = qa("#ssTower .ss-blk"), top = blks[blks.length-1].getBoundingClientRect();
+      return top.top - (im.top + im.height*SOLE);       // > 0 means floating above the block
+    }
+    expect(C.foot>=8 && C.foot<=14, "foot offset should be about 11 px: "+C.foot);
+    expect(Math.abs(gap())<=3, "climber floats "+gap().toFixed(1)+" px above the start ledge");
+    async function perfectTap(){
+      for(var k=0;k<400;k++){
+        var gg = G.current(), c = C.center+G.stackPos(W.performance.now()-gg.blockT0, gg.cross, gg.ph, gg.side);
+        if(gg.phase==="slide" && Math.abs(c-gg.topC)<=2.5) break;
+        await wait(5);
+      }
+      $("gmTap").dispatchEvent(new W.Event("pointerdown", { bubbles:true, cancelable:true }));
+      await wait(700);                                  // drop (170) + hop (240) + settle
+    }
+    await perfectTap(); await perfectTap(); await perfectTap();
+    expect(G.current().n===3, "three perfect drops expected: n "+G.current().n);
+    expect(Math.abs(gap())<=3, "climber floats "+gap().toFixed(1)+" px above the tower after 3 drops");
+    await click("closeGamesBtn", 250);
+  });
+  test("Games: Wall Run's climber stands clear of the tap pads, and the slip label stays on one line", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed); await goHome();
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 150);
+    await wait(300);
+    var im = $("gmClimberImg").getBoundingClientRect(), pad = qa("#wrM .wr-pad")[0].getBoundingClientRect();
+    var soles = im.top + im.height*0.874;
+    expect(soles <= pad.top+2, "the climber's soles ("+soles.toFixed(0)+") should end above the middle pad ("+pad.top.toFixed(0)+")");
+    var line = qa(".wr-line")[0].getBoundingClientRect(), stage = $("gmStage").getBoundingClientRect();
+    expect(line.top-stage.top > 150 && line.top-stage.top < im.top-stage.top+im.height*0.5, "the hold line should meet the climber's upper body: "+(line.top-stage.top).toFixed(0));
+    expect(getComputedStyle($("wrSlip")).whiteSpace==="nowrap", "slip label should not wrap onto two lines");
+    await click("closeGamesBtn", 250);
+  });
+  // ---- end games code polish tests ----
+
   // ---- shell polish tests ----
   test("Games shell: menu cards read as best / plays, the sound row is one big target with a spoken state, and the sheet locks the page behind it", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.games = { dyno:{ best:21, plays:3, cleanBest:2 } };
