@@ -182,11 +182,16 @@ A small, optional play area for rest times, using the player's own climber. Remo
      **Down-climb** (tap from the last hold back to the first, numbers shown as usual), **Mirror** (after the show the wall flips left-right and you tap the flipped route; `routeMirror`), **Flash** (show is 60 % of the time, min 1.8 s). A wrong tap still just loses that route. Pure rules (`routeTwistAt/ShowMs`, `routePoints`, `routeMirror`, `routeTapOrder`) sit in the ROUTE-PURE block; reduced motion keeps every rule (instant flip, no pop). No saved field added (`{best, plays, longest}`).
      Bot: `node dev/route-bot-run.js` (`dev/route-bot.js` is its model).
      The bot models twist rounds too (twist recall x1.35 down / x1.5 mirror / x1.45 flash, x2 points) and prints pass rate per twist and mean scores with and without twists.
-  3. **Summit Stack** `summitStack`, 45 s (v2). A block slides over the tower; tap to drop; overhang is trimmed (never below 30 % width);
-     Perfect (<= 6 px) gives +1 and regains width. Topple rule: a drop whose centre is more than half a width off the tower topples and costs the
-     top tier (score is the round peak). Crossing time ramps in 50 ms steps, 2400 -> 1350 ms over 22 blocks (405 ms window at the floor);
-     the first 3 blocks are learn blocks. Flag at 30 blocks (re-plants if the tower drops under it). `{best, plays, tallest, perfects}`.
-     Bot: `node dev/stack-bot.js`.
+  3. **Summit Stack** `summitStack`, 45 s (v3, 2026-12, owner asked for it harder). A block slides over the tower; tap to drop. Real stability: blocks are
+     equal height/density (mass ~ width); for every block, the centre of mass of it and everything above must lie within 45 % of the half-width
+     (`SS_GRIP`, rounded edges) of the block below (`stackBalance`). If not, that block and everything above it TOPPLES (rotates about the support
+     edge, slides, falls, fades, camera kick; reduced motion: fade out) and the tiers are lost (score is the round peak). A block that falls clean off a
+     tower also clips the top block. Overhang chips off by at most 12 % of the block below, the rest stays and loads the tower; every non-perfect
+     block is 10 px narrower (floor 36 %); Perfect (<= 6 px) regains 6 % of base. First 3 blocks are learn blocks (snapped on). Crossing time
+     1800 -> 1100 ms over 13 blocks; from block 9 a surge (up to 0.10) makes the slider quick through the middle and slow at the ends.
+     Reaction window (block width x crossing time / 320 / (1+pi x surge)) is >= ~300 ms at the floor (owner relaxed the old 400 ms rule). A green
+     strip on the tower shows every safe landing spot (red when barely holding). Flag at 30 blocks. `{best, plays, tallest, perfects}`.
+     Bot (`node dev/stack-bot.js`): tallest tower about 12 / 16 / 25 blocks for beginner / average / strong (45 s).
   4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu; piano-tiles style rest tool, 2026-12). Holds come down the wall in 3, 4 or 5 lanes in a seeded
      sequence; tap a hold's lane as it reaches the climber's hands, each hit plays the next note of a pentatonic tune (same C-major-pentatonic-from-C6 as the game sounds).
      **Difficulty** is a segmented control injected into the shell's intro (`wrIntroSeg`, via the def's `intro` getter; the shell has no hook): Easy = 3 lanes, Normal = 4
@@ -198,8 +203,8 @@ A small, optional play area for rest times, using the player's own climber. Remo
      stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on; the slip sound is a soft thud). Keys: 1..N, A S D F G, arrows at 3 (left, up/down, right) and 4 lanes.
      Lanes are laid out inline (left %), pads 56 px, the pads under the climber are dimmed. Reduced motion: next three holds in fixed rows with a fuse bar (any lane count).
      **Music:** a code-made backing loop (Am-F-C-G pad and bass, marimba arpeggio and hats that come in as the wall speeds up; 88 / 104 / 120 bpm by difficulty) lives in Wall Run's own region
-     (`wrMusicStart/Stop`), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.music` AND
-     `settings.gameSound` on (Music is off by default; the intro hint says to turn it on in Settings); silent in the last 3.5 s of a timer phase, ducked near timer beeps, silent when paused or hidden, stops with the round.
+     (`wrMusicStart/Stop`), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.gameSound` on
+     (the app-wide Music switch is off by default and does not matter here, owner asked for Wall Run music); silent in the last 3.5 s of a timer phase, ducked near timer beeps, silent when paused or hidden, stops with the round.
      `{best, plays, longestRun, lanes, bestL3, bestL4, bestL5}`. Bot: `node dev/wallrun-bot.js` (per difficulty).
   Retired: Reach Timer is off the menu (unregistered; its pure rules, `GAME_ART` slots and saved `reachTimer` data are kept). Hold Hop is
   retired (saved `holdHop` kept). Chalk Rhythm is cut (code, `.cr-` CSS, art slots, tests); its saved `chalkRhythm` data and the legacy

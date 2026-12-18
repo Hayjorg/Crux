@@ -2946,110 +2946,135 @@ and the project rules. It runs on its own private copy of the data, never your r
 
 
   // ---- summitStack tests ----
-  test("Games: Summit Stack rules are pure (ramp table, width floor, perfect, miss, slider, pose) and fair over 500 seeds", async function(){
+  // v3 (owner asked for a harder Summit Stack, 2026-12): the old tests asserted the v2 rules (trim everything, never topple unless the centre was off the tower,
+  // 2400 -> 1350 ms ramp, window >= 400 ms). They are replaced on purpose by the real-stability rules below.
+  test("Games: Summit Stack rules are pure (ramp, surge, chip + taper, perfect, stability, topple motion) and fair over 500 seeds", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     await boot(seed); await goHome();
-    var G = W.__cruxGames, C = G.stackConst; expect(G.stackDrop && C, "summit stack hook missing");
+    var G = W.__cruxGames, C = G.stackConst; expect(G.stackDrop && G.stackPlace && C, "summit stack hook missing");
     // ramp table, exactly
-    var tab = { 1:2400, 2:2350, 5:2200, 10:1950, 15:1700, 20:1450, 22:1350, 23:1350, 40:1350 };
+    var tab = { 1:1800, 2:1740, 5:1560, 10:1260, 12:1140, 13:1100, 14:1100, 40:1100 };
     Object.keys(tab).forEach(function(n){ expect(G.stackCross(+n)===tab[n], "stackCross("+n+")="+G.stackCross(+n)); });
     var pc = 1e9, ramp = true; for(var q=1;q<=60;q++){ var cc = G.stackCross(q); if(cc>pc) ramp = false; pc = cc; }
-    expect(ramp && G.stackCross(1)>G.stackCross(22) && G.stackCross(0)===2400 && G.stackCross(NaN)===2400 && G.stackCross(Infinity)===1350 && G.stackCross(-5)===2400, "ramp is monotone, plateaus, and bad input is safe");
-    expect(C.base===320 && C.floor===96 && C.perfectPx===6 && Math.abs(C.regain-25.6)<1e-9 && C.roundMs===45000 && C.summit===30 && C.learn===3 && C.crossEnd===1350, "constants");
-    // drops
+    expect(ramp && G.stackCross(0)===1800 && G.stackCross(NaN)===1800 && G.stackCross(Infinity)===1100 && G.stackCross(-5)===1800, "ramp is monotone, plateaus, and bad input is safe");
+    expect(C.base===320 && Math.abs(C.floor-115.2)<1e-9 && C.perfectPx===6 && Math.abs(C.regain-19.2)<1e-9 && C.roundMs===45000 && C.summit===30 && C.learn===3 && C.crossEnd===1100 && C.taper===10 && C.grip===0.45 && C.snapFrac===0.12, "constants");
+    // surge: none for the first 8 blocks, then up to 0.10
+    expect(G.stackSurge(1)===0 && G.stackSurge(8)===0 && Math.abs(G.stackSurge(9)-0.0125)<1e-9 && Math.abs(G.stackSurge(16)-0.1)<1e-9 && G.stackSurge(99)===0.1 && G.stackSurge(NaN)===0, "surge ramp");
+    // single drops
     var d = G.stackDrop(1, 320, 0); expect(d.perfect && !d.miss && d.width===320 && d.shift===0, "perfect on full width caps at 100%");
-    d = G.stackDrop(8, 200, 3); expect(d.perfect && Math.abs(d.width-225.6)<1e-9, "perfect regains 8% of base: "+d.width);
-    d = G.stackDrop(8, 300, 5.9); expect(d.perfect && d.width===320, "perfect capped at base");
-    d = G.stackDrop(8, 200, 30); expect(!d.perfect && !d.miss && d.width===170 && d.shift===15 && d.over===30, "trim: "+JSON.stringify(d));
-    d = G.stackDrop(8, 200, -30); expect(d.width===170 && d.shift===-15, "trim to the left");
-    d = G.stackDrop(8, 100, 30); expect(!d.miss && d.width===96 && d.over===4 && d.shift===28, "trim stops at the 30% floor and the picture agrees (4 px chunk, inner edge kept): "+JSON.stringify(d));
-    d = G.stackDrop(8, 96, 40); expect(!d.miss && d.width===96 && d.over===0 && d.shift===40, "at the floor nothing is trimmed, the block sits where it was dropped: "+JSON.stringify(d));
-    d = G.stackDrop(8, 96, -47.9); expect(!d.miss && d.width===96 && d.shift===-47.9, "just inside half a width still holds");
-    d = G.stackDrop(8, 96, 48); expect(d.miss && d.width===0 && d.shift===0 && d.over===0, "centre half a width off: it topples");
-    d = G.stackDrop(8, 200, 100); expect(d.miss, "centre off the edge topples even with overlap left");
-    d = G.stackDrop(8, 200, 99.9); expect(!d.miss && Math.abs(d.width-100.1)<1e-9, "just inside holds with a thin block: "+JSON.stringify(d));
-    d = G.stackDrop(3, 320, 150); expect(!d.miss && d.width===320 && d.shift===0, "learn blocks are forgiven and stay 100%");
-    d = G.stackDrop(3, 320, 330); expect(d.miss, "learn block far off the tower still falls");
+    d = G.stackDrop(8, 200, 3); expect(d.perfect && Math.abs(d.width-219.2)<1e-9, "perfect regains 6% of base: "+d.width);
+    d = G.stackDrop(8, 310, 5.9); expect(d.perfect && d.width===320, "perfect capped at base");
+    d = G.stackDrop(8, 200, 10); expect(!d.perfect && !d.miss && Math.abs(d.width-180)<1e-9 && d.shift===5 && d.over===10, "small overhang is chipped off, plus the 10 px taper: "+JSON.stringify(d));
+    d = G.stackDrop(8, 200, -10); expect(Math.abs(d.width-180)<1e-9 && d.shift===-5, "chip to the left");
+    d = G.stackDrop(8, 200, 40); expect(!d.miss && d.over===24 && Math.abs(d.width-166)<1e-9 && Math.abs(d.shift-28)<1e-9, "a big overhang chips only 12% of the block below, the rest stays: "+JSON.stringify(d));
+    d = G.stackDrop(8, 120, 10); expect(Math.abs(d.width-115.2)<1e-9 && Math.abs(d.over-4.8)<1e-9, "width never under the floor (115.2): "+JSON.stringify(d));
+    d = G.stackDrop(8, 115.2, 20); expect(!d.miss && Math.abs(d.width-115.2)<1e-9 && d.over===0 && d.shift===20, "at the floor nothing is chipped: "+JSON.stringify(d));
+    d = G.stackDrop(8, 200, 100); expect(d.miss && d.width===0 && d.shift===0 && d.over===0, "centre beyond the grip zone of a lone block: it falls");
+    d = G.stackDrop(8, 200, 44); expect(!d.miss, "just inside the grip zone holds on its own");
+    d = G.stackDrop(3, 320, 70); expect(!d.miss && d.width===320 && d.shift===0, "learn blocks are forgiven and stay 100%");
+    d = G.stackDrop(3, 320, 150); expect(d.miss, "learn block far off the tower still falls");
     // bad input never makes NaN, a zero or negative width, or throws
     [[NaN,NaN,NaN],[0,0,0],[1,0,5],[1,-50,5],[1,1e9,1e9],[1,Infinity,0],[NaN,200,-1e9],[8,96,undefined],[8,null,"x"],[8,5,3]].forEach(function(a){
       var r = G.stackDrop(a[0], a[1], a[2]);
       expect(isFinite(r.width) && isFinite(r.shift) && isFinite(r.over) && r.width>=0 && (r.miss ? r.width===0 : r.width>=C.floor-1e-9 && r.width<=C.base+1e-9), "stackDrop"+JSON.stringify(a)+" -> "+JSON.stringify(r));
     });
+    // slider: edge to edge in one crossing time; the surge keeps the ends and the period, just bends the middle
     expect(isFinite(G.stackPos(0, 0, 0, 1)) && isFinite(G.stackPos(NaN, NaN, NaN, 0)) && G.stackWindowMs(5, NaN)===0 && G.stackWindowMs(5, -4)===0, "slider and window helpers are safe at zero/NaN");
-    expect(G.stackWidth(9, 150, 20)===130 && G.stackScore(7, 3)===10, "stackWidth / stackScore");
-    // slider: a deterministic triangle wave in -160..160, edge to edge in one crossing time
     expect(Math.abs(G.stackPos(0, 1500, 0, 1)+160)<1e-9 && Math.abs(G.stackPos(1500, 1500, 0, 1)-160)<1e-9 && Math.abs(G.stackPos(3000, 1500, 0, 1)+160)<1e-9, "edge to edge");
     expect(Math.abs(G.stackPos(0, 1500, 0, -1)-160)<1e-9 && G.stackPos(5, 2400, 0.3, 1)===G.stackPos(5, 2400, 0.3, 1), "side flips, deterministic");
+    expect(Math.abs(G.stackPos(0, 1500, 0, 1, 0.1)+160)<1e-9 && Math.abs(G.stackPos(1500, 1500, 0, 1, 0.1)-160)<1e-9 && Math.abs(G.stackPos(750, 1500, 0, 1, 0.1))<1e-9, "surge keeps the ends and the centre");
+    var mono = true, last = -1e9; for(var tt=0;tt<=1500;tt+=10){ var pp = G.stackPos(tt, 1500, 0, 1, 0.1); if(pp<last-1e-9) mono = false; last = pp; }
+    expect(mono && G.stackPos(800, 1500, 0, 1, 0.1)-G.stackPos(800, 1500, 0, 1, 0)>1 && G.stackPos(100, 1500, 0, 1, 0.1)-G.stackPos(100, 1500, 0, 1, 0)<0, "surge is monotone, quick in the middle, slow at the ends");
     // pose map
     expect(G.stackPose(0, 3)==="jump" && G.stackPose(200, 3)==="land" && G.stackPose(400, 3)==="step" && G.stackPose(900, 3)==="idle" && G.stackPose(900, 30)==="flag" && G.stackPose(900, 29)==="idle", "pose map");
-    // property: 500 seeds of play. Width never below the floor, window >= 400 ms, a perfect is always reachable, no negative height.
-    var worst = 1e9, maxW = 0, minW = 1e9, unreachable = 0, perfectsOk = 0, misses = 0;
+    // stability (centre of mass of a block and everything above must be inside the grip zone of the block below)
+    var L = [{ c:180, w:320 }];
+    expect(G.stackBalance(L).fail===-1, "a lone ledge is stable");
+    var B = G.stackBalance([{ c:180, w:320 }, { c:180, w:320 }, { c:180, w:320 }]); expect(B.fail===-1 && B.margin===1, "a straight tower has the full margin: "+JSON.stringify(B));
+    B = G.stackBalance([{ c:180, w:320 }, { c:180+72, w:320 }]); expect(B.fail===-1 && B.margin<0.01, "72 px is the edge of the grip (0.45 of 160)");
+    B = G.stackBalance([{ c:180, w:320 }, { c:180+73, w:320 }]); expect(B.fail===1 && B.dir===1 && B.margin===0, "73 px tips to the right");
+    B = G.stackBalance([{ c:180, w:320 }, { c:180-73, w:320 }]); expect(B.fail===1 && B.dir===-1, "and to the left");
+    // a lean builds up: each block is fine on its own, but together their weight is past the block below
+    var lean = [{ c:180, w:300 }], x0 = 180; for(var li=0;li<6;li++){ x0 += 25; lean.push({ c:x0, w:300 }); }
+    B = G.stackBalance(lean); expect(B.fail>=1 && B.fail<lean.length && B.dir===1, "a steady lean tips a joint low down, taking everything above it: "+JSON.stringify(B));
+    // the lowest failing joint takes everything above it
+    var pl = G.stackPlace(8, lean, 180+170);
+    expect(pl.fail>=1 && pl.dir===1 && pl.lost>=1, "one more block on a leaning tower takes the leaning part with it: "+JSON.stringify(pl));
+    pl = G.stackPlace(8, [{ c:180, w:320 }, { c:180, w:300 }, { c:180, w:290 }], 180+120);
+    expect(pl.fail===2 && pl.lost===1 && pl.d.miss && !pl.clean, "a block that falls clean off a tower clips the top block too: "+JSON.stringify(pl));
+    pl = G.stackPlace(1, [{ c:180, w:320 }], 180+90);
+    expect(pl.clean && pl.fail===1 && pl.lost===0, "off a bare ledge it just falls: "+JSON.stringify(pl));
+    pl = G.stackPlace(8, [{ c:180, w:320 }, { c:180, w:300 }, { c:180, w:290 }], 180+3);
+    expect(pl.fail===-1 && pl.d.perfect && pl.margin===1, "a perfect drop on a straight tower is fine");
+    // topple motion: creak, slide, fall, fade, gone
+    var T0 = G.stackTopple(0, 1), T1 = G.stackTopple(C.tipMs-1, 1), T2 = G.stackTopple(C.tipMs+300, 1), T3 = G.stackTopple(C.toppleMs-1, 1);
+    expect(T0.rot===0 && T0.dx===0 && T0.dy===0 && T0.a===1 && T1.rot>6 && T1.rot<=7 && T1.dy===0, "creaks to ~7 degrees without moving: "+JSON.stringify(T1));
+    expect(T2.rot>T1.rot && T2.dx>0 && T2.dy>0 && T2.a===1 && T3.a<0.1 && T3.dy>T2.dy && G.stackTopple(C.toppleMs, 1)===null && G.stackTopple(5000, -1)===null, "slides, falls under gravity, fades, then is gone");
+    expect(G.stackTopple(800, -1).rot===-G.stackTopple(800, 1).rot && G.stackTopple(800, -1).dx===-G.stackTopple(800, 1).dx && isFinite(G.stackTopple(NaN, 0).rot), "mirrored for the other side; NaN safe");
+    expect(G.stackShake(-5)===0 && G.stackShake(600)===0 && Math.abs(G.stackShake(0))<=3.2+1e-9 && Math.abs(G.stackShake(300))<Math.abs(G.stackShake(0)), "camera kick decays");
+    // property: 500 seeds of play. Widths stay in range, the reaction window never drops under ~300 ms, a perfect is always reachable.
+    var worst = 1e9, maxW = 0, minW = 1e9, unreachable = 0, tipped = 0, kept = 0;
     for(var s=1;s<=500;s++){
-      var rnd = G.mulberry32(s*7919), prevC = C.center, prevW = C.base, blocks = 0;
+      var rnd = G.mulberry32(s*7919), list = [{ c:C.center, w:C.base }];
       for(var n=1;n<=40;n++){
-        var cross = G.stackCross(n), side = rnd()<0.5 ? -1 : 1, ph = rnd();
-        // a perfect drop must exist inside one full period at 4 ms resolution (any phase)
+        var top = list[list.length-1], cross = G.stackCross(n), k = G.stackSurge(n), side = rnd()<0.5 ? -1 : 1, ph = rnd();
         var ok = false, T = 2*cross;
-        for(var t=0;t<T;t+=4){ if(Math.abs(C.center+G.stackPos(t, cross, ph, side)-prevC)<=C.perfectPx){ ok = true; break; } }
-        if(!ok) unreachable++; else perfectsOk++;
-        worst = Math.min(worst, G.stackWindowMs(n, prevW));
-        // the player drops at a random point of the slide (so most are imperfect)
-        var cx = C.center+G.stackPos(rnd()*T, cross, ph, side), r = G.stackDrop(n, prevW, cx-prevC);
-        if(r.miss){ expect(r.width===0 && Math.abs(cx-prevC)>=prevW/2-1e-9, "miss has no width and only when the centre is off"); misses++; continue; }
-        expect(r.width>=C.floor-1e-9 && r.width<=C.base+1e-9, "seed "+s+" n "+n+" width "+r.width);
-        // numbers and picture agree: kept + fallen = the dropped block, and the kept block sits inside the dropped one
-        if(!r.perfect && n>C.learn){
-          expect(Math.abs(r.width+r.over-prevW)<1e-9, "width+over != prev: "+JSON.stringify(r));
-          var dl = cx-prevW/2, dr = cx+prevW/2, nl = prevC+r.shift-r.width/2, nr = prevC+r.shift+r.width/2;
-          expect(nl>=dl-1e-6 && nr<=dr+1e-6, "kept block not inside the dropped block: "+JSON.stringify(r));
-        }
-        minW = Math.min(minW, r.width); maxW = Math.max(maxW, r.width);
-        prevC += r.shift; prevW = r.width; blocks++;
-        expect(prevC>=C.center-C.travel-1e-9 && prevC<=C.center+C.travel+1e-9, "target centre left the slider's range: "+prevC);
+        for(var t=0;t<T;t+=4){ if(Math.abs(C.center+G.stackPos(t, cross, ph, side, k)-top.c)<=C.perfectPx){ ok = true; break; } }
+        if(!ok) unreachable++;
+        worst = Math.min(worst, G.stackWindowMs(n, top.w));
+        var cx = C.center+G.stackPos(rnd()*T, cross, ph, side, k), r = G.stackPlace(n, list, cx);
+        if(r.fail>=0){ tipped++; expect(r.fail>=1 && r.fail<=list.length && r.lost<=list.length-1 && (r.dir===-1 || r.dir===1), "plan sane: "+JSON.stringify(r)); list = list.slice(0, r.fail); if(list.length===0) list = [{ c:C.center, w:C.base }]; continue; }
+        kept++;
+        expect(r.placed.w>=C.floor-1e-9 && r.placed.w<=C.base+1e-9 && isFinite(r.placed.c), "seed "+s+" n "+n+" width "+r.placed.w);
+        if(!r.d.perfect && n>C.learn){ expect(Math.abs(r.placed.w+r.chip+C.taper-top.w)<1e-9 || r.placed.w===C.floor, "width = prev - chip - taper: "+JSON.stringify(r)); }
+        minW = Math.min(minW, r.placed.w); maxW = Math.max(maxW, r.placed.w);
+        list.push(r.placed);
+        expect(G.stackBalance(list).fail===-1, "a kept tower is stable");
       }
     }
     expect(unreachable===0, unreachable+" blocks had no perfect drop reachable");
-    expect(misses>0, "random drops never missed: the game would be unfailable");
-    expect(minW>=96-1e-9 && maxW<=320+1e-9, "width range "+minW+".."+maxW);
-    expect(worst>=400, "reaction window under 400 ms: "+worst);
-    // max difficulty for n in 1..40 at the floor width
-    for(var n2=1;n2<=40;n2++) expect(G.stackWindowMs(n2, C.floor)>=400-1e-9, "window at floor, block "+n2);
+    expect(tipped>0 && kept>0, "random drops never tipped (unfailable) or always tipped (unplayable)");
+    expect(minW>=C.floor-1e-9 && maxW<=C.base+1e-9, "width range "+minW+".."+maxW);
+    expect(worst>=300-1, "reaction window under ~300 ms: "+worst);
+    for(var n2=1;n2<=60;n2++) expect(G.stackWindowMs(n2, C.floor)>=300-1, "window at floor, block "+n2+": "+G.stackWindowMs(n2, C.floor));
     // a perfect run keeps the width at 100% for 40 blocks
     var w = C.base; for(var i=0;i<40;i++){ w = G.stackDrop(i+1, w, 0).width; } expect(w===320, "a perfect run drifts: "+w);
   });
 
   // Human-like bot on the pure rules (same model as dev/stack-bot.js): beginner / average / strong over 200 seeds each.
-  test("Games: Summit Stack is failable for an average player and still winnable for a strong one (noisy bot bands)", async function(){
+  test("Games: Summit Stack is tough for an average player and still winnable for a strong one (noisy bot bands)", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     await boot(seed); await goHome();
     var G = W.__cruxGames, C = G.stackConst;
     function gauss(r){ var u = 1-r(), v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
-    var BANDS = { beginner:{sigma:140,bias:60,lapse:0.08}, average:{sigma:90,bias:25,lapse:0.05}, strong:{sigma:50,bias:0,lapse:0.03} };
+    var BANDS = { beginner:{sigma:140,bias:60,lapse:0.08}, average:{sigma:90,bias:25,lapse:0.05}, strong:{sigma:50,bias:0,lapse:0.03} }, AIM = 300;
     function play(B, sd){
-      var r = G.mulberry32(sd*7919+13), t = 0, n = 0, topC = C.center, topW = C.base, tiers = [], score = 0, peak = 0, drops = 0, miss = 0, summit = false, side = r()<0.5 ? -1 : 1;
+      var r = G.mulberry32(sd*7919+13), t = 0, tiers = [{ c:C.center, w:C.base, pts:0 }], score = 0, peak = 0, peakN = 0, drops = 0, topples = 0, side = r()<0.5 ? -1 : 1;
       while(t<C.roundMs){
-        var cross = G.stackCross(n+1); side = -side; var ph = r()*0.5, t0 = t, ideal = t0+C.enterMs;
-        for(var x=ideal;x<t0+4*cross;x+=4){ if(Math.abs(C.center+G.stackPos(x-t0, cross, ph, side)-topC)<2) { ideal = x; break; } }
-        var tap = r()<B.lapse ? t0+C.enterMs+r()*2*cross : ideal+B.bias+gauss(r)*B.sigma*(1+0.15*t/C.roundMs);
-        tap = Math.max(t0+C.enterMs, tap); if(tap>=C.roundMs) break;
-        var cx = C.center+G.stackPos(tap-t0, cross, ph, side), res = G.stackDrop(n+1, topW, cx-topC); drops++;
-        if(res.miss){ miss++; if(n>0){ var tr = tiers.pop(); n--; score -= tr.pts; var p = tiers[tiers.length-1]; topC = p ? p.c : C.center; topW = p ? p.w : C.base; } t = tap+C.dropMs+C.fallMs; }
-        else { var pts = res.perfect ? 2 : 1; tiers.push({ c:topC+res.shift, w:res.width, pts:pts }); topC += res.shift; topW = res.width; n++; score += pts; peak = Math.max(peak, score); if(n>=C.summit) summit = true; t = tap+C.dropMs; }
+        var n = tiers.length-1, top = tiers[n], cross = G.stackCross(n+1), k = G.stackSurge(n+1); side = -side; var ph = r()*0.5, t0 = t, ideal = t0+C.enterMs+AIM;
+        for(var x=ideal;x<t0+4*cross;x+=4){ if(Math.abs(C.center+G.stackPos(x-t0, cross, ph, side, k)-top.c)<2) { ideal = x; break; } }
+        var tap = r()<B.lapse ? t0+C.enterMs+AIM+r()*2*cross : ideal+B.bias+gauss(r)*B.sigma*(1+0.15*t/C.roundMs);
+        tap = Math.max(t0+C.enterMs+AIM*0.5, tap); if(tap>=C.roundMs) break;
+        var cx = C.center+G.stackPos(tap-t0, cross, ph, side, k), pl = G.stackPlace(n+1, tiers.map(function(q){ return { c:q.c, w:q.w }; }), cx); drops++;
+        if(pl.fail>=0){
+          topples++;
+          if(pl.clean) t = tap+C.dropMs+C.fallMs;
+          else { var all = tiers.concat([{ c:pl.placed.c, w:pl.placed.w, pts:1 }]); all.splice(pl.fail); tiers = all; score = 0; tiers.forEach(function(q){ score += q.pts; }); t = tap+C.dropMs+C.toppleHold; }
+        } else { tiers.push({ c:pl.placed.c, w:pl.placed.w, pts:pl.d.perfect ? 2 : 1 }); score += pl.d.perfect ? 2 : 1; peak = Math.max(peak, score); peakN = Math.max(peakN, tiers.length-1); t = tap+C.dropMs; }
       }
-      return { drops:drops, miss:miss, peak:peak, summit:summit };
+      return { drops:drops, topples:topples, peak:peak, peakN:peakN };
     }
     var out = {};
-    Object.keys(BANDS).forEach(function(k){
-      var d = 0, m = 0, pk = 0, sm = 0, withMiss = 0;
-      for(var sd=1;sd<=200;sd++){ var r = play(BANDS[k], sd); d += r.drops; m += r.miss; pk += r.peak; if(r.summit) sm++; if(r.miss>0) withMiss++; }
-      out[k] = { keep:1-m/d, peak:pk/200, summit:sm/200, withMiss:withMiss/200, missPerRound:m/200 };
+    Object.keys(BANDS).forEach(function(kk){
+      var d = 0, m = 0, pk = 0, pn = 0, withTopple = 0;
+      for(var sd=1;sd<=200;sd++){ var r = play(BANDS[kk], sd); d += r.drops; m += r.topples; pk += r.peak; pn += r.peakN; if(r.topples>0) withTopple++; }
+      out[kk] = { keep:1-m/d, peak:pk/200, blocks:pn/200, withTopple:withTopple/200, topplesPerRound:m/200 };
     });
     var info = JSON.stringify(out);
-    expect(out.average.missPerRound>=0.5 && out.average.withMiss>=0.4, "the average bot should miss drops: "+info);
-    expect(out.beginner.missPerRound>out.average.missPerRound && out.average.missPerRound>out.strong.missPerRound, "misses should fall with skill: "+info);
+    expect(out.average.topplesPerRound>=3 && out.average.withTopple>=0.95, "the average bot should tip often: "+info);
+    expect(out.beginner.topplesPerRound>out.average.topplesPerRound && out.average.topplesPerRound>out.strong.topplesPerRound, "tips should fall with skill: "+info);
     expect(out.strong.peak>out.average.peak && out.average.peak>out.beginner.peak, "score should rise with skill: "+info);
-    expect(out.strong.summit>=0.8 && out.average.summit>=0.4 && out.average.summit<=0.95 && out.beginner.summit<=0.5, "summit rate ladder: "+info);
-    expect(out.beginner.keep>=0.8 && out.average.keep>=0.9, "even the beginner mostly keeps the tower (calm): "+info);
+    expect(out.beginner.blocks>=8 && out.beginner.blocks<=17 && out.average.blocks>=11 && out.average.blocks<=21 && out.strong.blocks>=20 && out.strong.blocks<=31, "tallest tower ladder (about 12 / 16 / 25 blocks): "+info);
   });
 
   test("Games: Summit Stack runs a round (tap anywhere, perfect drops score, climber on the tower, nothing else changes)", async function(){
@@ -3187,7 +3212,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var mid = G.stackSquash(80, 0.14); expect(mid.sy<1 && mid.sy>0.8 && mid.sx>1 && mid.sx<1.1, "squash dips a little: "+JSON.stringify(mid));
     expect(G.stackInputTime(1000, 1050)===1000 && G.stackInputTime(100, 1050)===1050 && G.stackInputTime(undefined, 1050)===1050 && G.stackInputTime(1200, 1050)===1050 && G.stackInputTime(NaN, 5)===5, "input time: use the event stamp only when recent and not from the future");
     expect(G.stackStreakFreq(1)===660 && G.stackStreakFreq(0)===660 && G.stackStreakFreq(2)>660 && G.stackStreakFreq(99)===G.stackStreakFreq(8) && G.stackStreakFreq(8)<1300, "streak pitch rises and caps");
-    var C = G.stackConst; expect(G.stackWindowMs(40, C.floor)>=400-1e-9, "the reaction floor is untouched");
+    var C = G.stackConst; expect(G.stackWindowMs(40, C.floor)>=300-1, "the reaction floor (owner raised the difficulty: ~300 ms now, was 400)");
     // the round still draws with touch-action: manipulation and the climber stays on the tower
     await click("openGamesBtn", 250); await click("gmCard_summitStack", 150); await click("gmStartBtn", 150);
     expect(getComputedStyle($("gmTap")).touchAction==="manipulation", "tap layer should be touch-action: manipulation");
