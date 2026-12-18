@@ -2913,8 +2913,9 @@
   // skipped ones, so frames is null and skip lists the rest; skipped frames show the original orange art.
   var OUTFIT_SLOTS = ["shoes", "chalkbag", "shirt", "shorts", "headband"]; // draw order, bottom to top
   var OUTFIT_PICKER_ORDER = ["headband", "shirt", "shorts", "chalkbag", "shoes"]; // section order in Customize > Outfit
-  // frames the painted beanie is not fitted to (turned/back-facing head): they show the original art, the file is not shipped
-  var BEANIE_SKIP = ["climb/climb-pull", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-reach-right", "climb/climb-hang-two"];
+  // frames the painted beanie is not fitted to: none. The back-view climb frames (climb-pull, chalk-up, reach-left/right, hang-two) use the
+  // idle-01 hat layer moved onto each back-view head (owner-approved 2026-12-17), so the beanie draws on all 40 frames. Kept so rows still reference it.
+  var BEANIE_SKIP = [];
   var OUTFIT_ITEMS = {
     // --- headband (base art teal-knit, hue ~183) ---
     "teal-knit":  { slot:"headband", name:"Teal knit headband", art:"teal-knit", tint:null, unlock:{ level:3 }, frames:null, skip:[] },
@@ -3311,6 +3312,11 @@
     "headlamp/summit/summit-flag-1": "278e4c78ba711b5dfb8520a85e280bdc",
     "headlamp/summit/summit-flag-2": "2e0a23aeec170531de59bf2962593b58",
     "painted-beanie/blink/blink-01": "6f1da0021800787911b17638bb14a686",
+    "painted-beanie/climb/climb-chalk-up": "44ba7b2e42f4ff056d3287cc328043f8",
+    "painted-beanie/climb/climb-hang-two": "1fef518260d9b00d81dbdc6f63bf17aa",
+    "painted-beanie/climb/climb-pull": "26fc5cc8387175117af4f0832b537bcb",
+    "painted-beanie/climb/climb-reach-left": "5d1641ef79ae710c36dbeb69da92d71d",
+    "painted-beanie/climb/climb-reach-right": "88cbce94fc06b3e9d44b8a564818e48b",
     "painted-beanie/blink/blink-02": "3aa163db80b058878e84fc67e8a22d2f",
     "painted-beanie/cheer/cheer-1": "bfa29342583c61542e9df087d032d57b",
     "painted-beanie/cheer/cheer-2": "ff7bd3958bd8af3e2758806e9130c05b",
@@ -8174,8 +8180,8 @@
   // is true. When the two-hand frame exists: add it to IMG.wall, measure its hands (see docs/art/HANGBOARD-HANG-BRIEF-NOTES.md), set this false.
   var HANGBOARD_FALLBACK = false; // the two-hand frame exists (2026-10-17); true brings back the one-fist stand-in
   // Targets that take the two-hand hang (both fists on the grip row, PERCH_HANG_Y). Every climber colour and every outfit item follows this frame
-  // (recolours, tee, shorts, shoes, chalk bag, knit headband and headlamp are built for it by dev/hang-two-layers.py); the painted beanie has no back view and is in BEANIE_SKIP
-  // (the head shows without it on this pose only). Only a missing picture (or HANGBOARD_FALLBACK) brings the one-fist reach back.
+  // (recolours, tee, shorts, shoes, chalk bag, knit headband and headlamp are built for it by dev/hang-two-layers.py); the painted beanie uses its idle hat moved onto the
+  // back-view head (BEANIE_SKIP is empty). Only a missing picture (or HANGBOARD_FALLBACK) brings the one-fist reach back.
   var PERCH_TWOHAND = { hangboard:true, campusrungs:true, rings:true, iceaxes:false };
   function perchTwoOn(){
     var w = IMG.wall; return !(HANGBOARD_FALLBACK || typeof w!=="object" || !w || !w.cl_hang_two);

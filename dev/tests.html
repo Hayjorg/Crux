@@ -1428,7 +1428,7 @@ and the project rules. It runs on its own private copy of the data, never your r
 
   // ---- Head items: the painted beanie (kind "hats") + headlamps (neutral-grey art, colourised at run time; cap/bandana/bucket/beret are parked, see AGENTS.md) ----
   var HEADLAMP_SKIP = ["climb/climb-pull"]; // owner-approved: the headlamp isn't drawn on the climb-pull frame
-  var BEANIE_SKIP = ["climb/climb-pull", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-reach-right", "climb/climb-hang-two"]; // painted beanie is not fitted to turned/back-facing heads
+  var BEANIE_SKIP = []; // owner-approved 2026-12-17: the painted beanie has all frames (back views use the idle hat moved onto each head)
   var HAT_FRAMES = ["blink/blink-01", "blink/blink-02", "cheer/cheer-1", "cheer/cheer-2", "cheer/cheer-3", "climb/climb-chalk-up", "climb/climb-hang-two", "climb/climb-pull", "climb/climb-reach-left", "climb/climb-reach-right", "idle/idle-01", "idle/idle-02", "idle/idle-03", "idle/idle-04", "jump/jump-01", "jump/jump-02", "jump/jump-03", "land/land-01", "land/land-02", "move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3", "move/move-dance-1", "move/move-dance-2", "move/move-dance-3", "move/move-dance-4", "move/move-fist-pump-1", "move/move-fist-pump-2", "move/move-fist-pump-3", "move/move-wave-1", "move/move-wave-2", "move/move-wave-3", "move/move-wave-4", "rest/rest-day", "sit/ledge-sit-look", "sit/ledge-sit", "step/step-01", "step/step-02", "step/step-03", "summit/summit-flag-1", "summit/summit-flag-2"];
   test("Hats: every head item has its art folder with all 40 frames, valid unlock fields and a valid tint", async function(){
     await boot(clone(TEMPLATE));
@@ -1501,10 +1501,12 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!O.layersFor(O.idle[0], { headband:"beanie-red" }, 2, 0).length && O.layersFor(O.idle[0], { headband:"beanie-red" }, 3, 0).length===1, "beanie-red unlocks at level 3");
     expect(!O.layersFor(O.idle[0], { headband:"beanie-cream" }, 28, 57).length && O.layersFor(O.idle[0], { headband:"beanie-cream" }, 28, 58).length===1 && O.layersFor(O.idle[0], { headband:"beanie-cream" }, 29, 0).length===1, "beanie-cream: level 29 or 58 holds");
     expect(O.items["beanie-grey"].tint.color==="#949494" && parseInt("94", 16)===O.grey, "plain grey is the art's own grey");
-    ["climb/climb-pull", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-reach-right"].forEach(function(k){
-      expect(B.skip.indexOf(k)>-1, "skip list misses "+k);
+    expect(B.skip.length===0, "painted beanie should skip no frame: "+B.skip.join());
+    // the back-view climb frames have their own uploaded layer
+    ["climb/climb-pull", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-reach-right", "climb/climb-hang-two"].forEach(function(k){
+      expect(/^[0-9a-f]{32}$/.test(O.blob["painted-beanie/"+k]||""), "painted beanie has no blob id for "+k);
     });
-    expect(!B.skip.some(function(k){ return HAT_FRAMES.indexOf(k)<0; }), "skip list has an unknown frame");
+    expect(!HAT_FRAMES.some(function(k){ return !O.blob["painted-beanie/"+k]; }), "painted beanie blob ids miss a frame");
   });
   test("Hats: the Headwear picker groups by type with chips, sorted by unlock level, locked ones disabled; one head item at a time; choice persists", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 12;
@@ -4999,12 +5001,12 @@ and the project rules. It runs on its own private copy of the data, never your r
       for(var l of layers){ var im = new W.Image(); im.src = l.getAttribute("src"); await im.decode(); expect(im.naturalWidth===640 && im.naturalHeight===960, tag+": layer "+layerKey(l)+" is "+im.naturalWidth+"x"+im.naturalHeight); }
       P.dismount();
     }
-    // the painted beanie has no back view: it is skipped on this pose only (the other items still show)
+    // the painted beanie now has a back view (idle hat moved onto the head): it draws on this pose with the other items
     await perchBoot("homewall", function(s){ s.character.outfit = { headband:"beanie-red", shirt:"tee-navy" }; });
     var Pb = W.__cruxPerch; Pb.to("hangboard"); await wait(350);
-    var kinds = qa("#characterBody img.outfit-layer").filter(function(l){ return !l.hidden; }).map(layerKey);
-    expect(kinds.length===1 && /^shirt\/climb\/climb-hang-two$/.test(kinds[0]), "the beanie should be skipped, the tee kept: "+kinds.join(" "));
-    var oc = W.__cruxOutfit; expect(oc.items["beanie-red"].skip.indexOf("climb/climb-hang-two")>-1, "BEANIE_SKIP should list the hang frame");
+    var kinds = qa("#characterBody img.outfit-layer").filter(function(l){ return !l.hidden; }).map(layerKey).sort();
+    expect(kinds.join(" ")==="painted-beanie/climb/climb-hang-two shirt/climb/climb-hang-two", "the beanie and the tee should both draw on the hang: "+kinds.join(" "));
+    var oc = W.__cruxOutfit; expect(oc.items["beanie-red"].skip.indexOf("climb/climb-hang-two")<0, "BEANIE_SKIP should not list the hang frame");
     Pb.dismount();
   });
 
