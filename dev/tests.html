@@ -2705,7 +2705,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(typeof G.wallPhase==="function" && typeof G.wallNotes==="function" && typeof G.wallRound==="function", "wall run rules missing from the test hook");
     var p0 = G.wallPhase(0), p1 = G.wallPhase(20000), pT = G.wallPhase(40000), pE = G.wallPhase(90000);
     expect(p0.gap>p1.gap && p1.gap>pT.gap && p0.half>p1.half && p1.half>=pT.half && p0.look>pT.look, "ramp should speed up: "+JSON.stringify([p0, p1, pT]));
-    expect(JSON.stringify(pT)===JSON.stringify(pE) && JSON.stringify(G.wallPhase(25000))===JSON.stringify(pE), "plateau from 25 s on");
+    // OWNER CHANGED THIS (2026-12-18, "wall run should keep getting harder"): the ramp used to plateau at 25 s; it now runs the whole 45 s round with no plateau
+    var p25 = G.wallPhase(25000), p40b = G.wallPhase(40000), p44 = G.wallPhase(44500);
+    expect(p25.gap>p40b.gap && p40b.gap>p44.gap && p25.look>p40b.look && p40b.look>p44.look && p25.half>=p40b.half && p40b.half>=p44.half && p25.half>p44.half, "no plateau: still tightening at 25, 40 and 44.5 s: "+JSON.stringify([p25, p40b, p44]));
+    expect(JSON.stringify(G.wallPhase(45000))===JSON.stringify(pE) && JSON.stringify(G.wallPhase(60000))===JSON.stringify(pE), "the end values hold past 45 s");
+    expect([0, 8999, 9000, 17999, 18000, 27000, 36000, 44999, 60000].map(G.wallLevel).join()==="0,0,1,1,2,3,4,4,4", "five levels of 9 s: "+[0, 8999, 9000, 18000, 27000, 36000, 60000].map(G.wallLevel));
+    var m0 = G.wallMix(0), m1 = G.wallMix(1);
+    expect(m1.burstP>m0.burstP && m1.shortP>m0.shortP && m1.w2>m0.w2 && m1.w3>m0.w3 && m1.w1<m0.w1 && m1.w0<m0.w0 && m1.burstMax>=m0.burstMax, "doubles, quick runs and long jumps get likelier, next-door lanes and repeats rarer");
     expect(pE.early+pE.late>=400 && pE.look-pE.early>=600, "top speed keeps a 400 ms window and 600 ms of sight: "+JSON.stringify(pE));
     // owner changed Wall Run to 3/4/5 lanes (Easy/Normal/Hard): Normal keeps the old 400 ms window, Hard may go lower but never under ~300 ms
     var e3 = G.wallPhase(90000, 3), e4 = G.wallPhase(90000, 4), e5 = G.wallPhase(90000, 5);
@@ -3315,6 +3321,45 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
     expect(!W.__cruxGames.wallTrack().on, "Game sounds off: no track");
     await click("closeGamesBtn", 250);
+  });
+  test("Games: Wall Run levels (a Level pip row and cheer every 9 s, the lamp brightens, the music tempo and layers step up with them)", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.gameSound = true;
+    await boot(seed); await goHome();
+    var G = W.__cruxGames;
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
+    var g = G.current();
+    expect($("wrLvl").getAttribute("data-lv")==="0" && /Level 1/.test($("wrLvl").textContent) && $("wrLvl").querySelectorAll("i.on").length===1, "starts at Level 1");
+    var bpm0 = G.wallTrack().bpmNow;
+    g.t0 = W.performance.now()-9500; await wait(250);
+    expect($("wrLvl").getAttribute("data-lv")==="1" && /Level 2/.test($("wrLvl").textContent) && $("wrLvl").querySelectorAll("i.on").length===2 && qa(".wr-line")[0].getAttribute("data-lv")==="1", "Level 2 at 9 s");
+    expect(/Level 2/.test($("wrCheer").textContent) && $("wrCheer").classList.contains("wr-cheer-on"), "the new level cheers: "+$("wrCheer").textContent);
+    g.t0 = W.performance.now()-36500; await wait(300);
+    var tr = G.wallTrack();
+    expect($("wrLvl").getAttribute("data-lv")==="4" && $("wrLvl").querySelectorAll("i.on").length===5 && qa(".wr-line")[0].getAttribute("data-lv")==="4", "Level 5 at 36 s");
+    expect(tr.on && tr.level===4 && tr.bpmNow>bpm0*1.1 && tr.bpm===104, "the music is faster at Level 5: "+JSON.stringify(tr)+" was "+bpm0);
+    await click("closeGamesBtn", 250);
+  });
+  test("Games: Wall Run holds are the painted climbing holds, one look per lane, registered through the wr.hold0..4 art slots", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed); await goHome();
+    var G = W.__cruxGames;
+    expect(G.art["wr.hold"].src===null, "the generic wr.hold slot is still a plain default");
+    for(var k=0;k<5;k++) expect(G.art["wr.hold"+k] && /wall\/|_blob\//.test(G.art["wr.hold"+k].src||""), "slot wr.hold"+k+" has a painted hold: "+(G.art["wr.hold"+k] && G.art["wr.hold"+k].src));
+    expect(new Set([0, 1, 2, 3, 4].map(function(k){ return G.art["wr.hold"+k].src; })).size===5, "five different holds");
+    for(var L=3;L<=5;L++){
+      var s2 = clone(TEMPLATE); s2.settings.ackSafety = Date.now(); s2.games.wallRun.lanes = L;
+      await boot(s2); await goHome();
+      await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 150); await wait(200);
+      var h = qa(".wr-hold")[0], arts = [].slice.call(h.querySelectorAll(".wr-art"));
+      expect(arts.length===L && arts.every(function(a){ return a.tagName==="IMG"; }), L+" lanes: one hold picture per lane");
+      for(var ln=0;ln<L;ln++){
+        h.setAttribute("data-lane", String(ln));
+        var shown = arts.filter(function(a){ return W.getComputedStyle(a).display!=="none"; });
+        expect(shown.length===1 && shown[0].classList.contains("wr-art-"+ln), L+" lanes: lane "+ln+" shows its own hold");
+      }
+      expect(qa(".wr-rail").length===L && qa(".wr-pad").every(function(p){ var r = p.getBoundingClientRect(); return r.width>=56 && r.height>=56; }), L+" lanes: rails and 56 px pads");
+      await click("closeGamesBtn", 250);
+    }
   });
   // ---- end games code polish tests ----
 
