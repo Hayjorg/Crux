@@ -35,7 +35,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   var results = [];
   window.cruxTestResults = results;
 
-  var SHIM = '<base href="/"><script>(function(){window.__cruxTest=true;var S=parent.__cruxStore;' +
+  var SHIM = '<base href="../"><script>(function(){window.__cruxTest=true;var S=parent.__cruxStore;' +
     'var ls={getItem:function(k){if(parent.__fault&&parent.__fault.get)throw new Error("fault: read");return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){if(parent.__fault&&parent.__fault.set)throw new Error("QuotaExceededError");S[k]=String(v);},' +
     'removeItem:function(k){delete S[k];},clear:function(){Object.keys(S).forEach(function(k){delete S[k];});},' +
     'key:function(i){return Object.keys(S)[i]||null;},get length(){return Object.keys(S).length;}};' +
