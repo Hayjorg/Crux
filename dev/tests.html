@@ -2620,6 +2620,12 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(p0.gap>p1.gap && p1.gap>pT.gap && p0.half>p1.half && p1.half>=pT.half && p0.look>pT.look, "ramp should speed up: "+JSON.stringify([p0, p1, pT]));
     expect(JSON.stringify(pT)===JSON.stringify(pE) && JSON.stringify(G.wallPhase(25000))===JSON.stringify(pE), "plateau from 25 s on");
     expect(pE.early+pE.late>=400 && pE.look-pE.early>=600, "top speed keeps a 400 ms window and 600 ms of sight: "+JSON.stringify(pE));
+    // owner changed Wall Run to 3/4/5 lanes (Easy/Normal/Hard): Normal keeps the old 400 ms window, Hard may go lower but never under ~300 ms
+    var e3 = G.wallPhase(90000, 3), e4 = G.wallPhase(90000, 4), e5 = G.wallPhase(90000, 5);
+    expect(e3.early+e3.late>e4.early+e4.late && e4.early+e4.late===400 && e5.early+e5.late>=300 && e5.early+e5.late<400, "windows by difficulty: "+[e3, e4, e5].map(function(x){ return x.early+x.late; }));
+    expect(e5.gap<e4.gap && e4.gap<e3.gap && e5.look<e4.look && [e3, e4, e5].every(function(x){ return x.look-x.early>=580; }), "Hard is faster, and every level still shows a hold 580+ ms before its window");
+    expect(G.wallLanesOf(3)===3 && G.wallLanesOf(5)===5 && G.wallLanesOf(7)===4 && G.wallLanesOf("x")===4 && G.wallLanesOf(undefined)===4, "lane count clamps to 3..5, default 4");
+    expect([1, 2, 10, 11, 18, 19, 20].map(G.wallTuneStep).join()==="0,1,9,8,1,0,1", "tune walks up and down the scale: "+[1, 2, 10, 11, 18, 19, 20].map(G.wallTuneStep));
     var notes = [{ i:0, lane:0, due:2000 }, { i:1, lane:2, due:3000 }, { i:2, lane:1, due:4000 }, { i:3, lane:1, due:5000 }];
     var late0 = G.wallLate(notes[0]), early1 = G.wallEarly(notes[1]);
     expect(G.wallEarly(notes[0])>G.wallLate(notes[0]) && G.wallEarly(notes[0])+late0===2*G.wallHalf(notes[0]), "window is early-heavy: you reach for a hold as it comes");
@@ -2646,58 +2652,57 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(G.wallProgress({ due:3000 }, 3000)!==undefined, "progress helper");
   });
 
-  test("Games: Wall Run property, 500 seeds always solvable, fair lane changes, reaction window >= 400 ms at top speed, a null player scores 0", async function(){
+  test("Games: Wall Run property, 3/4/5 lanes always solvable, fair lane changes, windows never under ~300 ms, a null player scores 0", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     await boot(seed); await goHome();
     var G = W.__cruxGames, F = G.WR_FLOOR, R = G.WR_ROUND_MS;
-    // difficulty is monotone and plateaus; the hardest window and visible time hold the 400 ms floor
-    var prev = G.wallPhase(0), mono = true, minWin = 1e9, minSeen = 1e9;
-    for(var t=0;t<=70000;t+=250){
-      var ph = G.wallPhase(t);
-      if(ph.gap>prev.gap || ph.look>prev.look || ph.half>prev.half || ph.early>prev.early || ph.late>prev.late) mono = false;
-      minWin = Math.min(minWin, ph.half*2); minSeen = Math.min(minSeen, ph.look-ph.early); prev = ph;
-    }
-    expect(mono, "difficulty must not ease off during the round");
-    expect(minWin>=400, "tap window dips below 400 ms: "+minWin);
-    expect(minSeen>=600, "a hold is visible less than 600 ms before its window opens: "+minSeen);
-    var burstsSeen = 0, worstRepeat = 0, minN = 1e9, laneUse = [0, 0, 0], jumpsAtSpeed = 0, nullSlipsOk = true, floorsOk = 0;
-    for(var sd=1;sd<=500;sd++){
-      var s = sd*7919, notes = G.wallNotes(s), again = G.wallNotes(s);
-      expect(JSON.stringify(notes)===JSON.stringify(again), "not seeded, seed "+sd);
-      var live = notes.filter(function(n){ return n.due<R; }), run = 1;
-      expect(live.length>=50, "round too short: "+live.length+" seed "+sd);
-      minN = Math.min(minN, live.length);
-      expect(notes[0].due>=2000, "first hold is due too soon");
-      for(var i=0;i<notes.length;i++){
-        var n = notes[i]; laneUse[n.lane]++;
-        expect(n.lane===0 || n.lane===1 || n.lane===2, "bad lane");
-        if(i===0) continue;
-        var pn = notes[i-1], gap = n.due-pn.due, d = Math.abs(n.lane-pn.lane);
-        if(gap<F[d]) floorsOk++;                       // an unfair lane change for the time given
-        if(d===2 && n.due>30000) jumpsAtSpeed++;
-        if(i>=2 && gap<=F[0]+90 && pn.due-notes[i-2].due<=F[0]+90 && n.due>12000) burstsSeen++;
-        run = n.lane===pn.lane ? run+1 : 1; if(run>worstRepeat) worstRepeat = run;
+    [3, 4, 5].forEach(function(L){
+      var prev = G.wallPhase(0, L), mono = true, minWin = 1e9, minSeen = 1e9;
+      for(var t=0;t<=70000;t+=250){
+        var ph = G.wallPhase(t, L);
+        if(ph.gap>prev.gap || ph.look>prev.look || ph.half>prev.half || ph.early>prev.early || ph.late>prev.late) mono = false;
+        minWin = Math.min(minWin, ph.half*2); minSeen = Math.min(minSeen, ph.look-ph.early); prev = ph;
       }
-      // perfect play and the three fairest edges of the window are all clean
-      [0, 1, -1].forEach(function(e){
-        var fair = live.filter(function(n){ return n.due+G.wallLate(n)<R; });   // the round clock ends the last window
-        var taps = fair.map(function(n){ return { t:n.due+(e>0 ? G.wallLate(n) : e<0 ? -G.wallEarly(n) : 0), lane:n.lane }; });
-        var res = G.wallRound(notes, taps);
-        expect(fair.length>=live.length-1 && res.peak===fair.length && res.slips===0 && res.hits===fair.length, "unsolvable edge "+e+" seed "+sd+": "+JSON.stringify([res.peak, res.slips, fair.length]));
-      });
-      // nobody taps: score 0, one slip per hold, the round still ends (it is a replay to the end)
-      var nul = G.wallRound(notes, []);
-      if(nul.peak!==0 || nul.hits!==0 || nul.h!==0) nullSlipsOk = false;
-      // always 150 ms past the window (it can only land on a later hold of the same lane): most holds are missed
-      var offs = G.wallRound(notes, live.map(function(n){ return { t:n.due+G.wallLate(n)+150, lane:n.lane }; }));
-      expect(offs.peak<live.length*0.4, "taps outside the window climb too well, seed "+sd+": "+offs.peak+" of "+live.length);
-    }
-    expect(floorsOk===0, floorsOk+" lane changes were closer than the fair floor");
-    expect(worstRepeat<=G.WR_MAX_RUN, "same lane "+worstRepeat+" times in a row");
-    expect(nullSlipsOk, "a null player moved");
-    expect(laneUse.every(function(c){ return c>0.2*(laneUse[0]+laneUse[1]+laneUse[2]); }), "lanes unevenly used: "+laneUse);
-    expect(burstsSeen>=300, "too few quick runs of 3+ holds at the floor spacing: "+burstsSeen);
-    expect(jumpsAtSpeed>0, "no across-the-wall jumps late in the round: too easy");
+      expect(mono, L+" lanes: difficulty must not ease off during the round");
+      expect(minWin>=(L===5 ? 300 : 400), L+" lanes: tap window dips to "+minWin);
+      expect(minSeen>=580, L+" lanes: a hold is visible only "+minSeen+" ms before its window opens");
+      var burstsSeen = 0, worstRepeat = 0, laneUse = [], jumpsAtSpeed = 0, nullSlipsOk = true, floorsOk = 0, i;
+      for(i=0;i<L;i++) laneUse.push(0);
+      for(var sd=1;sd<=150;sd++){
+        var s2 = sd*7919, notes = G.wallNotes(s2, null, L), again = G.wallNotes(s2, null, L);
+        expect(JSON.stringify(notes)===JSON.stringify(again), "not seeded, seed "+sd);
+        var live = notes.filter(function(n){ return n.due<R; }), run = 1;
+        expect(live.length>=50, L+" lanes: round too short: "+live.length+" seed "+sd);
+        expect(notes[0].due>=2000, "first hold is due too soon");
+        for(i=0;i<notes.length;i++){
+          var n = notes[i]; laneUse[n.lane]++;
+          expect(n.lane>=0 && n.lane<L && n.m===L, "bad lane "+n.lane+" of "+L);
+          if(i===0) continue;
+          var pn = notes[i-1], gap = n.due-pn.due, d = Math.abs(n.lane-pn.lane);
+          if(gap<F[d]) floorsOk++;                       // an unfair lane change for the time given
+          if(d>=2 && n.due>30000) jumpsAtSpeed++;
+          if(i>=2 && gap<=F[0]+90 && pn.due-notes[i-2].due<=F[0]+90 && n.due>12000) burstsSeen++;
+          run = n.lane===pn.lane ? run+1 : 1; if(run>worstRepeat) worstRepeat = run;
+        }
+        [0, 1, -1].forEach(function(e){
+          var fair = live.filter(function(n){ return n.due+G.wallLate(n)<R; });   // the round clock ends the last window
+          var taps = fair.map(function(n){ return { t:n.due+(e>0 ? G.wallLate(n) : e<0 ? -G.wallEarly(n) : 0), lane:n.lane }; });
+          var res = G.wallRound(notes, taps);
+          expect(fair.length>=live.length-1 && res.peak===fair.length && res.slips===0 && res.hits===fair.length, L+" lanes: unsolvable edge "+e+" seed "+sd+": "+JSON.stringify([res.peak, res.slips, fair.length]));
+        });
+        var nul = G.wallRound(notes, []);
+        if(nul.peak!==0 || nul.hits!==0 || nul.h!==0) nullSlipsOk = false;
+        var offs = G.wallRound(notes, live.map(function(n){ return { t:n.due+G.wallLate(n)+150, lane:n.lane }; }));
+        expect(offs.peak<live.length*0.4, L+" lanes: taps outside the window climb too well, seed "+sd+": "+offs.peak+" of "+live.length);
+      }
+      var tot = laneUse.reduce(function(a2, c){ return a2+c; }, 0);
+      expect(floorsOk===0, L+" lanes: "+floorsOk+" lane changes were closer than the fair floor");
+      expect(worstRepeat<=G.WR_MAX_RUN, L+" lanes: same lane "+worstRepeat+" times in a row");
+      expect(nullSlipsOk, L+" lanes: a null player moved");
+      expect(laneUse.every(function(c){ return c>0.45*tot/L; }), L+" lanes unevenly used: "+laneUse);
+      expect(burstsSeen>=100, L+" lanes: too few quick runs of 3+ holds at the floor spacing: "+burstsSeen);
+      expect(jumpsAtSpeed>0, L+" lanes: no across-the-wall jumps late in the round: too easy");
+    });
   });
 
   test("Games: Wall Run is failable and has a ceiling (noisy players slip, a button-masher goes nowhere)", async function(){
@@ -2707,14 +2712,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     function gauss(){ var u = 1-rnd(), v = rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
     var sumAvg = 0, sumPerfect = 0, spamMax = 0, avgSlips = 0, runs = 100, avgPassTop = 0, avgTopN = 0;
     for(var sd=1;sd<=runs;sd++){
-      var notes = G.wallNotes(sd*104729), live = notes.filter(function(n){ return n.due<R; });
+      var notes = G.wallNotes(sd*104729, null, 4), live = notes.filter(function(n){ return n.due<R; });
       var avgTaps = [];
       live.forEach(function(n){ if(rnd()<0.05) return; avgTaps.push({ t:n.due+25+gauss()*90*(1+0.15*n.due/R), lane:n.lane }); });
       var a = G.wallRound(notes, avgTaps);
       sumAvg += a.peak; avgSlips += a.slips;
       live.forEach(function(n){ if(n.due>=30000){ avgTopN++; } });
       sumPerfect += live.length;
-      var spam = []; for(var t=0, k=0;t<R;t+=150, k++) spam.push({ t:t, lane:k%3 });
+      var spam = []; for(var t=0, k=0;t<R;t+=150, k++) spam.push({ t:t, lane:k%4 });
       spamMax = Math.max(spamMax, G.wallRound(notes, spam).peak);
     }
     var mean = sumAvg/runs, ceil = sumPerfect/runs;
@@ -2733,11 +2738,12 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("gmCard_wallRun", 150);
     expect(/Wall Run/.test($("gamesTitle").textContent) && visible("gmStartBtn"), "intro");
     await click("gmStartBtn", 120);
-    ["wrL", "wrM", "wrR"].forEach(function(id){
+    ["wrP0", "wrP1", "wrP2", "wrP3"].forEach(function(id){
       var cs = W.getComputedStyle($(id));
       expect($(id).offsetWidth>=56 && $(id).offsetHeight>=56 && cs.touchAction==="manipulation", id+" size "+$(id).offsetWidth+"x"+$(id).offsetHeight+" "+cs.touchAction);
     });
-    var g = G.current(), ids = ["wrL", "wrM", "wrR"];
+    expect(!D.getElementById("wrP4") && qa(".wr-lane").length===4, "Normal is 4 lanes");
+    var g = G.current(), ids = ["wrP0", "wrP1", "wrP2", "wrP3"];
     function press(lane){ $(ids[lane]).dispatchEvent(new W.Event("pointerdown", { bubbles:true, cancelable:true })); }
     async function until(ms){ for(var k=0;k<400 && W.performance.now()-g.t0<ms;k++) await wait(10); }
     var n0 = g.notes[0], n1 = g.notes[1];
@@ -2746,7 +2752,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     press(n0.lane); await wait(40);
     expect(g.st.h===1 && g.st.peak===1 && +$("gmScore").textContent===1, "hit: h="+g.st.h);
     expect(qa(".wr-lane[data-flash='hit']").length===1, "the lane should flash on a hit");
-    press((n0.lane+1)%3); await wait(40);
+    press((n0.lane+1)%4); await wait(40);
     expect(g.st.h===0 && g.st.peak===1 && g.st.slips===1 && /slip/i.test($("wrSlip").textContent) && $("wrSlip").classList.contains("wr-slip-on"), "stray tap should slip with a visible label: h="+g.st.h);
     expect(+$("gmScore").textContent===1, "score stays the peak");
     await until(n1.due+G.wallLate(n1)+120);             // a hold left alone slips by itself; height floors at 0
@@ -2761,7 +2767,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     for(var k=0;k<60 && !D.getElementById("gmAgainBtn");k++) await wait(50);
     expect(!!D.getElementById("gmAgainBtn") && /Good climb/.test($("gmStage").textContent) && /slip/.test($("gmStage").textContent), "end screen: "+$("gmStage").textContent.slice(0, 120));
     var sv = saved().games.wallRun;
-    expect(sv.plays===1 && sv.best===1 && sv.longestRun===1, "saved: "+JSON.stringify(sv));
+    expect(sv.plays===1 && sv.best===1 && sv.longestRun===1 && sv.lanes===4 && sv.bestL4===1 && sv.bestL3===0 && sv.bestL5===0, "saved: "+JSON.stringify(sv));
     expect(saved().games.reachTimer.plays===0, "reach timer data touched");
     await click("closeGamesBtn", 250);
   });
@@ -2802,7 +2808,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var g = G.current();
     g.t0 -= g.notes[0].due-300;                          // bring the first hold to its window
     for(var k=0;k<60 && W.performance.now()-g.t0<g.notes[0].due;k++) await wait(10);
-    $(["wrL", "wrM", "wrR"][g.notes[0].lane]).dispatchEvent(new W.Event("pointerdown", { bubbles:true, cancelable:true })); await wait(40);
+    $("wrP"+g.notes[0].lane).dispatchEvent(new W.Event("pointerdown", { bubbles:true, cancelable:true })); await wait(40);
     expect(g.st.h===1, "no hit");
     var t0 = g.t0; hide(true); await wait(60);
     expect(G.paused() && visible("gmPaused"), "didn't pause");
@@ -2821,13 +2827,20 @@ and the project rules. It runs on its own private copy of the data, never your r
 
   test("Games: Reach Timer is off the menu but its saved data survives normalisation and unknown ids are kept", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
-    seed.games = { reachTimer:{ best:12, plays:5, bestStreak:7 }, futureGame:{ best:3, plays:1, odd:"x" }, wallRun:{ best:"9", plays:2, longestRun:-1 } };
+    seed.games = { reachTimer:{ best:12, plays:5, bestStreak:7 }, futureGame:{ best:3, plays:1, odd:"x" }, wallRun:{ best:"9", plays:2, longestRun:-1, lanes:9 } };
     await boot(seed); await goHome();
     var G = W.__cruxGames, s = saved();
     expect(G.menuIds().indexOf("reachTimer")<0, "retired game on the menu");
     expect(s.games.reachTimer.best===12 && s.games.reachTimer.plays===5 && s.games.reachTimer.bestStreak===7, "reach timer data lost: "+JSON.stringify(s.games.reachTimer));
     expect(s.games.futureGame && s.games.futureGame.best===3 && s.games.futureGame.odd==="x", "unknown game id dropped: "+JSON.stringify(s.games.futureGame));
-    expect(s.games.wallRun.best===9 && s.games.wallRun.plays===2 && s.games.wallRun.longestRun===0, "wall run normalised: "+JSON.stringify(s.games.wallRun));
+    expect(s.games.wallRun.best===9 && s.games.wallRun.plays===2 && s.games.wallRun.longestRun===0 && s.games.wallRun.lanes===4 && s.games.wallRun.bestL5===0, "wall run normalised: "+JSON.stringify(s.games.wallRun));
+    var s2 = clone(TEMPLATE); s2.settings.ackSafety = Date.now(); s2.games = { wallRun:{ best:7, plays:3, lanes:"5", bestL5:"6" } };
+    await boot(s2); await goHome();
+    var w2 = saved().games.wallRun;
+    expect(w2.lanes===5 && w2.bestL5===6 && w2.best===7 && w2.longestRun===0, "saved choice and per-difficulty best survive a reload: "+JSON.stringify(w2));
+    var s3 = clone(TEMPLATE); s3.settings.ackSafety = Date.now(); delete s3.games.wallRun;
+    await boot(s3); await goHome();
+    expect(saved().games.wallRun.lanes===4, "a save with no Wall Run entry defaults to Normal");
   });
   // ---- end wallRun tests ----
 
@@ -3122,17 +3135,73 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(Math.abs(gap())<=3, "climber floats "+gap().toFixed(1)+" px above the tower after 3 drops");
     await click("closeGamesBtn", 250);
   });
-  test("Games: Wall Run's climber stands clear of the tap pads, and the slip label stays on one line", async function(){
+  test("Games: Wall Run's climber stands clear of the tap pads with 3, 4 and 5 lanes, pads stay wide enough, and the slip label stays on one line", async function(){
+    for(var L=3;L<=5;L++){
+      var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.games.wallRun.lanes = L;
+      await boot(seed); await goHome();
+      await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 150);
+      await wait(300);
+      expect(qa(".wr-lane").length===L, L+" lanes expected, got "+qa(".wr-lane").length);
+      var im = $("gmClimberImg").getBoundingClientRect(), soles = im.top + im.height*0.874, stage = $("gmStage").getBoundingClientRect();
+      qa(".wr-pad").forEach(function(pd){
+        var r = pd.getBoundingClientRect();
+        expect(soles <= r.top+2, L+" lanes: the climber's soles ("+soles.toFixed(0)+") should end above the pad ("+r.top.toFixed(0)+")");
+        expect(r.width>=56 && r.height>=56, L+" lanes: pad "+r.width+"x"+r.height);
+      });
+      var lw = qa(".wr-lane").map(function(b){ return b.getBoundingClientRect().width; });
+      if(stage.width>=56*L) expect(lw.every(function(x){ return x>=56; }), L+" lanes: lane widths "+lw.join(","));
+      var line = qa(".wr-line")[0].getBoundingClientRect();
+      expect(line.top-stage.top > 150 && line.top-stage.top < im.top-stage.top+im.height*0.5, "the hold line should meet the climber's upper body: "+(line.top-stage.top).toFixed(0));
+      expect(getComputedStyle($("wrSlip")).whiteSpace==="nowrap", "slip label should not wrap onto two lines");
+      await click("closeGamesBtn", 250);
+    }
+  });
+  test("Games: Wall Run difficulty choice on the intro (Easy 3 / Normal 4 / Hard 5), remembered, and keys 1..N plus A S D F G", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     await boot(seed); await goHome();
-    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 150);
-    await wait(300);
-    var im = $("gmClimberImg").getBoundingClientRect(), pad = qa("#wrM .wr-pad")[0].getBoundingClientRect();
-    var soles = im.top + im.height*0.874;
-    expect(soles <= pad.top+2, "the climber's soles ("+soles.toFixed(0)+") should end above the middle pad ("+pad.top.toFixed(0)+")");
-    var line = qa(".wr-line")[0].getBoundingClientRect(), stage = $("gmStage").getBoundingClientRect();
-    expect(line.top-stage.top > 150 && line.top-stage.top < im.top-stage.top+im.height*0.5, "the hold line should meet the climber's upper body: "+(line.top-stage.top).toFixed(0));
-    expect(getComputedStyle($("wrSlip")).whiteSpace==="nowrap", "slip label should not wrap onto two lines");
+    var G = W.__cruxGames;
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await wait(60);
+    var seg = qa(".wr-seg button");
+    expect(seg.length===3 && seg.map(function(b){ return b.textContent.replace(/\s+/g, " "); }).join("|")==="Easy 3 lanes|Normal 4 lanes|Hard 5 lanes", "difficulty buttons: "+seg.map(function(b){ return b.textContent; }));
+    expect(seg[1].getAttribute("aria-checked")==="true" && seg[0].offsetHeight>=44, "Normal is the default and buttons are 44 px tall");
+    await click(seg[2], 80);
+    expect(saved().games.wallRun.lanes===5 && seg[2].getAttribute("aria-checked")==="true" && seg[1].getAttribute("aria-checked")==="false", "Hard didn't save: "+JSON.stringify(saved().games.wallRun));
+    await click("gmStartBtn", 150);
+    var g = G.current();
+    expect(g.lanes===5 && qa(".wr-lane").length===5 && g.notes.every(function(n){ return n.m===5; }), "Hard runs 5 lanes");
+    var keyIn = ["1", "g", "5", "a", "ArrowLeft"], t0 = g.taps;
+    keyIn.forEach(function(k){ D.dispatchEvent(new W.KeyboardEvent("keydown", { key:k, bubbles:true })); });
+    expect(g.taps===t0+4, "keys 1, A, G, 5 tap a lane; arrows are off at 5 lanes: "+(g.taps-t0));
+    await click("closeGamesBtn", 250);
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await wait(60);
+    expect(qa(".wr-seg button")[2].getAttribute("aria-checked")==="true", "the choice is remembered next time");
+    await click(qa(".wr-seg button")[0], 80); await click("gmStartBtn", 150);
+    g = G.current(); t0 = g.taps;
+    ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "4"].forEach(function(k){ D.dispatchEvent(new W.KeyboardEvent("keydown", { key:k, bubbles:true })); });
+    expect(g.lanes===3 && g.taps===t0+4, "Easy: arrows work, key 4 doesn't: "+(g.taps-t0));
+    await click("closeGamesBtn", 250);
+  });
+  test("Games: Wall Run's backing track runs only during a round with Music and Game sounds on, and stops with it", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.music = true; seed.settings.gameSound = true;
+    await boot(seed); await goHome();
+    var G = W.__cruxGames;
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150);
+    expect(!G.wallTrack().on, "the track must not play on the intro");
+    await click("gmStartBtn", 200);
+    var tr = G.wallTrack();
+    expect(tr.on && tr.flag && tr.bpm===104, "Normal track should be running at 104 bpm: "+JSON.stringify(tr));
+    var g = G.current(); g.paused = true; await wait(150);     // paused: stays alive but silent (level 0), restarts nothing
+    g.paused = false;
+    await click("closeGamesBtn", 350);
+    await wait(150);
+    expect(!G.wallTrack().on && !G.wallTrack().flag, "the track must stop when the round is closed");
+    var s2 = saved(); s2.settings.music = false; await boot(s2); await goHome();
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
+    expect(!W.__cruxGames.wallTrack().on, "Music off: no track");
+    await click("closeGamesBtn", 250);
+    var s3 = saved(); s3.settings.music = true; s3.settings.gameSound = false; await boot(s3); await goHome();
+    await click("openGamesBtn", 250); await click("gmCard_wallRun", 150); await click("gmStartBtn", 200);
+    expect(!W.__cruxGames.wallTrack().on, "Game sounds off: no track");
     await click("closeGamesBtn", 250);
   });
   // ---- end games code polish tests ----

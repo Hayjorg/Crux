@@ -183,12 +183,20 @@ A small, optional play area for rest times, using the player's own climber. Remo
      top tier (score is the round peak). Crossing time ramps in 50 ms steps, 2400 -> 1350 ms over 22 blocks (405 ms window at the floor);
      the first 3 blocks are learn blocks. Flag at 30 blocks (re-plants if the tower drops under it). `{best, plays, tallest, perfects}`.
      Bot: `node dev/stack-bot.js`.
-  4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu). Holds come down a three-lane wall in a seeded sequence; tap a hold's lane
-     as it reaches the climber's hands. Window is early-heavy: 350/250 ms early/late at the start -> 260/140 ms at top (400 ms total, reached by
-     25 s then a plateau); a hold is on the wall 2.0 -> 0.9 s (>= 600 ms of sight before its window), mean gap 950 -> 400 ms with doubles and
-     short runs (2-4 holds), floors by lane distance (280/340/420 ms), same lane <= 3 in a row. A hit climbs one move; a miss, a late tap or a
-     stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on). Score = peak height. Reduced motion: next three holds in fixed
-     rows with a fuse bar. `{best, plays, longestRun}`. Bot: `node dev/wallrun-bot.js`.
+  4. **Wall Run** `wallRun`, 45 s (replaced Reach Timer on the menu; piano-tiles style rest tool, 2026-12). Holds come down the wall in 3, 4 or 5 lanes in a seeded
+     sequence; tap a hold's lane as it reaches the climber's hands, each hit plays the next note of a pentatonic tune (same C-major-pentatonic-from-C6 as the game sounds).
+     **Difficulty** is a segmented control injected into the shell's intro (`wrIntroSeg`, via the def's `intro` getter; the shell has no hook): Easy = 3 lanes, Normal = 4
+     (default), Hard = 5. Choice saved in `state.games.wallRun.lanes` (3..5, else 4, clamped in `gamesNormalize`). Score is still peak height; `best` is the overall best, and
+     `bestL3/bestL4/bestL5` (flat fields, Math.max extras) are the best per difficulty. Pacing per lane count (`WR_MODES`, start -> top speed at 25 s then a plateau):
+     window early/late 360/260 -> 270/160 (430 ms) Easy, 350/250 -> 260/140 (400 ms) Normal, 330/230 -> 210/110 (320 ms) Hard (the only level under 400 ms; never under ~300);
+     a hold is on the wall 2.1 -> 1.0 / 2.0 -> 0.9 / 1.85 -> 0.85 s (>= 580 ms of sight before its window); mean gap 1000 -> 480 / 950 -> 420 / 860 -> 340 ms with doubles and
+     short runs (2-4 holds); floors by lane distance (280/340/420/470/510 ms), same lane <= 3 in a row, next-door lanes preferred. A hit climbs one move; a miss, a late tap or a
+     stray tap slips one move (floor 0, one stray slip per 350 ms, round goes on; the slip sound is a soft thud). Keys: 1..N, A S D F G, arrows at 3 (left, up/down, right) and 4 lanes.
+     Lanes are laid out inline (left %), pads 56 px, the pads under the climber are dimmed. Reduced motion: next three holds in fixed rows with a fuse bar (any lane count).
+     **Music:** a code-made backing loop (Am-F-C-G pad and bass, marimba arpeggio and hats that come in as the wall speeds up; 88 / 104 / 120 bpm by difficulty) lives in Wall Run's own region
+     (`wrMusicStart/Stop`), independent of `musicSync()` except that `musicWanted()` returns null while `wrTrackOn`. Plays only during a round and only with `settings.music` AND
+     `settings.gameSound` on (Music is off by default; the intro hint says to turn it on in Settings); silent in the last 3.5 s of a timer phase, ducked near timer beeps, silent when paused or hidden, stops with the round.
+     `{best, plays, longestRun, lanes, bestL3, bestL4, bestL5}`. Bot: `node dev/wallrun-bot.js` (per difficulty).
   Retired: Reach Timer is off the menu (unregistered; its pure rules, `GAME_ART` slots and saved `reachTimer` data are kept). Hold Hop is
   retired (saved `holdHop` kept). Chalk Rhythm is cut (code, `.cr-` CSS, art slots, tests); its saved `chalkRhythm` data and the legacy
   `chalkUp` key are kept (gamesNormalize keeps unknown ids; the one-time `_meta.chalkMigrated` copy is unchanged).
