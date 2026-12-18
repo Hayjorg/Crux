@@ -2168,13 +2168,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(lost.every(function(h, i){ return cell(h).querySelector(".rr-badge").textContent===String(i+1); }), "answer not shown");
     expect(cell(dec).getAttribute("data-state")==="wrong" && !!getComputedStyle(cell(dec).querySelector(".rr-badge"), "::before").content, "no X on the wrong hold");
     await wait(1900);
-    expect(g.phase==="show" && g.route.length===5, "a fresh 5-hold route should follow a lost one: "+g.phase+" "+g.route.length);
-    await wait(G.routeShowMs(5)+60);
+    // (changed on purpose, twist rounds: the third route of a round is the first twist, so it is announced and worth x2)
+    expect(g.route.length===5 && g.twist && (g.phase==="announce" || g.phase==="show"), "a fresh 5-hold twist route should follow a lost one: "+g.phase+" "+g.route.length);
+    var tries = 0; while(g.phase!=="input" && tries++<80) await wait(100);
     g.route.forEach(function(h){ cell(h).click(); }); await wait(60);
-    expect(g.score===10 && g.N===6, "after a loss the ladder resumes: "+g.score+" N "+g.N);
+    expect(g.score===15 && g.N===6 && g.twistsDone===1, "after a loss the ladder resumes, the twist route pays double: "+g.score+" N "+g.N);
     await click("closeGamesBtn", 250);
     var s = saved().games.routeRead;
-    expect(s.best===10 && s.plays===1 && s.longest===5, "route read save wrong: "+JSON.stringify(s));
+    expect(s.best===15 && s.plays===1 && s.longest===5, "route read save wrong: "+JSON.stringify(s));
   });
 
   test("Games: Route Read closes itself when rest ends, records once, no Play again, and hiding pauses it", async function(){
@@ -2197,6 +2198,92 @@ and the project rules. It runs on its own private copy of the data, never your r
     var s = saved().games.routeRead;
     expect(s.plays===1 && s.best===0, "round not recorded exactly once: "+JSON.stringify(s));
     await click("startBtn", 150);
+  });
+  test("Games: Route Read twist rules are pure (schedule, seeded order, mirror, down-climb, flash window, points, 500 seeds)", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed);
+    var G = W.__cruxGames; expect(G && G.routeTwistAt && G.routeMirror && G.routeTapOrder && G.routeTwistShowMs && G.routePoints, "twist hooks missing");
+    var C = G.routeConst; expect(C.twistFirst===2 && C.twistEvery===3 && C.announceMs===1000 && C.flashMinMs>=1800, "twist constants");
+    var ids = G.routeTwists.map(function(t){ return t.id; }).sort().join();
+    expect(ids==="down,flash,mirror" && G.routeTwists.every(function(t){ return t.mult===2 && t.name && t.rule; }), "three twists, each x2, each named");
+    var bad = "";
+    for(var sd=1;sd<=500 && !bad;sd++){
+      var seen = [];
+      for(var i=0;i<30;i++){
+        var t = G.routeTwistAt(sd*7919, i), again = G.routeTwistAt(sd*7919, i);
+        if((t&&t.id)!==(again&&again.id)){ bad = "not deterministic "+sd+" "+i; break; }
+        var want = i>=2 && (i-2)%3===0;
+        if(!!t!==want){ bad = "wrong schedule seed "+sd+" route "+i; break; }
+        if(t) seen.push(t.id);
+      }
+      for(var b=0;b+3<=seen.length && !bad;b+=3) if(seen.slice(b, b+3).sort().join()!==ids) bad = "a block of three twists should have each kind once: "+seen.join();
+    }
+    expect(!bad, bad);
+    expect(!G.routeTwistAt(5, 0) && !G.routeTwistAt(5, 1) && !G.routeTwistAt(5, -3) && !G.routeTwistAt(5, NaN), "the first two routes are plain");
+    for(var s2=1;s2<=500 && !bad;s2++){
+      for(var n=4;n<=10 && !bad;n++){
+        var w = G.routeWall(s2*131, n), m = G.routeMirror(w);
+        if(!G.routeWallCheck(m)){ bad = "mirrored wall invalid seed "+s2+" n "+n; break; }
+        var mm = G.routeMirror(m);
+        if(JSON.stringify(mm)!==JSON.stringify(w)){ bad = "mirror twice isn't the identity "+s2; break; }
+        if(!w.target.every(function(h, k){ return m.target[k].row===h.row && m.target[k].col===4-h.col; })){ bad = "mirror didn't flip columns "+s2; break; }
+        var down = G.routeTapOrder(w, G.routeTwists[0]);
+        if(G.routeTwists[0].id!=="down" || down.length!==n || down[0].row!==w.target[n-1].row || down[n-1].row!==0){ bad = "down-climb order wrong "+s2; break; }
+        if(JSON.stringify(G.routeTapOrder(w, null))!==JSON.stringify(w.target)){ bad = "plain order changed "+s2; break; }
+      }
+    }
+    expect(!bad, bad);
+    var tw = {}; G.routeTwists.forEach(function(t){ tw[t.id] = t; });
+    expect(JSON.stringify(G.routeTapOrder(G.routeWall(9, 6), tw.mirror))===JSON.stringify(G.routeMirror(G.routeWall(9, 6)).target), "mirror tap order is the flipped route");
+    for(var n2=4;n2<=10;n2++){
+      var base = G.routeShowMs(n2), fl = G.routeTwistShowMs(tw.flash, n2);
+      expect(fl>=1800 && fl<=base && G.routeTwistShowMs(tw.down, n2)===base && G.routeTwistShowMs(tw.mirror, n2)===base && G.routeTwistShowMs(null, n2)===base, "show windows for N "+n2);
+      expect(G.routePoints(n2, tw.down)===2*n2 && G.routePoints(n2, null)===n2, "points for N "+n2);
+    }
+    expect(G.routeTwistShowMs(tw.flash, 4)>=1800 && G.routeTwistShowMs(tw.flash, 4)<G.routeShowMs(4) && G.routeTwistShowMs(tw.flash, 10)<G.routeShowMs(10), "flash is shorter but never under 1.8 s");
+    expect(G.routeSummary(4, 6, 2).note==="4 routes · longest 6 · 2 twists" && G.routeSummary(4, 6, 1).note.indexOf("1 twist")>0 && G.routeSummary(4, 6).note==="4 routes · longest 6", "summary mentions twists");
+  });
+
+  test("Games: Route Read bot models twist rounds (twists are harder per route, worth x2, skill bands still order)", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed);
+    var G = W.__cruxGames, Bot = window.RouteBot; expect(Bot && G.routeTwistAt, "bot or hooks missing");
+    var api = { routeWall:G.routeWall, routeShowMs:G.routeShowMs, routeNextLen:G.routeNextLen, routeConst:G.routeConst, routeTwistAt:G.routeTwistAt, routeTwistShowMs:G.routeTwistShowMs, routePoints:G.routePoints };
+    var beg = Bot.table(api, "beginner", 200), avg = Bot.table(api, "average", 200), str = Bot.table(api, "strong", 200), plain = Bot.table(api, "average", 200, 1000, { noTwists:true });
+    function rate(t, k){ var e = t.byTwist[k]; return e ? e.passes/e.tries : -1; }
+    expect(avg.twistShare>0.2 && avg.twistShare<0.4, "about a third of routes should be twists: "+avg.twistShare.toFixed(2));
+    ["down", "mirror", "flash"].forEach(function(k){ expect(rate(avg, k)>=0.3 && rate(avg, k)<rate(avg, "plain"), "average "+k+" should be possible but harder than plain: "+rate(avg, k).toFixed(2)+" vs "+rate(avg, "plain").toFixed(2)); });
+    expect(avg.mean>plain.mean && avg.mean<plain.mean*1.5, "twists should add a bonus, not double scores: "+avg.mean.toFixed(1)+" vs "+plain.mean.toFixed(1));
+    expect(beg.mean<avg.mean && avg.mean<str.mean, "bands should still order by skill with twists");
+  });
+
+  test("Games: Route Read twist round plays: announced, labelled with an icon and words, down-climb order, mirror flip, x2 points", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed); await goHome();
+    var G = W.__cruxGames; G.routeReduced(true);          // still variant: every rule, no animation
+    await click("openGamesBtn", 250); await click("gmCard_routeRead", 150); await click("gmStartBtn", 150);
+    var g = G.current(), cell = function(h){ return $("rrCell_"+h.row+"_"+h.col); };
+    async function toInput(){ var k = 0; while(g.phase!=="input" && k++<120) await wait(100); expect(g.phase==="input", "never reached input"); }
+    async function solve(){ g.route.slice().forEach(function(h){ cell(h).click(); }); await wait(60); }
+    expect(!g.twist, "route 1 is plain"); await toInput(); await solve();
+    var k0 = 0; while(g.phase!=="show" && k0++<40) await wait(50);
+    expect(!g.twist && g.routeNo===2, "route 2 is plain"); await toInput(); await solve();
+    var k1 = 0; while(g.phase!=="announce" && k1++<40) await wait(50);
+    var tw = g.twist; expect(tw && g.routeNo===3 && g.phase==="announce", "route 3 should announce a twist, got "+g.phase);
+    expect(!$("rrBanner").hidden && $("rrBanner").textContent.indexOf(tw.name)>=0 && $("rrBanner").querySelector("svg") && /x2/.test($("rrBanner").textContent), "banner needs the name, an icon and the multiplier: "+$("rrBanner").textContent);
+    expect(!D.querySelector(".rr-badge:not(:empty)"), "nothing is shown on the wall during the announcement");
+    var a0 = g.actions; cell(g.route[0]).click(); await wait(30); expect(g.actions===a0 && g.step===0, "a tap during the announcement counted");
+    var k2 = 0; while(g.phase==="announce" && k2++<40) await wait(50);
+    expect(g.phase==="show" && $("rrBanner").hidden && $("rrLabel").querySelector(".rr-tw svg") && $("rrLabel").textContent.indexOf(tw.name)>=0, "show phase should keep the twist label: "+$("rrLabel").textContent);
+    expect(g.phaseEnd-g.phaseStart===G.routeTwistShowMs(tw, g.N), "show window follows the twist");
+    var before = g.wallDef; await toInput();
+    expect(g.phase==="input" && $("rrLabel").textContent.indexOf(tw.name)>=0, "input label keeps the twist");
+    var sc0 = g.score, n = g.N;
+    if(tw.id==="mirror") expect(g.wallDef!==before && g.route.every(function(h, i){ return h.col===4-before.target[i].col && h.row===before.target[i].row; }) && g.route.every(function(h){ return !cell(h).hidden; }), "mirror: the wall flips and the route is the mirror image");
+    if(tw.id==="down") expect(g.route[0].row===before.target[n-1].row && g.route[n-1].row===0, "down-climb: the top hold is first");
+    await solve();
+    expect(g.score===sc0+2*n && g.twistsDone===1, "twist route pays double: "+g.score+" from "+sc0+" N "+n);
+    await click("closeGamesBtn", 250); G.routeReduced(null);
   });
   // ---- end routeRead tests ----
   // ---- routeRead polish tests ----

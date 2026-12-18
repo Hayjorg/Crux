@@ -177,7 +177,11 @@ A small, optional play area for rest times, using the player's own climber. Remo
   2. **Route Read** `routeRead`, 60 s, a spray wall. 5 x 5 irregular wall (holds only where the generator puts them), two interleaved routes in
      different colour + shape; one is called, tap its holds in order from memory (N 4 to 10, start 5; N+1 on a clean route, N-1 after a loss).
      A wrong tap loses that route (it is re-shown for 1.8 s, then the next route). +N per route. `{best, plays, longest}`.
+     **Twist rounds (2026-12-18, owner asked for a twist):** routes 1 and 2 of a round are plain, then every 3rd route (index 2, 5, 8 ...) is a twist worth x2 points,
+     announced for 1 s (banner with icon, name, plain rule, "Worth x2") before its show; the label keeps a pill (icon + name + x2) and one line of rule while playing. Each block of three twists has each kind once in an order fixed by the round seed (`routeTwistAt(seed, idx)`).
+     **Down-climb** (tap from the last hold back to the first, numbers shown as usual), **Mirror** (after the show the wall flips left-right and you tap the flipped route; `routeMirror`), **Flash** (show is 60 % of the time, min 1.8 s). A wrong tap still just loses that route. Pure rules (`routeTwistAt/ShowMs`, `routePoints`, `routeMirror`, `routeTapOrder`) sit in the ROUTE-PURE block; reduced motion keeps every rule (instant flip, no pop). No saved field added (`{best, plays, longest}`).
      Bot: `node dev/route-bot-run.js` (`dev/route-bot.js` is its model).
+     The bot models twist rounds too (twist recall x1.35 down / x1.5 mirror / x1.45 flash, x2 points) and prints pass rate per twist and mean scores with and without twists.
   3. **Summit Stack** `summitStack`, 45 s (v2). A block slides over the tower; tap to drop; overhang is trimmed (never below 30 % width);
      Perfect (<= 6 px) gives +1 and regains width. Topple rule: a drop whose centre is more than half a width off the tower topples and costs the
      top tier (score is the round peak). Crossing time ramps in 50 ms steps, 2400 -> 1350 ms over 22 blocks (405 ms window at the floor);
