@@ -397,6 +397,15 @@ App-wide motion in one CSS block (`MOTION POLISH` ... `END MOTION POLISH`) plus 
 - **Reduced motion:** none of this moves; content appears instantly.
 - Built on the desktop and rebuilt from that session's recorded edits on top of Smooth motion; not verified on a real phone.
 
+## Hold to hold (2026-12-18)
+
+Hayden: "I want it to always be on holds. And not jump off and go back up when you switch the hold he's on", and the headwear "dropping off and stuff disappears" during the climb. Branch `fix/climb-stay-on-holds`. Replaces the "Wall to hang target = a jump UP" rule above.
+- **From a hold he hangs on** (a `hang` perch, `run.fromHang`) or from the board (`run.fromWall`), a `hang` target (not the `iceaxes`) is now `direct`: no floor leg and no jump clip. He climbs across hand over hand: the leading hand's reach frame first (toward the target), then one move per half a body height (1 to 4 moves, 420 ms each, `LEAD` 140 ms), the hands taking turns (`climb-reach-right` / `-left`), each move eased in and out with a slight sag, ending in the target's hang frame. The size keeps the one smootherstep clock. Before, a hang perch to another hang target dropped to the floor, chalked, reached and pulled up again.
+- **Hang perch onto the board** (`climbMount` with `hung`): he stays drawn on his hold while the climb frames load, then the frame's middle eases from the perch pose to the nearest board hold's stance (640 to 1100 ms, by distance); before, he was put on the floor and did the mount jump.
+- **Outfit layers are loaded with the body frames** (`outfitWarm`, called from `perchPreload` and `climbPreload`, plus the jump clip): before, a layer file loaded only when the body changed pose, so the hat showed in the old pose or not at all for a moment.
+- **Still missing art (not code):** the painted beanie has no climb layers on main (PR #29 adds them); hats other than the knit headband and headlamp lack `climb-hang-two`; the headlamp skips `climb-pull`; the shorts skip `climb-reach-left` / `climb-pull`; no outfit item has the two mid frames, so an outfitted climber takes the no-mid path on the board.
+- **Tests:** "Hold to hold:" (hang to hang and back never reaches the floor line, only hang frames). The "Wall moves:" hangboard test still holds (its allowed frames include the reach frames). Not verified on a real phone.
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.

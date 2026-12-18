@@ -7335,6 +7335,11 @@
     return out;
   }
   function outfitLayersLive(src){ return outfitLayersFor(src, state.character.outfit, state.level, outfitHolds); }
+  // Loads the outfit layers for these body frames ahead of time, so a hat or shirt changes pose together with the body instead of lagging a frame behind (or vanishing while its file loads).
+  var OUTFIT_WARM = {};
+  function outfitWarm(srcs){
+    srcs.forEach(function(src){ outfitLayersLive(src).forEach(function(l){ if(OUTFIT_WARM[l.url]) return; var im = OUTFIT_WARM[l.url] = new Image(); im.src = l.url; }); });
+  }
   // Keeps a stack of layer images in `host`, directly after `stage`, matching whatever frame `stage` shows.
   var OUTFIT_FOLLOWERS = [];
   function outfitFollow(stage, host){
@@ -8573,6 +8578,7 @@
   var perchFramesReady = false; // once the climb / sit frames have loaded, later preloads are instant
   function perchPreload(cb){
     var srcs = perchWallArt() ? [IMG.wall.cl_reach_l, IMG.wall.cl_reach_r, IMG.wall.cl_pull, IMG.wall.cl_sit, IMG.wall.cl_chalk, IMG.wall.cl_sit_look].concat(perchTwoOn() ? [IMG.wall.cl_hang_two] : []) : [], left = srcs.length, done = false;
+    outfitWarm(srcs.map(climberFrame).concat(mascotClip("jump").frames.map(function(f){ return f[0]; })));
     function fin(){ if(done) return; done = true; perchFramesReady = true; cb(); }
     if(!left || perchFramesReady){ fin(); return; }
     srcs.forEach(function(s){ var im = new Image(); im.onload = im.onerror = function(){ if(--left<=0) fin(); }; im.src = climberFrame(s); if(im.complete){ im.onload = im.onerror = null; left--; } });
@@ -8631,7 +8637,7 @@
     // resolved up front, so "land now" works at any moment; picked up off a perch (or off the wall), he starts from where he is
     var fromPerch = homePerch && perchPose;
     var run = { id:id, envId:env.id, t:t0, r:perchLive(t0), began:false, timers:[], raf:0, phase:null, clock:null, Wx:0, Wy:0,
-      fromWall:!!fromClimb, x:fromPerch ? perchPose.dx : fromClimb ? fromClimb.x : wanderOffsetX, y:fromPerch ? perchPose.dy : fromClimb ? fromClimb.y : 0, face:fromPerch || fromClimb ? 1 : wanderFacing, s:fromPerch ? (perchPose.s || 1) : fromClimb ? fromClimb.s : 1 };
+      fromWall:!!fromClimb, fromHang:!!(fromPerch && homePerch.kind==="hang"), x:fromPerch ? perchPose.dx : fromClimb ? fromClimb.x : wanderOffsetX, y:fromPerch ? perchPose.dy : fromClimb ? fromClimb.y : 0, face:fromPerch || fromClimb ? 1 : wanderFacing, s:fromPerch ? (perchPose.s || 1) : fromClimb ? fromClimb.s : 1 };
     perchRun = run; mascotBreathStop();
     function later(fn, ms){
       var h = setTimeout(function(){ perchTimerCount--; var i = run.timers.indexOf(h); if(i>-1) run.timers.splice(i, 1); if(perchRun===run) fn(); }, ms);
@@ -8683,22 +8689,38 @@
       var scene = document.getElementById("characterScene");
       var maxX = Math.max(0, Math.min(scene.clientWidth, scene.parentNode.clientWidth)/2 - wander.offsetWidth/2 - 6);
       var floorX = Math.max(-maxX, Math.min(maxX, r.dx));
-      // Wall moves: from the wall a hang target is a JUMP UP from where he hangs (no drop to the floor first); the ice axes keep the floor pull
-      var direct = run.fromWall && r.kind==="hang" && id!=="iceaxes";
+      // Hold to hold: from the wall, or from a hold he already hangs on, a hang target is climbed to across the wall, hand over hand (no jump, no drop to the floor first); the ice axes keep the floor pull
+      var direct = (run.fromWall || run.fromHang) && r.kind==="hang" && id!=="iceaxes";
       var tx = (r.kind==="hang" && !direct) ? floorX : r.dx;
       var f2 = Math.abs(tx-x0) < 2 ? face : (tx > x0 ? 1 : -1);
       var sFrom = run.s || 1, sTo = r.s || 1, W0 = contactOf(x0, y0, sFrom), Wf = contactOf(r.dx, r.dy, sTo), jf = mascotClip("jump").frames.slice(0, 12), cum = 0, dS = Math.abs(sTo-sFrom);
       jf.forEach(function(f){ cum += f[1]; });
-      var cum10 = jf.slice(0, 10).reduce(function(a, f){ return a + f[1]; }, 0), landing = r.kind==="sit" ? IMG.wall.cl_sit : direct ? perchFrameAddr(r.frame) : null;
+      var cum10 = jf.slice(0, 10).reduce(function(a, f){ return a + f[1]; }, 0), landing = r.kind==="sit" ? IMG.wall.cl_sit : null;
+      var boxH = wander.offsetHeight || wander.offsetWidth*1.5 || 1, mdx = Wf[0]-W0[0], mdy = Wf[1]-W0[1];
+      var MOVES = Math.max(1, Math.min(4, Math.round(Math.sqrt(mdx*mdx + mdy*mdy)/(0.5*boxH)))), STEP = 420, LEAD = 140, CROSS = LEAD + MOVES*STEP; // one hand move per half a body height, at most four
       var arcEnd = landing ? cum10 + 160 : (cum - jf[11][1]) + 140; // when the clip's callback fires
       var PULL = 760, CHALK = 520, REACH = 300;
-      var D = r.kind==="hang" && !direct ? cum + 140 + CHALK + REACH + PULL : Math.max(arcEnd + (r.kind==="reach" ? 260 : 150), 780 + 800*dS);
+      var D = r.kind==="hang" && !direct ? cum + 140 + CHALK + REACH + PULL : Math.max((direct ? CROSS : arcEnd) + (r.kind==="reach" ? 260 : 150), 780 + 800*dS);
       run.clock = { t0:performance.now(), D:D, s0:sFrom, s1:sTo };
       run.Wx = W0[0]; run.Wy = W0[1]; run.face = face;
       run.raf = requestAnimationFrame(tick); perchTimerCount++;
       place(W0[0], W0[1], face, 0);
       function rest(){ var left = D - (performance.now() - run.clock.t0); later(perchFinishRun, Math.max(0, left)); } // the size keeps easing, contact pinned, until the clock is done
-      if(r.kind==="hang" && !direct){
+      if(direct){
+        // across the wall: the leading hand reaches toward the target, then the hands take turns, one hold-sized move at a time; every move eases in and out, so he settles on each hold, and the frames are only his hang poses
+        var rightFirst = Math.abs(mdx) > 2 ? mdx > 0 : r.frame!=="reachL";
+        var hand = function(k){ return (k%2===0)===rightFirst ? IMG.wall.cl_reach_r : IMG.wall.cl_reach_l; };
+        var tc = performance.now(), shownK = 0, held = false, sag = 0.025*boxH*Math.min(1, run.s || 1)*Math.abs(mdx)/Math.max(1, Math.sqrt(mdx*mdx + mdy*mdy));
+        var hold = function(){ if(held) return; held = true; run.Wx = Wf[0]; run.Wy = Wf[1]; show(perchFrameAddr(r.frame)); rest(); };
+        shadow.style.opacity = "0"; shadow.style.transform = ""; show(hand(0));
+        later(hold, CROSS + 250); // animation frames pause in the background, so a timer makes sure he always gets there
+        run.phase = function(now){ if(held) return;
+          var u = (now - tc - LEAD)/(MOVES*STEP); if(u<=0) return; if(u>=1){ hold(); return; }
+          var k = Math.min(MOVES-1, Math.floor(u*MOVES)), v = u*MOVES - k, e = v*v*(3-2*v), q = (k + e)/MOVES;
+          if(k!==shownK){ shownK = k; show(hand(k)); }
+          run.Wx = W0[0] + mdx*q; run.Wy = W0[1] + mdy*q + Math.sin(v*Math.PI)*sag; // a slight sag between holds (sideways moves only, so it never dips below the hold he is going to)
+        };
+      } else if(r.kind==="hang"){
         var floorW = contactOf(floorX, 0, 1);
         arc(W0, floorW, f2, null, function(){
           place(floorW[0], floorW[1], 1, 0); shadow.style.transform = ""; show(IMG.wall.cl_chalk);
@@ -9242,6 +9264,7 @@
     var keys = ["RL", "RR", "CH", "J1", "J2", "J3", "L1", "L2", "ID"].concat(climbMidOn() ? ["M2", "M3"] : []), left = keys.length, done = false;
     function fin(){ if(done) return; done = true; climbFramesReady = true; cb(); }
     if(!climbArt()){ fin(); return; }
+    outfitWarm(keys.map(climbSrc));
     keys.forEach(function(k){ var im = new Image(); var mid = k==="M2" || k==="M3"; im.onload = function(){ if(--left<=0) fin(); }; im.onerror = function(){ if(mid) climbMidBad = true; if(--left<=0) fin(); }; im.src = climbSrc(k); if(im.complete){ im.onload = im.onerror = null; if(mid && !im.naturalWidth) climbMidBad = true; left--; } });
     if(left<=0) fin();
   }
@@ -9252,17 +9275,34 @@
     if(arrangeMode || document.getElementById("view-home").hidden || !document.getElementById("characterScene").offsetWidth) return false;
     var env = selectedEnvironment(); if(!env.climbBoard || !climbArt()) return false;
     if(perchRun) perchFinishRun();
+    var hung = homePerch && homePerch.kind==="hang" && perchPose ? { dx:perchPose.dx, dy:perchPose.dy, s:perchPose.s || 1, frame:perchPose.frame } : null; // he hangs on a hold: he climbs onto the board from there
     if(homePerch) dismountHome();
     var g = climbGeo(), s = CLIMB_REL*g.W/375, c = { envId:env.id, g:g, s:s, R:climbBuildRoute(env, g, s), mid:climbMidOn(), mode:"mount", idx:0, desired:0, f:0, busy:true, dragging:false, lastStep:0, loadT0:0,
       timers:[], anims:[], restTimer:0, chalkFeet:[], cur:null, drag:null, samples:[], key:"", landed:false, fallStop:null };
     c.key = climbKey(c);
     homeClimb = c; climbDriftMax = 0;
-    var x0 = climbFloorX(c), started = false, fallback = 0;
+    var x0 = climbFloorX(c), started = false, fallback = 0, sp0 = null;
     climbPrepare(c); climbDrawHolds(c);
+    if(hung){ // Hold to hold: never down to the floor. He stays on his hold while the frames load, then climbs across to the nearest board hold
+      sp0 = { key:hung.frame==="reachR" ? "RR" : "RL", a:[512, 768], P:[g.left0 + g.boxW/2 + hung.dx, g.top0 + g.boxH/2 + hung.dy], th:0, s:g.k*hung.s, mir:false };
+      var hand = climbScr(sp0, CLIMB_A[sp0.key].hi), bd = 1e9;
+      c.R.hold.forEach(function(h, i){ var d = climbDist(h, hand); if(d<bd){ bd = d; c.idx = c.desired = i; } });
+      document.getElementById("characterWander").style.transform = perchXform(hung.dx, hung.dy, 1, hung.s);
+      var hImg = document.getElementById("characterStage"), hSrc = climberFrame(perchFrameAddr(hung.frame)); if(hImg.getAttribute("src")!==hSrc) hImg.src = hSrc;
+      document.getElementById("characterShadow").style.opacity = "0";
+    }
     function go(){
       if(started || homeClimb!==c || c.mode!=="mount") return; started = true; climbCancel(c, fallback);
       if(c.mid && !climbMidOn()) c.mid = false; // a mid frame failed to load: the no-mid path
-      if(prefersReducedMotion){ climbShowStance(c, 0); return; }
+      if(prefersReducedMotion){ climbShowStance(c, c.idx); return; }
+      if(sp0){
+        var i = c.idx, st = climbStanceSpec(c, i), ctr = climbScr(st, [512, 768]), d = climbDist(ctr, sp0.P), ms = climbClamp(520 + 1.4*d, 640, 1100);
+        climbAnim(c, ms, function(t){ // the frame's middle eases from the perch pose to the stance (the same drawing at both ends), with a slight sag between the holds
+          var e = perchSmoother(t), sag = Math.sin(t*Math.PI)*0.02*g.boxH*Math.abs(ctr[0]-sp0.P[0])/Math.max(1, d);
+          climbDraw({ key:t<0.5 ? sp0.key : st.key, a:[512, 768], P:[sp0.P[0]+(ctr[0]-sp0.P[0])*e, sp0.P[1]+(ctr[1]-sp0.P[1])*e + sag], th:st.th*e, s:sp0.s+(st.s-sp0.s)*e, mir:false });
+        }, function(){ climbShowStance(c, i); });
+        return;
+      }
       var stance = climbStanceSpec(c, 0), j3 = CLIMB_A.J3.bb, end = climbScr(stance, [CLIMB_A.RL.bb.cx, CLIMB_A.RL.bb.cy]), shadow = document.getElementById("characterShadow");
       climbDraw(climbFloorSpec(c, "J1", x0));
       climbLater(c, function(){

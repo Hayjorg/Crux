@@ -5478,7 +5478,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     (async function(){ while(w.on){ var r = img.getBoundingClientRect(), s = sc.getBoundingClientRect(); w.frames[dev_frameName().replace(/^.*\//, "")] = 1; w.maxFeet = Math.max(w.maxFeet, r.top - s.top + 0.875*r.height); w.n++; await wait(8); } })();
     return w;
   }
-  test("Wall moves: from the wall the hangboard and the campus rungs are a jump UP from his wall pose: never down on the floor, ends perched with both hands", async function(){
+  test("Wall moves: from the wall the hangboard and the campus rungs are reached across the wall from his wall pose (Hold to hold): never down on the floor, ends perched with both hands", async function(){
     var C, P;
     for(var q=0;q<2;q++){
       var id = q===0 ? "hangboard" : "campusrungs", other = q===0 ? "campusrungs" : "hangboard";
@@ -5520,6 +5520,39 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(C.state()===null && P.state() && P.state().id==="hangboard" && P.pending()===0, "reduced motion didn't place him at once: "+JSON.stringify(P.state()));
       expect(!seen["idle-01.png"] && !seen["jump-01.png"] && !seen["jump-02.png"], "reduced motion showed the jump or the floor: "+Object.keys(seen).join());
     } finally { P.reduced(false); }
+  });
+  test("Hold to hold: from a hold he hangs on, a move to another hang target climbs across the wall, hand over hand (never down to the floor, no jump, no floor pull)", async function(){
+    await perchBoot("homewall");
+    var P = W.__cruxPerch, sc = $("characterScene"), box = $("characterWander");
+    function feetNow(){ var r = box.getBoundingClientRect(); return r.top - sc.getBoundingClientRect().top + 0.875*r.height; } // his box, not the picture: a picture still loading has no height
+    var hs = P.targets("homewall", P.sceneBox()).filter(function(t){ return t.kind==="hang" && t.id!=="iceaxes"; });
+    expect(hs.length>=2, "need two hang targets in the Home Wall room: "+hs.map(function(t){ return t.id; }).join());
+    var a = hs[0].id, b = hs[hs.length-1].id;
+    P.to(a); await wait(300);
+    expect(P.state() && P.state().id===a && P.state().kind==="hang", "not hanging on "+a+": "+JSON.stringify(P.state()));
+    for(var pair of [[a, b], [b, a]]){
+      var f0 = feetNow(), w = { on:true, frames:{}, maxFeet:-1e9 };
+      (async function(){ while(w.on){ w.frames[dev_frameName().replace(/^.*\//, "")] = 1; w.maxFeet = Math.max(w.maxFeet, feetNow()); await wait(8); } })();
+      expect(P.travel(pair[1])===true, "travel refused for "+pair[1]);
+      await settleRun(9000); await wait(200); w.on = false;
+      var low = Math.max(f0, feetNow()) + 0.05*box.getBoundingClientRect().height; // the lower of his two holds, plus the slight sag between holds
+
+      expect(P.state() && P.state().id===pair[1] && P.state().kind==="hang" && P.pending()===0, pair.join(" -> ")+": not perched on "+pair[1]+", or timers left: "+JSON.stringify(P.state()));
+      expect(w.maxFeet <= low, pair.join(" -> ")+": he dropped below both holds on the way (feet "+w.maxFeet.toFixed(1)+", lowest allowed "+low.toFixed(1)+")");
+      var names = Object.keys(w.frames);
+      expect(names.every(function(f){ return /^(climb-hang-two|climb-reach-(left|right))\.png$/.test(f); }), pair.join(" -> ")+": frames other than his hang poses (the jump or the floor route): "+names.join());
+    }
+    P.dismount(); await wait(300);
+  });
+  test("Hold to hold: from the hangboard onto the board he climbs across to a board hold: no drop to the floor, no mount jump", async function(){
+    await climbBoot(function(s){ s.character.decorations = ["hangboard"]; });
+    var P = W.__cruxPerch, C = W.__cruxClimb, seen = {}, on = true;
+    expect(P.to("hangboard")===true, "couldn't hang on the hangboard"); await wait(300);
+    (async function(){ while(on){ seen[dev_frameName().replace(/^.*\//, "")] = 1; await wait(8); } })();
+    await mountNow(); await wait(100); on = false;
+    var names = Object.keys(seen);
+    expect(C.state() && C.state().mode==="wall" && !P.state(), "not on the board: "+JSON.stringify(C.state())+" perch "+JSON.stringify(P.state()));
+    expect(names.every(function(f){ return /^climb-(hang-two|reach-(left|right)|mid-reach-(left|right)-v2)\.png$/.test(f); }), "frames other than his hang and climb poses (the floor or the mount jump): "+names.join());
   });
   // ---- end Home perch tests ----
 
