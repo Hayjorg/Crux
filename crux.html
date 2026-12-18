@@ -940,23 +940,41 @@
     background:color-mix(in srgb, var(--accent) 45%, transparent);border-top:3px solid var(--accent);border-bottom:3px solid var(--accent);box-sizing:border-box;}
   .dy-fill{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:50% 100%;transform:scaleY(var(--m));background:color-mix(in srgb, var(--send) 60%, transparent);}
   .dy-mark{position:absolute;left:0;right:0;bottom:calc(var(--mk) * 100%);height:3px;margin-bottom:-1px;background:var(--text);opacity:var(--mo);}
-  .dy-label{position:absolute;left:12px;right:60px;top:14px;display:flex;justify-content:center;min-height:28px;font-family:"Bebas Neue",sans-serif;font-size:26px;
+  .dy-label{position:absolute;left:70px;right:60px;top:14px;display:flex;justify-content:center;min-height:28px;font-family:"Bebas Neue",sans-serif;font-size:26px;
     letter-spacing:0.03em;opacity:0;pointer-events:none;transition:opacity .12s;}
   .dy-label.on{opacity:1;}
   .dy-teach{position:absolute;left:14px;right:60px;bottom:12px;margin:0;text-align:center;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--text);
     opacity:0;transition:opacity .2s;pointer-events:none;}
   .dy-teach.on{opacity:1;}
   .dy-tap{touch-action:none;}
+  .dy-gauge.dy-charging{box-shadow:0 0 0 2px var(--border), 0 0 calc(var(--m) * 14px) color-mix(in srgb, var(--send) 70%, transparent);}
+  .dy-gauge.dy-hot .dy-zone{background:color-mix(in srgb, var(--accent) 85%, transparent);}
+  .dy-gauge.dy-miss .dy-zone{animation:dy-zone-blink .6s ease-in-out 1;}
+  @keyframes dy-zone-blink{0%,100%{opacity:1;}45%{opacity:.35;}}
+  .dy-height{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;align-items:center;line-height:1;pointer-events:none;transform-origin:50% 60%;}
+  .dy-height b{font-family:"Bebas Neue",sans-serif;font-size:34px;font-weight:400;letter-spacing:0.02em;color:var(--text);}
+  .dy-height i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:.65;}
+  .dy-height.pop{animation:dy-pop .34s cubic-bezier(.2,.9,.3,1.4) 1;}
+  @keyframes dy-pop{0%{transform:scale(1);}40%{transform:scale(1.35);}100%{transform:scale(1);}}
+  .dy-puff{position:absolute;left:calc(8% + 60px);width:0;height:0;pointer-events:none;}
+  .dy-puff i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb, var(--text) 75%, transparent);opacity:0;
+    animation:dy-puff .55s ease-out 1 both;}
+  @keyframes dy-puff{0%{opacity:.85;transform:translate(0,0) scale(.5);}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.5);}}
   .dy-rm .dy-gauge{left:16px;right:16px;top:14px;bottom:auto;width:auto;height:22px;--m:0;}
   .dy-rm .dy-zone{top:0;bottom:0;left:calc(var(--z0) * 100%);width:calc((var(--z1) - var(--z0)) * 100%);height:auto;right:auto;border-top:0;border-bottom:0;border-left:3px solid var(--accent);border-right:3px solid var(--accent);}
   .dy-rm .dy-fill{top:0;bottom:0;left:0;right:0;height:auto;transform-origin:0 50%;transform:scaleX(var(--m));}
   .dy-rm .dy-mark{top:0;bottom:0;height:auto;width:3px;left:calc(var(--mk) * 100%);right:auto;margin:0 0 0 -1px;}
   .dy-rm .dy-guide{display:none;}
-  .dy-rm .dy-label{top:46px;left:12px;right:12px;}
+  .dy-rm .dy-label{top:46px;left:70px;right:12px;}
+  .dy-rm .dy-height{top:44px;}
+  .dy-rm .dy-gauge.dy-charging{box-shadow:0 0 0 2px var(--border);}
+  .dy-rm .dy-gauge.dy-miss .dy-zone, .dy-rm .dy-height.pop{animation:none;}
+  .dy-rm .dy-puff{display:none;}
   .dy-rm .dy-field{animation:none;}
   .dy-rm .dy-scene, .dy-rm .dy-climber{transition:none !important;}
   @media (prefers-reduced-motion: reduce){
     .dy-field{animation:none;} .dy-label, .dy-teach{transition:none;}
+    .dy-gauge.dy-miss .dy-zone, .dy-height.pop{animation:none;} .dy-puff{display:none;}
     .dy-scene, .dy-climber{transition:none !important;}
   }
   /* ==== .dy- Dyno CSS END ==== */
@@ -10527,14 +10545,15 @@
     stage.innerHTML = '<div class="dy-field'+(rm ? ' dy-rm' : '')+'" id="dyField" aria-hidden="true"><div class="dy-scene" id="dyScene">'
       + '<div class="gm-climber dy-climber" id="gmClimber"><img id="gmClimberImg" alt="Your climber"></div></div>'
       + '<div class="dy-gauge" id="dyGauge"><span class="dy-zone"></span><span class="dy-fill"></span><span class="dy-mark"></span></div></div>'
-      + '<p class="dy-teach" id="dyTeach" aria-hidden="true">Hold to charge. Let go with the bar inside the band.</p>'
+      + '<p class="dy-teach" id="dyTeach" aria-hidden="true">Hold to charge. Let go when the bar is inside the bright band.</p>'
+      + '<div class="dy-height" id="dyHeight" aria-hidden="true"><b>0</b><i>height</i></div>'
       + '<div class="dy-label" id="dyLabel" aria-hidden="true"></div>'
       + '<button type="button" class="gm-tap dy-tap" id="gmTap" style="touch-action:none" aria-label="Hold to charge the jump, let go to launch"></button>';
     var scene = gmEl("dyScene"), gauge = gmEl("dyGauge"), host = gmEl("gmClimber"), img = gmEl("gmClimberImg");
-    var label = gmEl("dyLabel"), teach = gmEl("dyTeach"), tapEl = gmEl("gmTap");
+    var hgt = gmEl("dyHeight"), hgtNum = hgt.firstChild, label = gmEl("dyLabel"), teach = gmEl("dyTeach"), tapEl = gmEl("gmTap");
     outfitFollow(img, host); gmSetSrc(img, f.idle[0]);
     var g = gmBegin("dyno", f, { h:0, peak:0, jumps:0, falls:0, clean:0, run:0, charge:null, readyAt:0, todo:[], spec:null, ys:[0], ledges:{},
-      lastSec:-1, lastM:-1, labelUntil:0, teachUntil:first ? 7000 : 0 });
+      pend:null, hot:false, shownH:0, lastSec:-1, lastM:-1, labelUntil:0, teachUntil:first ? 7000 : 0 });
     if(first) teach.classList.add("on");
     function Y(i){ while(g.ys.length<=i){ var k = g.ys.length; g.ys.push(g.ys[k-1]+dynoSpec(g.seed, k).tp*DY_PX); } return g.ys[i]; }
     function ensureLedges(){
@@ -10566,9 +10585,30 @@
       host.style.scale = (1+0.03*m).toFixed(3)+" "+(1-0.08*m).toFixed(3);
     }
     function calm(){ host.style.translate = ""; host.style.scale = ""; }
+    function hot(on){ if(on!==g.hot){ g.hot = on; gauge.classList.toggle("dy-hot", on); } }
+    function squash(frames, ms){ if(rm || !img.animate) return; try{ img.animate(frames, { duration:ms, easing:"ease-out" }); }catch(_){} }
+    function showHeight(){
+      if(g.shownH===g.h) return;
+      var up = g.h>g.shownH; g.shownH = g.h; hgtNum.textContent = g.h;
+      if(rm || !up) return;
+      hgt.classList.remove("pop"); void hgt.offsetWidth; hgt.classList.add("pop");
+    }
+    function puff(){
+      if(rm) return;
+      var p = document.createElement("div"); p.className = "dy-puff"; p.style.bottom = (DY_BASE+Y(g.h)+14)+"px";
+      for(var k=0;k<6;k++){
+        var d = document.createElement("i"), dir = k<3 ? -1 : 1;
+        d.style.setProperty("--dx", (dir*(8+((k%3)*9)+Math.random()*6)).toFixed(0)+"px");
+        d.style.setProperty("--dy", (-(6+Math.random()*14)).toFixed(0)+"px");
+        p.appendChild(d);
+      }
+      scene.insertBefore(p, host);
+      setTimeout(function(){ if(p.parentNode) p.remove(); }, 700);
+    }
     function cancel(){
+      g.pend = null;
       if(!g.charge) return;
-      g.charge = null; calm(); setGauge(0); gmSetSrc(img, f.idle[0]);
+      g.charge = null; calm(); setGauge(0); hot(false); gauge.classList.remove("dy-charging"); gmSetSrc(img, f.idle[0]);
     }
     g.cancel = cancel;
     g.spec = dynoSpec(g.seed, 1); setZone(g.spec); setGauge(0); mark(-1);
@@ -10579,18 +10619,26 @@
     function press(stamp, pid, kind){
       if(gm!==g || g.paused || g.charge) return;
       var now = performance.now(), t = now-g.t0;
-      if(t<g.readyAt || t>=DY_ROUND_MS) return;           // still flying, landing or falling: the press is not taken
-      g.charge = { t:dynoStamp(stamp, now), pid:pid, kind:kind };
-      mark(-1);
+      if(t>=DY_ROUND_MS) return;
+      if(t<g.readyAt){                                    // still flying, landing or falling: a press in the last 250 ms is kept and starts when ready
+        if(g.readyAt-t<=250 && !g.pend) g.pend = { pid:pid, kind:kind };
+        return;
+      }
+      beginCharge(dynoStamp(stamp, now), pid, kind);
+    }
+    function beginCharge(at, pid, kind){
+      g.charge = { t:at, pid:pid, kind:kind };
+      mark(-1); gauge.classList.remove("dy-miss"); gauge.classList.add("dy-charging");
       if(g.teachUntil){ teach.classList.remove("on"); g.teachUntil = 0; }
       label.classList.remove("on");
       gmSetSrc(img, f.pull);
     }
     function release(stamp, pid){
       var c = g.charge;
+      if(!c && g.pend && gm===g && (g.pend.pid==null || pid==null || g.pend.pid===pid)){ g.pend = null; return; }
       if(!c || gm!==g || g.paused) return;
       if(c.pid!=null && pid!=null && c.pid!==pid) return;   // a second finger doesn't release the first
-      g.charge = null; calm();
+      g.charge = null; calm(); hot(false); gauge.classList.remove("dy-charging");
       var now = performance.now(), at = Math.max(c.t, dynoStamp(stamp, now)), hold = at-c.t;
       var t = Math.max(0, at-g.t0), spec = g.spec, j = dynoJudge(spec, hold), h0 = g.h;
       var st = dynoStep({ h:g.h, peak:g.peak, jumps:g.jumps, falls:g.falls, clean:g.clean }, j);
@@ -10599,6 +10647,7 @@
       g.readyAt = t+dynoAfterMs(j.kind);
       setGauge(j.m); mark(j.m);
       gmSetSrc(img, f.jump[0]);
+      squash([{ transform:"scale(.88,1.16)" }, { transform:"scale(1,1)" }], 200);
       var flightEnd = t+DY_FLIGHT_MS;
       host.style.transition = "transform "+(DY_FLIGHT_MS/1000)+"s cubic-bezier(.2,.7,.3,1)";
       if(j.kind==="latch"){
@@ -10606,6 +10655,8 @@
         later(flightEnd, function(){
           place(g.h); still(host, "transform", "none");
           gmSetSrc(img, h0%2 ? f.reachL : f.reachR);
+          squash([{ transform:"scale(1.12,.86)" }, { transform:"scale(.97,1.04)", offset:.6 }, { transform:"scale(1,1)" }], 260);
+          puff(); showHeight();
           ensureLedges();
           scene.style.transition = "transform "+((DY_LATCH_MS-20)/1000)+"s cubic-bezier(.4,0,.2,1)";
           scene.style.transform = "translateY("+Y(g.h).toFixed(1)+"px)";
@@ -10624,9 +10675,10 @@
           scene.style.transition = "transform "+((DY_FALL_MS-280)/1000)+"s cubic-bezier(.5,0,.9,.6)";
           scene.style.transform = "translateY("+Y(g.h).toFixed(1)+"px)";
         });
-        later(flightEnd+DY_FALL_MS-260, function(){ place(g.h); still(host, "transform", "none"); ensureLedges(); });
+        later(flightEnd+DY_FALL_MS-260, function(){ place(g.h); still(host, "transform", "none"); ensureLedges(); showHeight(); });
         later(flightEnd+DY_FALL_MS-80, function(){ gmSetSrc(img, f.idle[0]); });
-        say(DY_LABEL[j.kind], t, 1000);
+        gauge.classList.remove("dy-miss"); void gauge.offsetWidth; gauge.classList.add("dy-miss");
+        say(g.falls<=3 ? (j.kind==="short" ? "Short. Hold longer" : "Over. Let go sooner") : DY_LABEL[j.kind], t, 1100);
         gmSfx("dynodrop");
         gmSay((j.kind==="short" ? "Short" : "Over")+(h0>0 ? ". Down a ledge, height "+g.h+"." : ". Try again."));
       }
@@ -10639,11 +10691,13 @@
       press(e.timeStamp, e.pointerId, "pointer");
     });
     tapEl.addEventListener("pointerup", function(e){ e.preventDefault(); release(e.timeStamp, e.pointerId); });
-    tapEl.addEventListener("pointercancel", function(e){ if(g.charge && (g.charge.pid==null || e.pointerId==null || g.charge.pid===e.pointerId)) cancel(); });
+    tapEl.addEventListener("pointercancel", function(e){ var c = g.charge || g.pend; if(c && (c.pid==null || e.pointerId==null || c.pid===e.pointerId)) cancel(); });
+    tapEl.addEventListener("lostpointercapture", function(e){ var c = g.charge || g.pend; if(c && c.kind==="pointer" && c.pid===e.pointerId) cancel(); });
+    window.addEventListener("blur", function(){ if(gm===g) cancel(); });
     tapEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
     tapEl.addEventListener("keydown", function(e){ if(e.key===" " || e.key==="Enter"){ e.preventDefault(); if(!e.repeat) press(null, null, "key"); } });
-    tapEl.addEventListener("keyup", function(e){ if(e.key===" " || e.key==="Enter"){ e.preventDefault(); if(g.charge && g.charge.kind==="key") release(null, null); } });
-    tapEl.addEventListener("blur", function(){ if(g.charge && g.charge.kind==="key") cancel(); });
+    tapEl.addEventListener("keyup", function(e){ if(e.key===" " || e.key==="Enter"){ e.preventDefault(); if((g.charge && g.charge.kind==="key") || g.pend) release(null, null); } });
+    tapEl.addEventListener("blur", function(){ var c = g.charge || g.pend; if(c && c.kind==="key") cancel(); });
     tapEl.focus({ preventScroll:true });
     function frame(){
       if(gm!==g || g.paused) return;
@@ -10655,9 +10709,10 @@
         return;
       }
       if(g.spec.n!==g.h+1 && t>=g.readyAt){ g.spec = dynoSpec(g.seed, g.h+1); setZone(g.spec); setGauge(0); }
+      if(g.pend && t>=g.readyAt){ var pd = g.pend; g.pend = null; beginCharge(now, pd.pid, pd.kind); }
       if(g.charge){
         var m = dynoMeter(now-g.charge.t, g.spec.T);
-        setGauge(m); wobble(m, now);
+        setGauge(m); wobble(m, now); hot(Math.abs(m-g.spec.tp)<=g.spec.w);
       }
       if(label.classList.contains("on") && t>=g.labelUntil) label.classList.remove("on");
       if(g.teachUntil && t>=g.teachUntil){ teach.classList.remove("on"); g.teachUntil = 0; }
