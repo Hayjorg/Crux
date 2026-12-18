@@ -12093,7 +12093,7 @@
   var WR_MODES = {
     3:{ gap:[1000, 440], look:[2100, 950], early:[360, 270], late:[260, 160] },
     4:{ gap:[950, 380],  look:[2000, 860], early:[350, 260], late:[250, 140] },
-    5:{ gap:[860, 300],  look:[1850, 800], early:[330, 210], late:[230, 110] }
+    5:{ gap:[860, 250],  look:[1850, 800], early:[330, 200], late:[230, 100] }
   };
   // Five levels of 9 s each (0..4, shown as Level 1..5): the stage markers, the cheer and the music layers follow them.
   function wallLevel(t){ return Math.max(0, Math.min(4, Math.floor((Number(t)||0)/WR_LEVEL_MS))); }
