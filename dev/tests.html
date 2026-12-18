@@ -5532,13 +5532,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(P.state() && P.state().id===a && P.state().kind==="hang", "not hanging on "+a+": "+JSON.stringify(P.state()));
     for(var pair of [[a, b], [b, a]]){
       var f0 = feetNow(), w = { on:true, frames:{}, maxFeet:-1e9 };
-      (async function(){ while(w.on){ w.frames[dev_frameName().replace(/^.*\//, "")] = 1; w.maxFeet = Math.max(w.maxFeet, feetNow()); await wait(8); } })();
+      (async function(){ while(w.on){ w.frames[dev_frameName().replace(/^.*\//, "")] = 1; var fN = feetNow(); if(fN>w.maxFeet){ w.maxFeet = fN; w.at = Math.round(Date.now()-t00)+"ms "+dev_frameName().replace(/^.*\//, "")+" running="+P.running()+" st="+JSON.stringify(P.state())+" tf="+box.style.transform+" cls="+box.className+" bodyTf="+$("characterBody").style.transform; } await wait(8); } })(); var t00 = Date.now();
       expect(P.travel(pair[1])===true, "travel refused for "+pair[1]);
       await settleRun(9000); await wait(200); w.on = false;
       var low = Math.max(f0, feetNow()) + 0.05*box.getBoundingClientRect().height; // the lower of his two holds, plus the slight sag between holds
 
       expect(P.state() && P.state().id===pair[1] && P.state().kind==="hang" && P.pending()===0, pair.join(" -> ")+": not perched on "+pair[1]+", or timers left: "+JSON.stringify(P.state()));
-      expect(w.maxFeet <= low, pair.join(" -> ")+": he dropped below both holds on the way (feet "+w.maxFeet.toFixed(1)+", lowest allowed "+low.toFixed(1)+")");
+      expect(w.maxFeet <= low, pair.join(" -> ")+": he dropped below both holds on the way (feet "+w.maxFeet.toFixed(1)+", lowest allowed "+low.toFixed(1)+") end "+feetNow().toFixed(1)+" boxH "+box.getBoundingClientRect().height.toFixed(1)+" AT "+w.at);
       var names = Object.keys(w.frames);
       expect(names.every(function(f){ return /^(climb-hang-two|climb-reach-(left|right))\.png$/.test(f); }), pair.join(" -> ")+": frames other than his hang poses (the jump or the floor route): "+names.join());
     }
