@@ -195,8 +195,8 @@ Same neutral-grey delta-layer + `tint:{color}` method as the hats above (`OUTFIT
 - **New slots `shirt` and `shorts`** (`state.character.outfit` gains both, old saves/backups -> `null` in `normalizeState()`). `OUTFIT_SLOTS` draw order is
   shoes, chalkbag, shirt, shorts, headband. A layer REPLACES the cream tee / dark shorts by alpha-over (masks come from the default frames; variant frames
   have the same alpha, so it works on variants too). Picker order is `OUTFIT_PICKER_ORDER`.
-- **Skips:** shirt skips `move/move-chalk-clap-1..3` (dust patches); shorts skips `rest/rest-day` and `climb/climb-reach-left`, `climb/climb-pull`
-  (mask misses the far leg's shorts, looked two-tone). Skipped frames show the original art and the file is not shipped.
+- **Skips:** shirt skips `move/move-chalk-clap-1..3` (dust patches); shorts skips `rest/rest-day` only
+  (`climb/climb-reach-left` and `climb-pull` were fixed 2026-12-18 with `shorts_add` polygons in `dev/outfit/shirt_shorts/ss_overrides.json`). Skipped frames show the original art and the file is not shipped.
 - **Art** in `assets/outfit/{bucket,headlamp,beret,shirt,shorts}/` (web copies from `dev/outfit/out/{hats_more,shirt_shorts}_assets`); `build-site.ps1` covers `assets/outfit/**`.
 - **Blob ids** for all five folders are empty in `OUTFIT_BLOB` until Claude uploads them (rule 2).
 

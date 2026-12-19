@@ -1649,7 +1649,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   // ---- Accessories: bucket hats, headlamps, berets (headband slot) + the new shirt and shorts slots ----
-  var ACC_SKIP = { shirt:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"], shorts:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] };
+  var ACC_SKIP = { shirt:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"], shorts:["rest/rest-day"] };
   test("Accessories: every shirt/shorts/headlamp row has valid fields and its art for every frame except skip", async function(){
     await boot(clone(TEMPLATE));
     var O = W.__cruxOutfit, ids = Object.keys(O.items), want = { shirt:10, shorts:8, headlamp:6 };
