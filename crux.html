@@ -540,6 +540,43 @@
   .picker-thumb.auto-thumb{font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
   .picker-name{font-size:11px;font-weight:700;line-height:1.2;}
   .picker-lock{font-size:9.5px;color:var(--text-dim);}
+  /* Customize: Climber | Room tabs, a live preview, one part at a time (2026-12-19) */
+  .cz-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:-6px 0 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;}
+  .cz-seg-btn{min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--text-dim);font:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+  .cz-seg-btn[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px var(--shadow);}
+  .cz-seg-btn:focus-visible, .cz-part:focus-visible, .cz-swatch:focus-visible, .cz-act:focus-visible, .cz-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .cz-pane[hidden], .cz-part-panel[hidden]{display:none;}
+  .cz-preview{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:12px;padding:4px 0 10px;border-radius:var(--radius-md);
+    background:radial-gradient(ellipse at 50% 88%, color-mix(in srgb, var(--accent) 16%, transparent) 0 34%, transparent 62%), var(--surface-2);border:1px solid var(--border);}
+  .cz-preview-body{position:relative;width:120px;aspect-ratio:2/3;}
+  .cz-preview-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;}
+  .cz-preview-body img.outfit-layer{pointer-events:none;}
+  .cz-preview-actions{display:flex;gap:8px;}
+  .cz-act{min-height:44px;min-width:96px;}
+  .cz-parts{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:12px;}
+  @media (max-width:440px){.cz-parts{grid-template-columns:repeat(3,1fr);}}
+  .cz-part{min-height:44px;padding:4px 2px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--text-dim);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .cz-part[aria-pressed="true"]{background:var(--accent);color:var(--accent-contrast);border-color:transparent;}
+  .cz-part-panel .picker-grid{margin-top:0;grid-template-columns:repeat(3,1fr);}
+  .cz-row-label{margin:0 0 6px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim);}
+  .cz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+  .cz-chip{min-height:44px;padding:8px 12px;cursor:pointer;}
+  @media (max-width:400px){#customizeOverlay{padding:12px;} #customizeOverlay .modal-card{padding:18px 14px;max-height:calc(100dvh - 24px);}}
+  .cz-swatches{display:flex;flex-wrap:wrap;gap:8px;}
+  .cz-swatch{width:44px;height:44px;border-radius:50%;padding:0;cursor:pointer;flex:0 0 auto;border:2px solid color-mix(in srgb, var(--text) 18%, transparent);
+    background:var(--sw, var(--surface));box-shadow:inset 0 -6px 10px rgba(0,0,0,0.14);}
+  .cz-swatch[aria-pressed="true"]{border-color:var(--surface);box-shadow:0 0 0 3px var(--accent);}
+  .cz-swatch.plain{background:var(--surface);position:relative;box-shadow:none;}
+  .cz-swatch.plain::after{content:"";position:absolute;left:50%;top:7px;bottom:7px;width:2px;background:var(--text-dim);transform:rotate(45deg);border-radius:2px;}
+  .cz-swatch.plain[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent);}
+  .cz-lock-swatch{width:44px;height:44px;border-radius:50%;flex:0 0 auto;border:2px dashed var(--text-dim);display:grid;place-items:center;color:var(--text-dim);opacity:0.8;}
+  .cz-lock-swatch svg{width:16px;height:16px;}
+  .cz-lock-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed var(--border);border-radius:var(--radius-md);color:var(--text-dim);padding:8px 6px;}
+  .cz-lock-tile svg{width:20px;height:20px;}
+  .cz-picked{margin:10px 0 0;font-size:13px;font-weight:700;}
+  .cz-next{margin:8px 0 0;font-size:12px;color:var(--text-dim);line-height:1.4;}
+  .cz-next span{display:block;}
+  .cz-note{margin:0 0 10px;font-size:12px;color:var(--text-dim);}
 
   .profile-card{display:flex;align-items:center;gap:18px;padding:16px 18px;margin-bottom:14px;}
   .ring{
@@ -2893,10 +2930,40 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>
-    <div class="settings-section" id="characterPickerSection">
-      <p class="settings-section-title">Character</p>
-      <p class="settings-section-hint">Pick your climber's colours. More unlock as you level up.</p>
-      <div class="picker-grid" id="characterPickerGrid"></div>
+    <!-- Two tabs (Climber | Room), one part's options at a time: less scrolling, fewer choices on screen at once (2026-12-19). -->
+    <div class="cz-seg" role="group" aria-label="What to customize">
+      <button type="button" class="cz-seg-btn" data-cz-tab="climber" aria-pressed="true">Climber</button>
+      <button type="button" class="cz-seg-btn" data-cz-tab="room" aria-pressed="false">Room</button>
+    </div>
+    <div class="cz-pane" id="czClimberPane">
+      <div class="cz-preview">
+        <div class="cz-preview-body" id="czPreviewBody"><img id="czPreviewStage" alt="Your climber, as they look now"></div>
+        <div class="cz-preview-actions">
+          <button type="button" class="btn btn-ghost cz-act" id="czShuffleBtn">Shuffle</button>
+          <button type="button" class="btn btn-ghost cz-act" id="czResetBtn">Reset</button>
+        </div>
+      </div>
+      <div class="cz-parts" role="group" aria-label="Part to change" id="czParts">
+        <button type="button" class="cz-part" data-cz-part="character" aria-pressed="true">Character</button>
+        <button type="button" class="cz-part" data-cz-part="headband" aria-pressed="false">Head</button>
+        <button type="button" class="cz-part" data-cz-part="shirt" aria-pressed="false">Shirt</button>
+        <button type="button" class="cz-part" data-cz-part="shorts" aria-pressed="false">Shorts</button>
+        <button type="button" class="cz-part" data-cz-part="chalkbag" aria-pressed="false">Bag</button>
+        <button type="button" class="cz-part" data-cz-part="shoes" aria-pressed="false">Shoes</button>
+      </div>
+      <div class="cz-part-panel" id="characterPickerSection">
+        <div class="picker-grid" id="characterPickerGrid"></div>
+        <div id="czCharNext"></div>
+      </div>
+      <div class="cz-part-panel" id="outfitPickerSection" hidden>
+        <div class="cz-outfit" id="outfitPickerGrid"></div>
+      </div>
+    </div>
+    <div class="cz-pane" id="czRoomPane" hidden>
+    <div class="settings-section" id="gymPickerSection">
+      <p class="settings-section-title">Gym</p>
+      <p class="settings-section-hint">Decorate with any gym you've unlocked. Auto always shows your newest.</p>
+      <div class="picker-grid" id="environmentPickerGrid"></div>
     </div>
     <div class="settings-section" id="arrangeSection">
       <p class="settings-section-title">Arrange room</p>
@@ -2904,16 +2971,6 @@
       <button type="button" class="btn arrange-open-btn" id="arrangeFromCustomizeBtn">
         <img class="ui-ic" data-ui="arrange" alt="">Arrange room
       </button>
-    </div>
-    <div class="settings-section" id="gymPickerSection">
-      <p class="settings-section-title">Gym</p>
-      <p class="settings-section-hint">Decorate with any gym you've unlocked. Auto always shows your newest.</p>
-      <div class="picker-grid" id="environmentPickerGrid"></div>
-    </div>
-    <div class="settings-section" id="outfitPickerSection">
-      <p class="settings-section-title">Outfit</p>
-      <p class="settings-section-hint">Dress your climber. Pieces unlock as you level up and climb the Wall.</p>
-      <div class="picker-grid" id="outfitPickerGrid"></div>
     </div>
     <div class="settings-section">
       <p class="settings-section-title">Decorate</p>
@@ -2931,6 +2988,7 @@
         <button type="button" class="lab-add-btn" data-lab-color="#7B5EA7" style="background:#7B5EA7" aria-label="Add purple test square"></button>
       </div>
       <div class="lab-list" id="roomLabList"></div>
+    </div>
     </div>
   </div>
 </div>
@@ -4256,54 +4314,135 @@
         + '</button>';
     }).join("");
   }
-  var outfitHeadKind = null; // which head type the Customize chips show (view state only, never saved; null = the worn item's type)
-  // One group per slot: "None" plus every item for it, locked ones greyed with how to unlock them.
-  function outfitItemsHTML(){
-    var worn = state.character.outfit || {}, lvl = state.level, holds = outfitHolds();
-    var vid = climberVariantId(), vskip = CLIMBER_VARIANTS[vid].outfitSkip || {};
-    return OUTFIT_PICKER_ORDER.map(function(slot){
-      var html = '<p class="picker-group">'+escapeHtml(OUTFIT_SLOT_NAMES[slot]||slot)+'</p>';
-      // a slot the equipped variant never wears (nopack: shirt): say so, and show the thumbnails on the default climber
-      var off = vskip[slot]===true, thumbBody = off ? IMG.mascot.idle[0] : climberFrame(IMG.mascot.idle[0]);
-      if(off) html += '<p class="picker-group-note">Not shown on '+escapeHtml(CLIMBER_VARIANTS[vid].name)+'</p>';
-      var ids = Object.keys(OUTFIT_ITEMS).filter(function(id){ return OUTFIT_ITEMS[id].slot===slot; });
-      if(slot==="headband"){
-        // many head items: one type at a time via chips (default = the worn item's type), earliest unlock first
-        var wornKind = worn.headband && OUTFIT_ITEMS[worn.headband] ? (OUTFIT_ITEMS[worn.headband].kind||"headband") : null;
-        if(!OUTFIT_HEAD_KINDS.some(function(k){ return k.id===outfitHeadKind; })) outfitHeadKind = wornKind || "headband";
-        html += '<div class="picker-chips" role="group" aria-label="Headwear type">' + OUTFIT_HEAD_KINDS.map(function(k){
-          var n = ids.filter(function(id){ return (OUTFIT_ITEMS[id].kind||"headband")===k.id; }).length;
-          return n ? '<button type="button" class="chip'+(k.id===outfitHeadKind ? ' selected' : '')+'" data-outfit-kind="'+k.id+'" aria-pressed="'+(k.id===outfitHeadKind)+'">'+escapeHtml(k.name)+'</button>' : '';
-        }).join("") + '</div>';
-        ids = ids.filter(function(id){ return (OUTFIT_ITEMS[id].kind||"headband")===outfitHeadKind; });
-      }
-      ids = ids.map(function(id, i){ return { id:id, i:i, l:(OUTFIT_ITEMS[id].unlock||{}).level||0 }; })
-        .sort(function(a, b){ return a.l-b.l || a.i-b.i; }).map(function(o){ return o.id; });
-      html += '<button type="button" class="picker-item'+(worn[slot] && OUTFIT_ITEMS[worn[slot]] ? '' : ' selected')+'" data-outfit-slot="'+slot+'" data-outfit-item="">'
-        + '<div class="picker-thumb auto-thumb">NONE</div><span class="picker-name">Plain</span></button>';
-      ids.forEach(function(id){
-        var it = OUTFIT_ITEMS[id], ok = outfitUnlocked(it, lvl, holds);
-        var art = it.art || id, layer = asset("outfit/"+art+"/idle/idle-01.png", OUTFIT_BLOB[art+"/idle/idle-01"]), flt = outfitFilterCSS(it.tint);
-        html += '<button type="button" class="picker-item'+(ok ? '' : ' locked')+(worn[slot]===id ? ' selected' : '')+'" '
-          + (ok ? 'data-outfit-slot="'+slot+'" data-outfit-item="'+id+'"' : 'disabled')+'>'
-          + '<div class="picker-thumb outfit-thumb"><img src="'+thumbBody+'" alt=""><img src="'+layer+'" alt=""'+(flt ? ' style="filter:'+flt+'"' : '')+'></div>'
-          + '<span class="picker-name">'+escapeHtml(it.name)+'</span>'
-          + (ok ? '' : '<span class="picker-lock">'+escapeHtml(outfitHint(it))+'</span>') + '</button>';
-      });
-      return html;
-    }).join("");
+  // ---- Customize > Climber: a live preview, then ONE part at a time (Character, Head, Shirt, Shorts, Bag, Shoes) ----
+  // Locked items are hidden; each part shows one dashed lock and "Next: <name> at level N", so the choice on screen stays small.
+  // View state only (never saved): the open tab, the open part, and the head type the chips show.
+  var customizeTab = "climber", customizePart = "character";
+  var outfitHeadKind = null; // "none" or an OUTFIT_HEAD_KINDS id; null = follow the worn item's type
+  var CZ_HEAD_LABEL = { headband:"Headband", hats:"Beanie", headlamp:"Headlamp" }; // chip text (the kinds keep their own names)
+  // Swatch colour for items tinted by hue (their art already has colour): the colour the tinted layer reads as.
+  // tint.color items use their own colour; untinted originals use the art's colour.
+  var OUTFIT_SWATCH = {
+    "teal-knit":"#1f9e96", "red-knit":"#c8322d", "yellow-knit":"#e8c22c", "orange-knit":"#e8731f", "green-knit":"#3e8e3a",
+    "purple-knit":"#6a3d9a", "pink-knit":"#e885a8", "black-knit":"#2a2a2e", "white-knit":"#f2f1ec",
+    "teal":"#1f99a3", "red-bag":"#c8322d", "yellow-bag":"#e8c22c", "green-bag":"#3e8e3a", "orange-bag":"#e8731f",
+    "purple-bag":"#6a3d9a", "pink-bag":"#e885a8", "black-bag":"#2a2a2e", "white-bag":"#f2f1ec",
+    "blue":"#2f6fc4", "red-shoes":"#c8322d", "green-shoes":"#3e8e3a", "teal-shoes":"#1f99a3", "purple-shoes":"#6a3d9a",
+    "pink-shoes":"#e885a8", "black-shoes":"#2a2a2e", "white-shoes":"#f2f1ec"
+  };
+  function outfitSwatch(id){ var it = OUTFIT_ITEMS[id]; return (it && it.tint && it.tint.color) || OUTFIT_SWATCH[id] || "#949494"; }
+  var CZ_LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  function czUnlockLevel(u){ u = u || {}; return u.level!=null ? u.level : (u.holds!=null ? 1000+u.holds : 0); }
+  function czSortByUnlock(ids, unlockOf){
+    return ids.map(function(id, i){ return { id:id, i:i, l:czUnlockLevel(unlockOf(id)) }; })
+      .sort(function(a, b){ return a.l-b.l || a.i-b.i; }).map(function(o){ return o.id; });
   }
-  // Character: Default plus each palette variant, locked ones greyed with the level that unlocks them.
+  // "Next: Beanie · Charcoal at level 23 (or 45 Wall holds)" + "2 more after that". Empty when nothing is locked.
+  function czNextHTML(lockedIds, nameOf, unlockOf){
+    if(!lockedIds.length) return "";
+    var u = unlockOf(lockedIds[0]) || {}, when = [];
+    if(u.level!=null) when.push("level "+u.level);
+    if(u.holds!=null && WALL_ENABLED) when.push(u.holds+" Wall holds");
+    var txt = "Next: "+nameOf(lockedIds[0])+(when.length ? " at "+when[0]+(when[1] ? " (or "+when[1]+")" : "") : "");
+    var more = lockedIds.length-1;
+    return '<p class="cz-next" id="czNext"><span>'+escapeHtml(txt)+'</span>'+(more ? '<span>'+more+' more after that</span>' : '')+'</p>';
+  }
+  function czHeadKind(){
+    var worn = (state.character.outfit||{}).headband, it = worn && OUTFIT_ITEMS[worn];
+    var kinds = czHeadKinds();
+    if(outfitHeadKind==="none" || kinds.indexOf(outfitHeadKind)>-1) return outfitHeadKind;
+    var wk = it ? (it.kind||"headband") : null;
+    return wk && kinds.indexOf(wk)>-1 ? wk : "none";
+  }
+  // head types with at least one unlocked item, in chip order
+  function czHeadKinds(){
+    var lvl = state.level, holds = outfitHolds();
+    return OUTFIT_HEAD_KINDS.map(function(k){ return k.id; }).filter(function(kid){
+      return Object.keys(OUTFIT_ITEMS).some(function(id){ var it = OUTFIT_ITEMS[id]; return it.slot==="headband" && (it.kind||"headband")===kid && outfitUnlocked(it, lvl, holds); });
+    });
+  }
+  // The open part's options: a colour row of swatches (Plain first, unlocked items only), one lock swatch, the picked name, the next unlock.
+  function outfitItemsHTML(){
+    var slot = customizePart, worn = state.character.outfit || {}, lvl = state.level, holds = outfitHolds();
+    if(OUTFIT_SLOTS.indexOf(slot)<0) return "";
+    var vid = climberVariantId(), vskip = CLIMBER_VARIANTS[vid].outfitSkip || {}, html = "";
+    // a slot the equipped variant never wears (nopack: shirt): say so (the pick is still kept in the save)
+    if(vskip[slot]===true) html += '<p class="cz-note picker-group-note">Not shown on '+escapeHtml(CLIMBER_VARIANTS[vid].name)+'. Your pick is kept for the other characters.</p>';
+    var ids = Object.keys(OUTFIT_ITEMS).filter(function(id){ return OUTFIT_ITEMS[id].slot===slot; });
+    var wornOk = worn[slot] && OUTFIT_ITEMS[worn[slot]] && outfitUnlocked(OUTFIT_ITEMS[worn[slot]], lvl, holds) ? worn[slot] : null;
+    var kind = null, scope = ids;
+    if(slot==="headband"){
+      kind = czHeadKind();
+      html += '<p class="cz-row-label">Type</p><div class="cz-chips" role="group" aria-label="Head type">'
+        + '<button type="button" class="chip cz-chip'+(kind==="none" ? ' selected' : '')+'" data-outfit-kind="none" aria-pressed="'+(kind==="none")+'">None</button>'
+        + czHeadKinds().map(function(k){
+          return '<button type="button" class="chip cz-chip'+(k===kind ? ' selected' : '')+'" data-outfit-kind="'+k+'" aria-pressed="'+(k===kind)+'">'+escapeHtml(CZ_HEAD_LABEL[k]||k)+'</button>';
+        }).join("") + '</div>';
+      if(kind!=="none") scope = ids.filter(function(id){ return (OUTFIT_ITEMS[id].kind||"headband")===kind; });
+    }
+    var unlockOf = function(id){ return OUTFIT_ITEMS[id].unlock; }, nameOf = function(id){ return OUTFIT_ITEMS[id].name; };
+    scope = czSortByUnlock(scope, unlockOf);
+    var open = scope.filter(function(id){ return outfitUnlocked(OUTFIT_ITEMS[id], lvl, holds); });
+    var locked = scope.filter(function(id){ return open.indexOf(id)<0; });
+    if(kind!=="none"){
+      html += '<p class="cz-row-label">Colour</p><div class="cz-swatches" role="group" aria-label="'+escapeHtml(OUTFIT_SLOT_NAMES[slot]||slot)+' colour">';
+      if(slot!=="headband") html += '<button type="button" class="cz-swatch plain'+(wornOk ? '' : ' selected')+'" data-outfit-slot="'+slot+'" data-outfit-item="" aria-pressed="'+(!wornOk)+'" aria-label="Plain (original)" title="Plain (original)"></button>';
+      open.forEach(function(id){
+        html += '<button type="button" class="cz-swatch'+(wornOk===id ? ' selected' : '')+'" style="--sw:'+outfitSwatch(id)+'" data-outfit-slot="'+slot+'" data-outfit-item="'+id+'" aria-pressed="'+(wornOk===id)+'" aria-label="'+escapeHtml(nameOf(id))+'" title="'+escapeHtml(nameOf(id))+'"></button>';
+      });
+      if(locked.length) html += '<span class="cz-lock-swatch" role="img" aria-label="Locked">'+CZ_LOCK_SVG+'</span>';
+      html += '</div>';
+    }
+    html += '<p class="cz-picked" id="czPicked">'+escapeHtml(wornOk ? nameOf(wornOk) : (slot==="headband" ? "Nothing on the head" : "Plain (original)"))+'</p>';
+    html += czNextHTML(locked, nameOf, unlockOf);
+    return html;
+  }
+  // Character: every unlocked variant (CLIMBER_VARIANT_ORDER) as a picture tile, then one lock tile and the next unlock.
   function characterItemsHTML(){
-    var cur = climberVariantId(), lvl = state.level;
-    return CLIMBER_VARIANT_ORDER.map(function(id){
-      var v = CLIMBER_VARIANTS[id], ok = climberVariantUnlocked(id, lvl);
-      return '<button type="button" class="picker-item'+(ok ? '' : ' locked')+(cur===id ? ' selected' : '')+'" '
-        + (ok ? 'data-character-variant="'+id+'"' : 'disabled')+'>'
+    var cur = climberVariantId(), lvl = state.level, html = "", nameOf = function(id){ return CLIMBER_VARIANTS[id].name; };
+    CLIMBER_VARIANT_ORDER.filter(function(id){ return CLIMBER_VARIANTS[id]; }).forEach(function(id){
+      if(!climberVariantUnlocked(id, lvl)) return;
+      html += '<button type="button" class="picker-item'+(cur===id ? ' selected' : '')+'" data-character-variant="'+id+'" aria-pressed="'+(cur===id)+'">'
         + '<div class="picker-thumb fit-contain"><img src="'+climberFrameFor(IMG.mascot.idle[0], id)+'" alt=""></div>'
-        + '<span class="picker-name">'+escapeHtml(v.name)+'</span>'
-        + (ok ? '' : '<span class="picker-lock">'+escapeHtml(outfitHint({ unlock:v.unlock }))+'</span>') + '</button>';
-    }).join("");
+        + '<span class="picker-name">'+escapeHtml(nameOf(id))+'</span></button>';
+    });
+    if(characterLocked().length) html += '<div class="cz-lock-tile" role="img" aria-label="Locked">'+CZ_LOCK_SVG+'<span class="picker-lock">More to unlock</span></div>';
+    return html;
+  }
+  function characterLocked(){
+    return czSortByUnlock(CLIMBER_VARIANT_ORDER.filter(function(id){ return CLIMBER_VARIANTS[id] && !climberVariantUnlocked(id, state.level); }), function(id){ return CLIMBER_VARIANTS[id].unlock; });
+  }
+  function characterNextHTML(){
+    var picked = '<p class="cz-picked" id="czPicked">'+escapeHtml(CLIMBER_VARIANTS[climberVariantId()].name)+'</p>';
+    return picked + czNextHTML(characterLocked(), function(id){ return CLIMBER_VARIANTS[id].name; }, function(id){ return CLIMBER_VARIANTS[id].unlock; });
+  }
+  // Shuffle: a random unlocked character and, per part, Plain or a random unlocked item. Parts the character never shows are left as they are.
+  function customizeShuffle(rand){
+    rand = rand || Math.random;
+    var lvl = state.level, holds = outfitHolds(), pick = function(a){ return a[Math.floor(rand()*a.length)]; };
+    var vids = CLIMBER_VARIANT_ORDER.filter(function(id){ return climberVariantUnlocked(id, lvl); });
+    state.character.variant = pick(vids);
+    var vskip = (CLIMBER_VARIANTS[state.character.variant]||{}).outfitSkip || {};
+    if(!state.character.outfit) state.character.outfit = {};
+    OUTFIT_SLOTS.forEach(function(slot){
+      if(vskip[slot]===true) return;
+      var opts = Object.keys(OUTFIT_ITEMS).filter(function(id){ return OUTFIT_ITEMS[id].slot===slot && outfitUnlocked(OUTFIT_ITEMS[id], lvl, holds); });
+      state.character.outfit[slot] = pick([null].concat(opts));
+    });
+    outfitHeadKind = null;
+  }
+  // Reset: the Default character, no outfit.
+  function customizeReset(){
+    state.character.variant = "default";
+    if(!state.character.outfit) state.character.outfit = {};
+    OUTFIT_SLOTS.forEach(function(slot){ state.character.outfit[slot] = null; });
+    outfitHeadKind = null;
+  }
+  function customizeLookChanged(){
+    sfx("equip");
+    saveState();
+    applyClimberVariant(); // also refreshes every outfit layer (Home, the preview)
+    renderCustomizeModal();
   }
   function syncArrangeEntry(){
     var hasDecor = activeDecorations().length>0;
@@ -4314,8 +4453,19 @@
   }
   function renderCustomizeModal(){
     syncArrangeEntry();
-    document.getElementById("characterPickerGrid").innerHTML = characterItemsHTML();
-    document.getElementById("outfitPickerGrid").innerHTML = outfitItemsHTML();
+    var room = customizeTab==="room";
+    document.querySelectorAll("#customizeOverlay [data-cz-tab]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-cz-tab")===customizeTab)); });
+    document.getElementById("czClimberPane").hidden = room;
+    document.getElementById("czRoomPane").hidden = !room;
+    document.querySelectorAll("#czParts [data-cz-part]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-cz-part")===customizePart)); });
+    var charPart = customizePart==="character";
+    document.getElementById("characterPickerSection").hidden = !charPart;
+    document.getElementById("outfitPickerSection").hidden = charPart;
+    var stage = document.getElementById("czPreviewStage"), want = climberFrame(IMG.mascot.idle[0]);
+    if(stage.getAttribute("src")!==want) stage.src = want; // the preview's outfit layers follow it (outfitFollow)
+    document.getElementById("characterPickerGrid").innerHTML = charPart ? characterItemsHTML() : "";
+    document.getElementById("czCharNext").innerHTML = charPart ? characterNextHTML() : "";
+    document.getElementById("outfitPickerGrid").innerHTML = charPart ? "" : outfitItemsHTML();
     document.getElementById("environmentPickerGrid").innerHTML = pickerItemsHTML(
       ENVIRONMENTS, unlockedEnvironments().map(function(e){ return e.id; }),
       state.character.selectedEnvironmentId, "pick-env", "cover"
@@ -4325,7 +4475,7 @@
     document.getElementById("roomLabSection").hidden = !state.settings.devRoomLab;
     renderRoomLabList();
   }
-  function openCustomize(){ renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; musicSync(); }
+  function openCustomize(){ outfitHeadKind = null; renderCustomizeModal(); document.getElementById("customizeOverlay").hidden = false; musicSync(); }
   function closeCustomize(){ document.getElementById("customizeOverlay").hidden = true; musicSync(); }
 
   /* ---------------- climb name & location autocomplete ---------------- */
@@ -7637,6 +7787,8 @@
     OUTFIT_FOLLOWERS.forEach(function(f){ f.sync(); });
   }
   outfitFollow(document.getElementById("characterStage"), document.getElementById("characterBody"));
+  outfitFollow(document.getElementById("czPreviewStage"), document.getElementById("czPreviewBody")); // Customize's live preview
+  if(window.__cruxTest) window.__cruxCustomize = { swatch:outfitSwatch };
   // dev/tests.html only (it sets window.__cruxTest): lets the checks reach the pure outfit functions.
   if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
 
@@ -13013,13 +13165,31 @@
     applyClimberVariant();
     renderCustomizeModal();
   });
+  // Climber | Room, and the part tabs: view state only
+  document.querySelector("#customizeOverlay .cz-seg").addEventListener("click", function(e){
+    var b = e.target.closest("[data-cz-tab]"); if(!b) return;
+    customizeTab = b.getAttribute("data-cz-tab"); renderCustomizeModal();
+  });
+  document.getElementById("czParts").addEventListener("click", function(e){
+    var b = e.target.closest("[data-cz-part]"); if(!b) return;
+    customizePart = b.getAttribute("data-cz-part"); renderCustomizeModal();
+  });
+  document.getElementById("czShuffleBtn").addEventListener("click", function(){ customizeShuffle(); customizeLookChanged(); });
+  document.getElementById("czResetBtn").addEventListener("click", function(){ customizeReset(); customizeLookChanged(); });
+  document.getElementById("czPreviewBody").addEventListener("error", function(e){
+    if(e.target.tagName==="IMG" && !e.target.classList.contains("outfit-layer")) e.target.style.visibility = "hidden";
+  }, true);
   document.getElementById("characterPickerGrid").addEventListener("error", function(e){
     if(e.target.tagName==="IMG") e.target.style.visibility = "hidden";
   }, true);
   document.getElementById("outfitPickerGrid").addEventListener("click", function(e){
     var chip = e.target.closest("[data-outfit-kind]");
-    if(chip){ outfitHeadKind = chip.getAttribute("data-outfit-kind"); renderCustomizeModal(); return; }
-    var btn = e.target.closest(".picker-item");
+    if(chip){
+      outfitHeadKind = chip.getAttribute("data-outfit-kind");
+      if(outfitHeadKind==="none" && state.character.outfit.headband){ state.character.outfit.headband = null; sfx("equip"); saveState(); outfitRefresh(); } // None takes the head item off
+      renderCustomizeModal(); return;
+    }
+    var btn = e.target.closest("[data-outfit-slot]");
     if(!btn || btn.disabled) return;
     var slot = btn.getAttribute("data-outfit-slot");
     if(!slot || OUTFIT_SLOTS.indexOf(slot)<0) return;
