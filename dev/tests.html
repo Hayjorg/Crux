@@ -304,6 +304,26 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(saved().projects.length===5 && allAttempts(saved()).length===oldA.length, "raw saved-state import failed");
   });
 
+  test("Import safety: a tampered backup can't run code or load pictures from another site", async function(){
+    var bad = oldFormatSave(), hit = function(t){ return '"\'><img src=x onerror="parent.__cruxXss=(parent.__cruxXss||[]).concat(\''+t+'\')">'; };
+    window.__cruxXss = [];
+    var s1 = bad.sessions.find(function(s){ return s.id==="s1"; });
+    s1.photos = [{ id:hit("photoid"), url:"/_blob/x"+hit("photourl"), type:"image/png" }, { id:"ph2", url:"https://example.com/track.png", type:"image/png" }];
+    s1.attempts.forEach(function(a){ a.xp = hit("xp"); a.grade = hit("grade"); });
+    var other = bad.sessions.find(function(s){ return s.id!=="s1"; }); other.id = hit("sid");
+    await boot(TEMPLATE);
+    await importText(JSON.stringify(bad));
+    var st = saved();
+    expect(st.sessions.every(function(s){ return /^[A-Za-z0-9_.:-]+$/.test(s.id); }), "a session id with markup survived import");
+    expect(allAttempts(st).every(function(a){ return typeof a.xp==="number"; }), "a non-number xp survived import");
+    expect(st.sessions.find(function(s){ return s.id==="s1"; }).photos[1].url==="https://example.com/track.png", "the saved photo url was rewritten");
+    await goHome(); await click(q('#historyList .session-card[data-id="s1"]'), 250);
+    expect(!qa("#detailPhotoStrip img").some(function(im){ return /example\.com/.test(im.getAttribute("src")||""); }), "a photo loads from another site");
+    await goHome(); await click("openProgressBtn"); await wait(200); await click("closeProgressBtn");
+    await wait(200);
+    expect(!window.__cruxXss.length, "tampered backup ran code: "+window.__cruxXss.join(","));
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
