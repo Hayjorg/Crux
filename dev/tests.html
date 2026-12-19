@@ -2127,9 +2127,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     // climb-reach-left and climb-pull: nopack draws shorts from its own layers (outfit/shorts/nopack/...), default keeps the shared ones
     ["climb/climb-reach-left", "climb/climb-pull"].forEach(function(k){
       var src = O.climbSrc[k], L = O.layersFor(np(src), all, 40, 0).filter(function(l){ return l.slot==="shorts"; });
-      expect(L.length===1 && /outfit\/shorts\/nopack\/climb\//.test(L[0].url), "nopack "+k+" shorts layer: "+(L[0] && L[0].url));
+      expect(L.length===1 && artIs(L[0].url, /outfit\/shorts\/nopack\/climb\//), "nopack "+k+" shorts layer: "+(L[0] && L[0].url));
       var D = O.layersFor(src, all, 40, 0).filter(function(l){ return l.slot==="shorts"; });
-      expect(D.length===1 && !/\/nopack\//.test(D[0].url), "default "+k+" shorts layer: "+(D[0] && D[0].url));
+      expect(D.length===1 && !artIs(D[0].url, /\/nopack\//), "default "+k+" shorts layer: "+(D[0] && D[0].url));
     });
     // Home: equip nopack from the picker at level 1, wear a shirt + shorts
     var s = clone(TEMPLATE); s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red", shorts:"shorts-navy" };
