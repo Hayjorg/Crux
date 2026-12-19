@@ -607,6 +607,16 @@ The Dream Gym (40). Home Wall also unlocks at Wall hold 21.
 - **Decorations** work in any room; the ones that belong to a room (`from`) appear in Customize once
   that room is unlocked. They're placed with `foot` (the bottom edge) or `y`, and `ar` (height over
   width of the trimmed picture). Arrange mode lets people move any of them.
+- **Decoration zones (2026-12-19):** `ROOM_ZONES` lists, per room and in % of the scene, where the climbing wall (`board`), back wall (`wall`),
+  beams / headers (`beam`) and floor line are in the painting (convex polygons). `DECOR_ZONE` says which of those suit a piece: holds = `board` only,
+  hangboard and campus rungs = `wall` or `beam`, rings = `beam`, print / map / ice axes / shelf = `wall`, anything not listed = floor.
+  `decorSnap` moves a piece to the nearest allowed spot; `decorPosition` uses it for presets and old saved layouts (display only, the save isn't rewritten)
+  and Arrange uses it while dragging. `showDecorZones` lights the allowed places while a piece is held.
+  **Angles:** `decorTransform` lays a hold in the climbing wall's plane (per room, per spot: `lean`, `tilt`). Back walls face the viewer, so pieces there stay square.
+  A tap on a floor piece in Arrange mirrors it (`flip:true` next to x/y in `decorPositionsByEnv`; not the beanbag). These are angles made in code, not new pictures.
+  A new room needs a `ROOM_ZONES` entry; a new hanging piece or hold needs a `DECOR_ZONE` entry. Don't reuse `climbBoard` for this: it switches on the Home climb.
+- **Still to upload before the next publish (rule 2):** the new `r2_hold_{red,grey,mint,sand,navy,yellow,wood}` and `r2_icon_{workout,unlocks}` pictures
+  (local image generator, picked by the owner 2026-12-19). Their blob ids are empty on purpose in `IMG.wall` and `WR_HOLD_ART` (the old ids show the old pictures).
 - **The art** is made by `dev/build-room-art.ps1` from ChatGPT's sources in
   `../art-source/rooms/incoming/` (backgrounds and thumbnails are JPEGs, decorations are trimmed
   PNGs). Backgrounds load only when their room is on screen.
