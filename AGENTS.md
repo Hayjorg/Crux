@@ -716,8 +716,11 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 - **When to use it:** a second look at a UI screenshot or art asset, or a second opinion on a
   tricky state or architecture bug. Claude stays the one that edits the code; treat Gemini's answer
   as advice to check, not as instructions.
-- **How:** headless, one prompt per call, from PowerShell:
-  - `gemini -p "Reply with OK if you can read this"` to check it works.
-  - `gemini -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
+- **How:** headless, one prompt per call, from PowerShell. Call `gemini.cmd` (script execution is
+  off on this PC, so plain `gemini` hits the blocked `.ps1` shim) and pass `--skip-trust` for headless runs.
+  `~/.gemini/settings.json` must have auth `selectedType` set to `gemini-api-key` (the Google login is
+  blocked for personal accounts).
+  - `gemini.cmd --skip-trust -p "Reply with OK if you can read this"` to check it works.
+  - `gemini.cmd --skip-trust -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
     `@path` form attaches a file from the current folder).
   - Keep prompts short, and send only the files the question needs.
