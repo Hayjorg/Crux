@@ -364,6 +364,111 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(saved().sessions.length===save.sessions.length, "FIT export changed the save");
   });
 
+  // ---- heart rate tests ----
+  // A stand-in for navigator.bluetooth: one sensor whose readings the test pushes with emit(bytes).
+  function fakeHrBluetooth(name){
+    var listeners = [], disc = [], dev = { name:name||"Powerbeats HR", gatt:null, addEventListener:function(t, f){ if(t==="gattserverdisconnected") disc.push(f); }, removeEventListener:function(){} };
+    var chr = { addEventListener:function(t, f){ listeners.push(f); }, startNotifications:function(){ return Promise.resolve(chr); } };
+    dev.gatt = { connected:false, connect:function(){ dev.gatt.connected = true; return Promise.resolve({ getPrimaryService:function(sv){ return Promise.resolve({ getCharacteristic:function(c){ return Promise.resolve(chr); } }); } }); },
+      disconnect:function(){ dev.gatt.connected = false; } };
+    var bt = { asked:null, requestDevice:function(opts){ bt.asked = opts; return Promise.resolve(dev); } };
+    bt.emit = function(bytes){ var dv = new DataView(new Uint8Array(bytes).buffer); listeners.forEach(function(f){ f({ target:{ value:dv } }); }); };
+    bt.drop = function(){ dev.gatt.connected = false; disc.forEach(function(f){ f(); }); };
+    return bt;
+  }
+
+  test("Heart rate: a Bluetooth sensor connects from the session, readings go into the session every 5 s, the summary and .FIT show them", async function(){
+    var save = oldFormatSave();
+    await boot(save);
+    var bt = fakeHrBluetooth(); W.__cruxHrEnv = bt;
+    var H = W.__cruxHr;
+    expect(H, "no heart rate hook");
+    // parsing: uint8 and uint16 formats, and a zero (not on skin yet)
+    expect(H.parse(new DataView(new Uint8Array([0, 72]).buffer))===72, "uint8 reading");
+    expect(H.parse(new DataView(new Uint8Array([1, 0x2C, 0x01]).buffer))===300, "uint16 reading");
+    expect(H.parse(new DataView(new Uint8Array([0]).buffer))===0, "short packet");
+    await startOrResume();
+    expect($("hrPill").hidden, "heart button shows before it's turned on in Settings");
+    await goHome(); await click("openSettingsBtn");
+    expect(!$("hrControls").hidden, "Settings hides heart rate controls although Bluetooth is there");
+    await click(q('.switch[data-setting="hrShow"]'));
+    await click("closeSettingsBtn");
+    expect(saved().settings.hrShow===true, "hrShow wasn't saved");
+    await startOrResume();
+    expect(!$("hrPill").hidden && $("hrPillText").textContent==="Connect", "heart button: "+$("hrPillText").textContent);
+    await click("hrPill", 200);
+    expect(bt.asked && JSON.stringify(bt.asked.filters)==='[{"services":["heart_rate"]}]', "asked for the wrong devices: "+JSON.stringify(bt.asked));
+    expect(H.state.status==="on", "status after connecting: "+H.state.status);
+    bt.emit([0, 0]); await wait(50);
+    expect($("hrPillText").textContent==="--", "a zero reading showed as "+$("hrPillText").textContent);
+    bt.emit([0, 131]); await wait(50);
+    expect($("hrPillText").textContent==="131", "live reading shows "+$("hrPillText").textContent);
+    // sampling with fixed clocks: one sample per 5 s at most
+    var start = active().startedAt;
+    H.record(120, start+1000); H.record(125, start+3000); H.record(140, start+7000); H.record(10, start+20000); H.record(160, start+20000);
+    await click("finishSessionBtn", 400);
+    var done = saved().sessions.filter(function(x){ return x.hr; });
+    expect(done.length===1, "sessions with heart rate: "+done.length);
+    var h = done[0].hr, samples = h.samples.slice(-2);
+    expect(h.samples.length===3 && h.samples[0][0]<5 && JSON.stringify(samples)==="[[7,140],[20,160]]", "samples: "+JSON.stringify(h.samples));
+    expect(h.max===160 && h.avg===Math.round(h.samples.reduce(function(a, p){ return a+p[1]; }, 0)/h.samples.length), "avg/max: "+h.avg+"/"+h.max);
+    expect(!$("endHr").hidden && $("endHr").textContent.indexOf("max 160")>=0, "summary: "+$("endHr").textContent);
+    // .FIT: heart rate records and session/lap average and max
+    var fitSe = clone(done[0]); fitSe.endedAt = fitSe.startedAt+60000; // the test session only lasted a moment
+    var X = W.__cruxExport, b = X.fit(fitSe);
+    expect(X.fitCrc(b, 0, b.length)===0, "FIT CRC with heart rate");
+    var defs = {}, msgs = [], i = 14, end = b.length-2;
+    while(i<end){
+      var hd = b[i++], local = hd&15;
+      if(hd&0x40){ var g = b[i+2]|(b[i+3]<<8), n = b[i+4], f = []; i += 5; for(var k=0; k<n; k++){ f.push([b[i], b[i+1], b[i+2]]); i += 3; } defs[local] = { g:g, f:f }; }
+      else { var d = defs[local], m = { g:d.g }; d.f.forEach(function(fd){ var v = 0; for(var qq=fd[1]-1; qq>=0; qq--) v = v*256+b[i+qq]; m[fd[0]] = fd[2]===7 ? null : v; i += fd[1]; }); msgs.push(m); }
+    }
+    var hrRecs = msgs.filter(function(m){ return m.g===20 && m[3]!==undefined; }).map(function(m){ return m[3]; });
+    expect(hrRecs.length===h.samples.filter(function(p){ return p[0]>0; }).length && hrRecs.indexOf(160)>=0, "FIT heart rate records: "+JSON.stringify(hrRecs));
+    var sess = msgs.filter(function(m){ return m.g===18; })[0], lap = msgs.filter(function(m){ return m.g===19; })[0];
+    expect(sess[16]===h.avg && sess[17]===h.max && lap[15]===h.avg && lap[16]===h.max, "FIT avg/max heart rate");
+    var times = msgs.filter(function(m){ return m.g===20; }).map(function(m){ return m[253]; });
+    expect(times.every(function(t, j){ return j===0 || t>=times[j-1]; }), "FIT records out of time order");
+    // the history detail shows it too
+    await click("endSummaryDoneBtn", 200);
+    expect(saved().sessions.length===save.sessions.length+1, "a session was lost");
+    // drops reconnect, then give up after a while without throwing
+    bt.drop(); await wait(50);
+    expect(["on","reconnecting"].indexOf(H.state.status)>=0, "after a drop: "+H.state.status);
+    H.disconnect(true);
+    expect(H.state.status==="off", "disconnect");
+  });
+
+  test("Heart rate: backups keep clean readings, drop junk, and old sessions are untouched", async function(){
+    var save = oldFormatSave();
+    save.sessions[0].hr = { samples:[[0,"<img src=x>"],[5,90],[3,100],[10,300],"x",[20,110]], avg:"<b>", max:999 };
+    save.sessions[1].hr = "evil";
+    save.settings.hrShow = "yes";
+    await boot(TEMPLATE);
+    await importText(JSON.stringify(save));
+    var s = saved();
+    var h = s.sessions.find(function(x){ return x.id==="s4"; }).hr;
+    expect(h && JSON.stringify(h.samples)==="[[5,90],[20,110]]" && h.avg===100 && h.max===110, "cleaned hr: "+JSON.stringify(h));
+    expect(!("hr" in s.sessions.find(function(x){ return x.id==="s3"; })), "junk hr kept");
+    expect(s.settings.hrShow===false, "hrShow should be off unless true: "+s.settings.hrShow);
+    expect(allAttempts(s).length===allAttempts(save).length, "attempts changed on import");
+    await goHome(); await click(q('[data-id="s4"]'), 250);
+    expect(!$("detailHr").hidden && $("detailHr").textContent.indexOf("average 100")>=0, "history detail: "+$("detailHr").textContent);
+    await goHome(); await click(q('[data-id="s1"]'), 250);
+    expect($("detailHr").hidden, "a session without heart rate shows a heart rate line");
+  });
+
+  test("Heart rate: without Web Bluetooth, Settings says where it works and sessions show no heart button", async function(){
+    var save = oldFormatSave(); save.settings.hrShow = true;
+    await boot(save);
+    W.__cruxHrEnv = false;
+    await goHome(); await click("openSettingsBtn");
+    expect($("hrControls").hidden && /iPhone/.test($("hrHint").textContent), "unsupported hint: "+$("hrHint").textContent);
+    await click("closeSettingsBtn");
+    await startOrResume(); W.__cruxHr.render();
+    expect($("hrPill").hidden, "heart button shown without Bluetooth");
+  });
+
   test("Old-format and raw backups import, with details kept", async function(){
     var old = oldFormatSave();
     await boot(TEMPLATE);

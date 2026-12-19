@@ -1519,6 +1519,12 @@
   .modal-head h2{font-family:"Bebas Neue",sans-serif;font-size:26px;margin:0;}
   .settings-section{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border);}
   .settings-section:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  .hr-pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border, rgba(127,127,127,.3));background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums;}
+  .hr-pill .hr-heart{color:#e5484d;}
+  .hr-pill.hr-live .hr-heart{animation:hrBeat 1s ease-in-out infinite;}
+  .hr-pill.hr-wait{opacity:.7;}
+  @keyframes hrBeat{0%,100%{transform:scale(1);}15%{transform:scale(1.25);}}
+  @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -2280,6 +2286,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
         <span>Home</span>
       </button>
+      <button type="button" class="hr-pill" id="hrPill" hidden aria-label="Heart rate"><span class="hr-heart" aria-hidden="true">&#9829;</span><span id="hrPillText">Connect</span></button>
       <div class="level-pill">
         <div class="lv-badge" id="lvBadge">1</div>
         <span id="lvXpText">0 / 100 XP</span>
@@ -2550,6 +2557,7 @@
     </section>
     <section class="card" style="padding:18px;">
       <div class="stat-strip" id="detailStats"></div>
+      <p class="eyebrow" id="detailHr" hidden></p>
     </section>
     <section class="card" style="padding:18px;margin-top:16px;">
       <p class="eyebrow">Attempts</p>
@@ -2735,6 +2743,22 @@
           <div><div class="switch-label">Note</div><div class="switch-desc">One-line freeform note</div></div>
           <button type="button" class="switch" data-setting="askNote" aria-pressed="false" aria-label="Note"><span class="switch-thumb"></span></button>
         </div>
+      </div>
+    </div>
+
+    <div class="settings-section" id="hrSection">
+      <p class="settings-section-title">Heart rate</p>
+      <p class="settings-section-hint" id="hrHint">Connect a Bluetooth heart rate sensor (a chest strap, an arm band, or earbuds such as Powerbeats Pro 2) to see your heart rate during a session. It's saved with the session on this device only, and goes into the session's workout file.</p>
+      <div id="hrControls">
+        <div class="switch-row">
+          <div><div class="switch-label">Heart rate in sessions</div><div class="switch-desc">Shows a heart button at the top of a session. Tap it to connect.</div></div>
+          <button type="button" class="switch" data-setting="hrShow" aria-pressed="false" aria-label="Heart rate in sessions"><span class="switch-thumb"></span></button>
+        </div>
+        <div class="theme-row">
+          <button type="button" class="btn btn-ghost" id="hrConnectBtn" style="flex:1;padding:10px 12px;">Connect sensor</button>
+          <button type="button" class="btn btn-ghost" id="hrDisconnectBtn" style="flex:1;padding:10px 12px;" hidden>Disconnect</button>
+        </div>
+        <p class="settings-section-hint" id="hrStatus" style="margin-top:8px;"></p>
       </div>
     </div>
 
@@ -3017,6 +3041,7 @@
     <h2 class="end-title" id="endTitle">Session complete</h2>
     <p class="end-sub" id="endSub">—</p>
     <div class="stat-strip" id="endStats"></div>
+    <p class="end-sub" id="endHr" hidden></p>
     <div class="end-highlights" id="endHighlights" hidden></div>
     <div class="rating-row" id="endRatingRow"></div>
     <p class="rating-label" id="endRatingLabel">Tap to rate how it felt</p>
@@ -3970,6 +3995,9 @@
     // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
     merged.settings.appSound = merged.settings.appSound !== false;
     merged.settings.music = merged.settings.music === true;
+    // Heart rate (2026-12): off unless turned on. A session's hr is optional; normHr() keeps only clean samples.
+    merged.settings.hrShow = merged.settings.hrShow === true;
+    merged.sessions.forEach(function(se){ if(se && typeof se==="object" && se.hr!==undefined){ var h = normHr(se.hr); if(h) se.hr = h; else delete se.hr; } });
     // Per-set log (session.setLog): older sessions and backups have none. Only adds the key and tidies bad rows.
     merged.sessions.forEach(function(se){ if(se && typeof se==="object") se.setLog = normSetLog(se.setLog); });
     // One-time upgrades, each gated on its own settingsVersion so a person's later choice
@@ -4029,6 +4057,7 @@
       if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
       if(se.satisfaction!==undefined && se.satisfaction!==null) se.satisfaction = num(se.satisfaction, null);
       if(se.photos!==undefined) se.photos = media(se.photos);
+      if(se.hr!==undefined){ var hrv = normHr(se.hr); if(hrv) se.hr = hrv; else delete se.hr; }
       if(Array.isArray(se.attempts)){
         se.attempts = se.attempts.filter(function(a){ return a && typeof a==="object"; });
         se.attempts.forEach(function(a){
@@ -4253,6 +4282,7 @@
     var tvEl = document.getElementById("timerVolume");
     if(tvEl){ tvEl.value = state.settings.timerVolume; document.getElementById("timerVolumeVal").textContent = state.settings.timerVolume+"%"; }
     document.getElementById("developerSection").hidden = !state.settings.devMode;
+    hrRenderSettings();
     if(typeof renderDevWall==="function" && WALL_ENABLED) renderDevWall(); // THE WALL hook
     document.querySelectorAll("#devLevelRow .chip").forEach(function(btn){
       btn.classList.toggle("selected", +btn.dataset.devLevel===(state.settings.devLevel||0));
@@ -5908,6 +5938,159 @@
     outcome.newlyUnlocked.forEach(function(b){ showToast("Badge unlocked: "+b.name); popBadge(b.id); });
   }
 
+  /* ---------------- heart rate (Bluetooth LE Heart Rate Service 0x180D, through Web Bluetooth) ---------------- */
+  // Any standard heart rate sensor works: chest straps, arm bands, Powerbeats Pro 2 (which show up as "Powerbeats HR"
+  // once their heart rate sharing is on). Web Bluetooth is in Chrome / Edge on Android, Windows, Mac and ChromeOS; no
+  // iPhone or iPad browser has it. Readings stay on this device: kept in the active session as session.hr =
+  // { samples:[[seconds since start, bpm], ...] (one every 5 s at most), avg, max }, and written into the .FIT export.
+  // Nothing is sent anywhere. The test hook window.__cruxHrEnv (a fake navigator.bluetooth) is read only under __cruxTest.
+  var HR_SAMPLE_MS = 5000, HR_MAX_SAMPLES = 5000, HR_STALE_MS = 10000;
+  var hr = { dev:null, chr:null, bpm:null, lastAt:0, status:"off", lastSaveAt:0, tries:0 };
+  function hrBt(){
+    if(window.__cruxTest && window.__cruxHrEnv!==undefined) return window.__cruxHrEnv || null; // tests: a fake, or false for "no Bluetooth"
+    return navigator.bluetooth && navigator.bluetooth.requestDevice ? navigator.bluetooth : null;
+  }
+  function hrParse(dv){ // Heart Rate Measurement: flags byte; bit 0 set = the value is uint16, else uint8
+    if(!dv || dv.byteLength<2) return 0;
+    var f = dv.getUint8(0);
+    return (f&1) ? (dv.byteLength>=3 ? dv.getUint16(1, true) : 0) : dv.getUint8(1);
+  }
+  function hrStats(samples){
+    var sum = 0, max = 0;
+    samples.forEach(function(p){ sum += p[1]; if(p[1]>max) max = p[1]; });
+    return { avg: samples.length ? Math.round(sum/samples.length) : 0, max:max };
+  }
+  // Clean copy of a saved or imported session.hr, or undefined when nothing usable is in it.
+  function normHr(v){
+    if(!v || typeof v!=="object" || !Array.isArray(v.samples)) return undefined;
+    var out = [], last = -1;
+    v.samples.forEach(function(p){
+      if(out.length>=HR_MAX_SAMPLES || !Array.isArray(p)) return;
+      var t = Number(p[0]), b = Number(p[1]);
+      if(!isFinite(t) || !isFinite(b)) return;
+      t = Math.max(0, Math.round(t)); b = Math.round(b);
+      if(b<25 || b>250 || t<last) return;
+      last = t; out.push([t, b]);
+    });
+    if(!out.length) return undefined;
+    var st = hrStats(out);
+    return { samples:out, avg:st.avg, max:st.max };
+  }
+  function hrRecord(bpm, now){
+    var s = getActiveSession();
+    if(!s || s.endedAt || !(bpm>=25 && bpm<=250)) return;
+    if(!s.hr || !Array.isArray(s.hr.samples)) s.hr = { samples:[], avg:0, max:0 };
+    var sm = s.hr.samples, t = Math.max(0, Math.round((now-s.startedAt)/1000)), lastP = sm[sm.length-1];
+    if(lastP && (t-lastP[0])*1000<HR_SAMPLE_MS) return;
+    if(sm.length>=HR_MAX_SAMPLES) return;
+    sm.push([t, bpm]);
+    var st = hrStats(sm); s.hr.avg = st.avg; s.hr.max = st.max;
+    if(now-hr.lastSaveAt>=60000){ hr.lastSaveAt = now; saveState(); } // finishSession saves the rest
+  }
+  function hrOnValue(e){
+    var bpm = hrParse(e && e.target && e.target.value);
+    if(!(bpm>=25 && bpm<=250)) return; // 0 = sensor not on skin yet
+    hr.bpm = bpm; hr.lastAt = Date.now();
+    hrRecord(bpm, hr.lastAt);
+    hrRender();
+  }
+  function hrSetStatus(st){ hr.status = st; hrRender(); hrRenderSettings(); }
+  function hrAttach(dev){
+    return dev.gatt.connect().then(function(server){ return server.getPrimaryService("heart_rate"); })
+      .then(function(svc){ return svc.getCharacteristic("heart_rate_measurement"); })
+      .then(function(chr){
+        hr.chr = chr; hr.tries = 0;
+        chr.addEventListener("characteristicvaluechanged", hrOnValue);
+        return chr.startNotifications();
+      }).then(function(){ hrSetStatus("on"); });
+  }
+  function hrOnDisconnect(){
+    hr.chr = null; hr.bpm = null;
+    if(hr.status==="off" || !hr.dev) return;
+    hrSetStatus("reconnecting");
+    (function again(){
+      if(hr.status!=="reconnecting" || !hr.dev) return;
+      hr.tries++;
+      hrAttach(hr.dev).catch(function(){
+        if(hr.tries<5) setTimeout(again, 2000*hr.tries);
+        else { hr.tries = 0; hrSetStatus("lost"); }
+      });
+    })();
+  }
+  function hrConnect(){
+    var bt = hrBt();
+    if(!bt){ showToast("This browser can't connect to Bluetooth sensors"); return; }
+    if(hr.status==="connecting") return;
+    hrSetStatus("connecting");
+    bt.requestDevice({ filters:[{ services:["heart_rate"] }] }).then(function(dev){
+      if(hr.dev && hr.dev!==dev) hrDisconnect(true);
+      hr.dev = dev;
+      dev.addEventListener("gattserverdisconnected", hrOnDisconnect);
+      return hrAttach(dev).then(function(){ showToast("Heart rate connected"); });
+    }).catch(function(err){
+      if(hr.status!=="on") hrSetStatus(hr.dev ? "lost" : "off");
+      if(err && err.name==="NotFoundError") return; // the person closed the device list
+      showToast("Couldn't connect to the heart rate sensor. Check it's on and sharing, then try again.");
+    });
+  }
+  function hrDisconnect(quiet){
+    var d = hr.dev;
+    hr.dev = null; hr.chr = null; hr.bpm = null; hr.tries = 0;
+    hr.status = "off";
+    if(d){ try{ d.removeEventListener("gattserverdisconnected", hrOnDisconnect); if(d.gatt && d.gatt.connected) d.gatt.disconnect(); }catch(e){} }
+    hrRender(); hrRenderSettings();
+    if(d && !quiet) showToast("Heart rate disconnected");
+  }
+  function hrLiveBpm(){ return hr.status==="on" && hr.bpm && Date.now()-hr.lastAt<HR_STALE_MS ? hr.bpm : null; }
+  function hrRender(){
+    var pill = document.getElementById("hrPill");
+    if(!pill) return;
+    var show = !!state.settings.hrShow && !!hrBt();
+    pill.hidden = !show;
+    if(!show) return;
+    var live = hrLiveBpm(), txt;
+    if(live) txt = String(live);
+    else if(hr.status==="on") txt = "--";
+    else if(hr.status==="connecting" || hr.status==="reconnecting") txt = "…";
+    else if(hr.status==="lost") txt = "Reconnect";
+    else txt = "Connect";
+    document.getElementById("hrPillText").textContent = txt;
+    pill.classList.toggle("hr-live", !!live);
+    pill.classList.toggle("hr-wait", !live && hr.status!=="off" && hr.status!=="lost");
+    pill.setAttribute("aria-label", live ? "Heart rate "+live+" beats per minute" : "Heart rate: "+txt);
+  }
+  function hrRenderSettings(){
+    var hint = document.getElementById("hrHint");
+    if(!hint) return;
+    var ok = !!hrBt();
+    document.getElementById("hrControls").hidden = !ok;
+    hint.textContent = ok
+      ? "Connect a Bluetooth heart rate sensor (a chest strap, an arm band, or earbuds such as Powerbeats Pro 2) to see your heart rate during a session. It's saved with the session on this device only, and goes into the session's workout file."
+      : "This browser can't connect to Bluetooth heart rate sensors. It works in Chrome or Edge on Android, Windows, Mac and ChromeOS. iPhone and iPad browsers don't allow it.";
+    if(!ok) return;
+    var on = hr.status==="on", name = hr.dev && hr.dev.name ? hr.dev.name : "your sensor";
+    document.getElementById("hrConnectBtn").textContent = on ? "Change sensor" : (hr.status==="connecting" ? "Connecting…" : "Connect sensor");
+    document.getElementById("hrDisconnectBtn").hidden = !hr.dev;
+    var st = { on:"Connected to "+name+(hrLiveBpm() ? " · "+hrLiveBpm()+" bpm" : ""), connecting:"Pick your sensor in the list that opens.",
+      reconnecting:"Lost "+name+", trying again…", lost:"Lost "+name+". Tap Connect sensor to try again.",
+      off:"Powerbeats Pro 2: wear both earbuds, turn on heart rate sharing in the Beats app (Android) or Bluetooth settings (iPhone), then double-press and hold the b button until you hear a tone. Choose \"Powerbeats HR\"." }[hr.status] || "";
+    document.getElementById("hrStatus").textContent = st;
+  }
+  function hrSummaryLine(el, s){
+    if(!el) return;
+    var h = s && s.hr && Array.isArray(s.hr.samples) && s.hr.samples.length ? s.hr : null;
+    el.hidden = !h;
+    el.textContent = h ? "Heart rate: average "+h.avg+" · max "+h.max+" bpm" : "";
+  }
+  document.getElementById("hrPill").addEventListener("click", function(){
+    if(hr.status==="on"){ showToast(hrLiveBpm() ? "Heart rate "+hrLiveBpm()+" bpm" : "Connected. Waiting for a reading; make sure the sensor touches skin."); return; }
+    hrConnect();
+  });
+  document.getElementById("hrConnectBtn").addEventListener("click", hrConnect);
+  document.getElementById("hrDisconnectBtn").addEventListener("click", function(){ hrDisconnect(false); });
+  setInterval(hrRender, 3000);
+  if(window.__cruxTest) window.__cruxHr = { parse:hrParse, norm:normHr, record:hrRecord, onValue:hrOnValue, connect:hrConnect, disconnect:hrDisconnect, state:hr, render:hrRender };
+
   /* ---------------- session lifecycle ---------------- */
   function startSession(opts){
     opts = opts || {};
@@ -5976,6 +6159,7 @@
       '<div class="stat-tile"><div class="n">'+xpEarned+'</div><div class="l">XP earned</div></div>';
     var endRatingRow = document.getElementById("endRatingRow");
     var endRatingLabel = document.getElementById("endRatingLabel");
+    hrSummaryLine(document.getElementById("endHr"), s);
     endRatingRow.innerHTML = ratingRowHTML(s.satisfaction);
     wireRatingRow(endRatingRow, s, endRatingLabel);
     endRatingLabel.textContent = s.satisfaction ? SATISFACTION_LABELS[s.satisfaction-1] : "Tap to rate how it felt";
@@ -7068,6 +7252,7 @@
       (durMin!==null ? durMin+" min · " : "") + s.timerConfig.workSec+"s work / "+s.timerConfig.restSec+"s rest";
     var detailRatingRow = document.getElementById("detailRatingRow");
     var detailRatingLabel = document.getElementById("detailRatingLabel");
+    hrSummaryLine(document.getElementById("detailHr"), s);
     detailRatingRow.innerHTML = ratingRowHTML(s.satisfaction);
     wireRatingRow(detailRatingRow, s, detailRatingLabel);
     detailRatingLabel.textContent = s.satisfaction ? SATISFACTION_LABELS[s.satisfaction-1] : "Tap to rate how it felt";
@@ -13347,6 +13532,7 @@
       renderSettingsModal();
       if(key==="timerSetLog") renderTimer();
       if(key==="music") musicSync();
+      if(key==="hrShow"){ if(!state.settings.hrShow) hrDisconnect(); hrRender(); }
       if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
@@ -13871,7 +14057,7 @@
         else if(f[2]===1) u8(v); else if(f[2]===2) u16(v); else u32(v>>>0);
       });
     }
-    var ENUM = 0x00, U16 = 0x84, U32 = 0x86, STR = 0x07, U32Z = 0x8C;
+    var ENUM = 0x00, U8 = 0x02, U16 = 0x84, U32 = 0x86, STR = 0x07, U32Z = 0x8C;
     var t0 = fitTime(se.startedAt), t1 = Math.max(t0+1, fitTime(fitSessionEnd(se))), durMs = (t1-t0)*1000;
     var sub = fitSubSport(se), localT1 = t1-new Date(fitSessionEnd(se)).getTimezoneOffset()*60;
     var serial = 0, sid = String(se.id||se.startedAt);
@@ -13880,12 +14066,15 @@
     msg(0, [[0,ENUM,1,4],[1,U16,2,255],[2,U16,2,0],[3,U32Z,4,serial],[4,U32,4,t0]]);       // file_id: activity, development manufacturer
     msg(12, [[0,ENUM,1,31],[1,ENUM,1,sub],[3,STR,16,sub===69 ? "Bouldering" : "Climbing"]]); // sport
     msg(21, [[253,U32,4,t0],[0,ENUM,1,0],[1,ENUM,1,0]]);                                  // event: timer start
+    var hrS = se.hr && Array.isArray(se.hr.samples) ? se.hr.samples.filter(function(p){ return t0+p[0]>t0 && t0+p[0]<t1; }) : [];
     msg(20, [[253,U32,4,t0]]);                                                             // record at start
+    hrS.forEach(function(p){ msg(20, [[253,U32,4,t0+p[0]],[3,U8,1,p[1]]]); });             // heart rate records
     msg(20, [[253,U32,4,t1]]);                                                             // record at end
+    var hrSt = hrS.length ? hrStats(hrS) : null, hrF = function(a, m){ return hrSt ? [[a,U8,1,hrSt.avg],[m,U8,1,hrSt.max]] : []; };
     msg(21, [[253,U32,4,t1],[0,ENUM,1,0],[1,ENUM,1,4]]);                                  // event: timer stop all
-    msg(19, [[253,U32,4,t1],[2,U32,4,t0],[7,U32,4,durMs],[8,U32,4,durMs],[0,ENUM,1,9],[1,ENUM,1,1],[25,ENUM,1,31],[39,ENUM,1,sub]]); // lap
+    msg(19, [[253,U32,4,t1],[2,U32,4,t0],[7,U32,4,durMs],[8,U32,4,durMs],[0,ENUM,1,9],[1,ENUM,1,1],[25,ENUM,1,31],[39,ENUM,1,sub]].concat(hrF(15,16))); // lap
     msg(18, [[253,U32,4,t1],[2,U32,4,t0],[7,U32,4,durMs],[8,U32,4,durMs],[0,ENUM,1,8],[1,ENUM,1,1],[5,ENUM,1,31],[6,ENUM,1,sub],
-      [25,U16,2,0],[26,U16,2,1],[28,ENUM,1,0]]);                                           // session
+      [25,U16,2,0],[26,U16,2,1],[28,ENUM,1,0]].concat(hrF(16,17)));                        // session
     msg(34, [[253,U32,4,t1],[0,U32,4,durMs],[1,U16,2,1],[2,ENUM,1,0],[3,ENUM,1,26],[4,ENUM,1,1],[5,U32,4,localT1]]); // activity
     var dataLen = out.length, bytes = new Uint8Array(14+dataLen+2);
     // 14-byte header: size, protocol 2.0, profile 21.40, data size, ".FIT", header CRC
