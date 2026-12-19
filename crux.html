@@ -861,7 +861,14 @@
   /* ================= BADGES ================= */
   .badges-card{padding:18px 18px 20px;margin-bottom:16px;}
   .badge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px;}
-  @media (max-width:520px){.badge-grid{grid-template-columns:repeat(2,1fr);}}
+  /* Phones: four small tiles a row (icon + name) instead of two big ones, so the session screen isn't four rows of
+     badges. The description is still read out (aria-label) and shown on long-press/hover (title). */
+  @media (max-width:520px){
+    .badge-grid{gap:8px;}
+    .badge{padding:10px 4px;gap:5px;}
+    .badge .b-desc{display:none;}
+    .badge .b-name{font-size:10.5px;line-height:1.2;}
+  }
   .badge{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.42;filter:grayscale(0.6);transition:opacity .3s ease, filter .3s ease, transform .3s ease;}
   .badge.unlocked{opacity:1;filter:none;border-color:color-mix(in srgb, var(--accent) 40%, var(--border));}
   .badge.pop{animation:badgepop .6s cubic-bezier(.34,1.56,.64,1), badgeGlow .7s ease-out;}
@@ -1498,6 +1505,10 @@
 
   /* ================= FINISH SESSION ================= */
   .finish-cta{background:var(--send);color:var(--send-contrast);margin-top:4px;margin-bottom:0;}
+  /* Same chunky, pressable shape as the gold Start Session button, so the two big actions of a session match. */
+  .start-cta.finish-cta{border:2px solid color-mix(in srgb, var(--send) 55%, #000);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 5px 0 color-mix(in srgb, var(--send) 55%, #000), 0 14px 22px -10px rgba(0,0,0,0.5);}
+  .start-cta.finish-cta:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 0 color-mix(in srgb, var(--send) 55%, #000), 0 4px 8px -4px rgba(0,0,0,0.4);}
 
   /* ================= MODALS ================= */
   .modal-overlay{
@@ -1755,6 +1766,16 @@
   .buddy-lg{width:120px;height:96px;margin:0 auto 4px;}
   .buddy-lg img{left:-30px;top:-50px;width:180px;}
   .buddy-lg .buddy-face{height:270px;}
+  /* A portrait frame, like the level badge on Home, so the head-and-shoulders crop reads as a picture of your climber
+     and not as a body cut off by the card. */
+  .buddy{width:56px;height:56px;border-radius:50%;border:2px solid color-mix(in srgb, var(--flash) 55%, var(--border));
+    background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--flash) 22%, var(--surface-2)) 0%, var(--surface-2) 70%);
+    box-shadow:0 3px 10px -4px var(--shadow);}
+  .buddy img{left:-5px;top:-12px;width:70px;}
+  .buddy .buddy-face{height:105px;}
+  .buddy-lg{width:112px;height:112px;margin:0 auto 10px;border-width:3px;}
+  .buddy-lg img{left:-14px;top:-34px;width:140px;}
+  .buddy-lg .buddy-face{height:210px;}
   @media (prefers-reduced-motion: reduce){ .buddy.hop{animation:none;} }
 
   /* What happened this session, called out on the summary instead of lost in toasts. */
@@ -6960,7 +6981,8 @@
     var grid = document.getElementById("badgeGrid");
     grid.innerHTML = BADGES.map(function(b){
       var unlocked = !!state.badges[b.id];
-      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'">'+
+      var tip = escapeHtml(b.name+": "+(unlocked?b.desc:"Locked — "+b.desc));
+      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'" title="'+tip+'" role="img" aria-label="'+tip+'">'+
         '<span class="b-icon">'+b.icon+'</span>'+
         '<span class="b-name">'+b.name+'</span>'+
         '<span class="b-desc">'+(unlocked?b.desc:"Locked — "+b.desc)+'</span>'+
@@ -8271,6 +8293,8 @@
     var nextEnv = ENVIRONMENTS[unlockedEnvironments().length];
     envHint.hidden = !nextEnv;
     envHint.textContent = nextEnv ? "Level "+nextEnv.minLevel+": "+nextEnv.name+" unlocks" : "";
+    envHint.dataset.level = nextEnv ? nextEnv.minLevel : ""; envHint.dataset.what = nextEnv ? nextEnv.name : "";
+    mergeUnlockHints();
     // Arrange only makes sense once something's actually placed to drag; if the last
     // piece gets switched off from Customize while mid-arrange, drop out of the mode too
     // so its button isn't stuck hidden with no way to reach Done.
@@ -8279,6 +8303,16 @@
     syncArrangeEntry();
     if(!hasDecor && arrangeMode) setArrangeMode(false);
     perchSync(env); // room change or a removed target puts the climber back on the floor
+  }
+
+  // When the next gear and the next gym unlock at the same level, say it once on one line
+  // ("Level 8 unlocks wall holds for the Garage and the Home Wall") instead of two lines that repeat the level.
+  function mergeUnlockHints(){
+    var ch = document.getElementById("characterHint"), eh = document.getElementById("environmentHint");
+    if(!ch || !eh) return;
+    var same = ch.dataset.level && ch.dataset.level===eh.dataset.level;
+    if(same) ch.textContent = "Level "+ch.dataset.level+" unlocks "+ch.dataset.what+" and "+(/^the /i.test(eh.dataset.what) ? "" : "the ")+eh.dataset.what;
+    eh.hidden = same || !eh.dataset.level;
   }
 
   // ---- Arrange mode: drag any active decoration around the scene, position sticks ----
@@ -8347,9 +8381,12 @@
     document.getElementById("characterStageName").textContent = "Your climber";
     document.getElementById("characterSub").textContent = "Level "+state.level+(state.settings.devLevel>0 && state.level===state.settings.devLevel ? " (test)" : "")+" · "+mood.caption;
     var nextStage = CHARACTER_STAGES[unlockedChar.length];
-    document.getElementById("characterHint").textContent = nextStage
+    var charHint = document.getElementById("characterHint");
+    charHint.textContent = nextStage
       ? "Level "+nextStage.minLevel+" unlocks "+nextStage.gear+" for the Garage"
       : "Every piece of gear unlocked.";
+    charHint.dataset.level = nextStage ? nextStage.minLevel : ""; charHint.dataset.what = nextStage ? nextStage.gear+" for the Garage" : "";
+    mergeUnlockHints();
     if(lastUnlockedCharCount!==null && unlockedChar.length>lastUnlockedCharCount){
       celebrateGear(unlockedChar[unlockedChar.length-1]);
     }
