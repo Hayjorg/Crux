@@ -316,6 +316,73 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(JSON.stringify(saved().sessions)===JSON.stringify(JSON.parse(JSON.stringify(saved().sessions))) && saved().sessions.length===save.sessions.length, "export changed the save");
   });
 
+  // ---- locked backup tests ----
+  async function lockUntil(fn, ms){ var t0 = Date.now(); while(!fn()){ if(Date.now()-t0>(ms||8000)) return false; await wait(60); } return true; }
+  async function exportLockedText(pass, pass2){
+    await goHome(); await click("openSettingsBtn");
+    $("lockPass").value = pass; $("lockPass2").value = pass2==null ? pass : pass2;
+    await click("exportLockedBtn", 50);
+    var ok = await lockUntil(function(){ return visible("exportFallback"); }, 8000);
+    var text = ok ? $("exportFallbackText").value : null;
+    await click("closeSettingsBtn");
+    return text;
+  }
+  async function openImportFile(text){
+    await goHome(); await click("openSettingsBtn");
+    var inp = $("importBackupInput"), dt = new W.DataTransfer();
+    dt.items.add(new W.File([text], "backup-locked.json", { type:"application/json" }));
+    inp.files = dt.files; fire(inp, "change"); await wait(300);
+  }
+
+  test("Locked backup: exports scrambled, opens on a fresh device only with the right passphrase, and everything comes back", async function(){
+    var save = oldFormatSave();
+    await boot(save);
+    var before = saved();
+    var text = await exportLockedText("correct horse battery");
+    expect(text, "no locked backup was offered");
+    var f = JSON.parse(text);
+    expect(f.kind==="crux-backup-locked" && f.kdf.iterations>=600000 && f.cipher.name==="AES-GCM" && typeof f.data==="string", "locked file shape: "+text.slice(0, 200));
+    ["Blue Arete", "heel hook", "Movement", "sessions"].forEach(function(w){ expect(text.indexOf(w)<0, "plain text '"+w+"' is readable in the locked file"); });
+    expect($("lockPass").value==="" && $("lockPass2").value==="", "passphrase left in the boxes");
+    expect(JSON.stringify(saved())===JSON.stringify(before), "exporting changed the save");
+    await boot(TEMPLATE);
+    await openImportFile(text);
+    expect(visible("importUnlock") && !visible("importConfirm"), "a locked file should ask for the passphrase first");
+    $("importPass").value = "wrong horse battery"; await click("importUnlockBtn", 50);
+    await lockUntil(function(){ return !$("importUnlockBtn").disabled; }, 8000);
+    expect(visible("importUnlock") && !visible("importConfirm"), "a wrong passphrase got through");
+    expect(saved()===null || saved().sessions.length===0, "a wrong passphrase changed the data");
+    $("importPass").value = "correct horse battery"; await click("importUnlockBtn", 50);
+    expect(await lockUntil(function(){ return visible("importConfirm"); }, 8000), "the right passphrase didn't open it");
+    expect(!visible("importUnlock") && /4 sessions/.test($("importConfirmText").textContent), "confirm text: "+$("importConfirmText").textContent);
+    await click("importConfirmBtn", 300);
+    var after = saved();
+    expect(after.sessions.length===save.sessions.length && allAttempts(after).length===allAttempts(save).length, "sessions/attempts didn't all come back");
+    var a1 = allAttempts(after).find(function(a){ return a.note==="heel hook on the lip"; });
+    expect(a1 && a1.grade==="V4" && a1.effort===7, "attempt details lost");
+    expect(after.sessions.find(function(s){ return s.id==="s4"; }).attempts[0].photos.length===1, "photo links lost");
+    // a normal backup still imports straight to the confirm step
+    await boot(TEMPLATE);
+    var msg = await importText(JSON.stringify({ kind:"crux-backup", version:1, exportedAt:new Date().toISOString(), data:save }));
+    expect(/4 sessions/.test(msg), "plain backup import: "+msg);
+  });
+
+  test("Locked backup: short or mismatched passphrases are refused, and a changed or odd file won't open", async function(){
+    await boot(oldFormatSave());
+    expect(await exportLockedText("short")===null, "a 5-character passphrase was accepted");
+    expect(await exportLockedText("long enough one", "long enough two")===null, "mismatched passphrases were accepted");
+    var L = W.__cruxLock, plain = JSON.stringify({ kind:"crux-backup", data:{ sessions:[] } });
+    var locked = JSON.parse(await L.lock(plain, "pass-1234"));
+    expect(await L.unlock(locked, "pass-1234")===plain, "round trip");
+    var bad = JSON.parse(JSON.stringify(locked)); bad.data = (bad.data[0]==="A" ? "B" : "A")+bad.data.slice(1);
+    var err = null; try{ await L.unlock(bad, "pass-1234"); }catch(e){ err = e; }
+    expect(err, "a changed file opened");
+    var odd = JSON.parse(JSON.stringify(locked)); odd.kdf.iterations = 1;
+    err = null; try{ await L.unlock(odd, "pass-1234"); }catch(e){ err = e; }
+    expect(err && err.message==="format", "1 round of key stretching was accepted");
+    expect(locked.kdf.salt!==JSON.parse(await L.lock(plain, "pass-1234")).kdf.salt, "salt isn't random");
+  });
+
   test("Old-format and raw backups import, with details kept", async function(){
     var old = oldFormatSave();
     await boot(TEMPLATE);

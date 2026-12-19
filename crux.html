@@ -2745,12 +2745,27 @@
         <button type="button" class="btn btn-ghost" id="exportBackupBtn" style="flex:1;padding:10px 12px;">Export backup</button>
         <button type="button" class="btn btn-ghost" id="importBackupBtn" style="flex:1;padding:10px 12px;">Import backup</button>
       </div>
+      <p class="settings-section-hint" style="margin:14px 0 8px;">Moving to another phone, or keeping a copy in your own Google Drive or iCloud? Export a locked backup: it's scrambled on this device with a passphrase you choose, so only someone with the passphrase can open it. Crux has no accounts and never sees your data. If you forget the passphrase, the file can't be opened.</p>
+      <div class="theme-row">
+        <input type="password" class="note-input" id="lockPass" autocomplete="new-password" placeholder="Passphrase (8+ characters)" aria-label="Passphrase for the locked backup" style="flex:1;min-width:0;padding:10px 8px;">
+        <input type="password" class="note-input" id="lockPass2" autocomplete="new-password" placeholder="Same again" aria-label="Repeat the passphrase" style="flex:1;min-width:0;padding:10px 8px;">
+      </div>
+      <div class="theme-row" style="margin-top:8px;">
+        <button type="button" class="btn btn-ghost" id="exportLockedBtn" style="flex:1;padding:10px 12px;">Export locked backup</button>
+      </div>
       <p class="settings-section-hint" style="margin:14px 0 8px;">Open your climbs in other apps: every climb as a spreadsheet (CSV), or your sessions as calendar events (.ics). Made on this device; nothing is sent anywhere.</p>
       <div class="theme-row">
         <button type="button" class="btn btn-ghost" id="exportCsvBtn" style="flex:1;padding:10px 12px;">Spreadsheet</button>
         <button type="button" class="btn btn-ghost" id="exportIcsBtn" style="flex:1;padding:10px 12px;">Calendar</button>
       </div>
       <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
+      <div id="importUnlock" hidden style="margin-top:12px;">
+        <p class="settings-section-hint">This backup is locked. Type its passphrase to open it.</p>
+        <div class="theme-row">
+          <input type="password" class="note-input" id="importPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase of the locked backup" style="flex:2;min-width:0;padding:10px 8px;">
+          <button type="button" class="btn btn-primary" id="importUnlockBtn" style="flex:1;padding:10px 12px;">Open</button>
+        </div>
+      </div>
       <div id="importConfirm" hidden style="margin-top:12px;">
         <p class="settings-section-hint" id="importConfirmText"></p>
         <div class="theme-row">
@@ -13665,16 +13680,19 @@
   function exportBackup(){
     flushPendingSaves();
     var json = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:state }, null, 2);
+    saveBackupText(json, backupFilename());
+  }
+  function saveBackupText(json, filename){
     document.getElementById("exportFallback").hidden = true;
     if(!downloadsNS){
       if(STANDALONE){
-        saveFileLocal(backupFilename(), new Blob([json], { type:"application/json" })).then(function(){ showToast("Backup ready"); })
+        saveFileLocal(filename, new Blob([json], { type:"application/json" })).then(function(){ showToast("Backup ready"); })
           .catch(function(err){ if(!(err && err.name==="AbortError")) showExportFallback(json); });
         return;
       }
       showExportFallback(json); return;
     }
-    downloadsNS.save({ filename:backupFilename(), data:json }).then(function(res){
+    downloadsNS.save({ filename:filename, data:json }).then(function(res){
       if(res && res.status==="saved") showToast("Backup saved");
     }).catch(function(err){
       var code = err && err.code;
@@ -13701,8 +13719,26 @@
   function onImportFile(file){
     var reader = new FileReader();
     reader.onload = function(){
+      var text = String(reader.result), locked = null;
+      try{ var p = JSON.parse(text); if(p && p.kind===LOCKED_KIND) locked = p; }catch(e){}
+      document.getElementById("importConfirm").hidden = true;
+      if(locked){
+        pendingImport = null; pendingLocked = locked;
+        document.getElementById("importPass").value = "";
+        document.getElementById("importUnlock").hidden = false;
+        document.getElementById("importPass").focus();
+        return;
+      }
+      document.getElementById("importUnlock").hidden = true;
+      onImportText(text);
+    };
+    reader.onerror = function(){ showToast("Couldn't read that file"); };
+    reader.readAsText(file);
+  }
+  function onImportText(text){
+    {
       var backup;
-      try{ backup = parseBackup(String(reader.result)); }
+      try{ backup = parseBackup(text); }
       catch(e){ showToast("That file isn't a Crux backup"); return; }
       pendingImport = backup.state;
       var sessions = backup.state.sessions.length;
@@ -13713,9 +13749,7 @@
         sessions+" session"+(sessions===1?"":"s")+", "+attempts+" attempt"+(attempts===1?"":"s")+
         "? What's here now can't be recovered unless you export it first.";
       document.getElementById("importConfirm").hidden = false;
-    };
-    reader.onerror = function(){ showToast("Couldn't read that file"); };
-    reader.readAsText(file);
+    }
   }
   function applyImport(){
     if(!pendingImport) return;
@@ -13737,6 +13771,73 @@
     switchView(active && !active.endedAt ? "session" : "home");
   }
   document.getElementById("exportBackupBtn").addEventListener("click", exportBackup);
+
+  /* ---------------- locked (passphrase-encrypted) backup: move data between devices with no account ---------------- */
+  // Crux has no server and no accounts. To move data or keep a copy in the person's own cloud drive, the backup JSON is
+  // encrypted here with Web Crypto: PBKDF2-SHA-256 (600,000 rounds, random 16-byte salt) -> AES-256-GCM (random 12-byte iv).
+  // The file is { kind:"crux-backup-locked", version:1, exportedAt, kdf:{name,hash,iterations,salt}, cipher:{name,iv}, data }
+  // with base64 fields; inside is exactly the normal backup JSON, so importing it goes through parseBackup() / normalizeState()
+  // like any backup. The passphrase never leaves memory and is never saved. A wrong passphrase or a changed file fails GCM's check.
+  var LOCKED_KIND = "crux-backup-locked", LOCK_ITER = 600000, pendingLocked = null;
+  function b64(bytes){ var s = ""; bytes = new Uint8Array(bytes); for(var i=0; i<bytes.length; i+=0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000)); return btoa(s); }
+  function unb64(str){ var s = atob(String(str)), out = new Uint8Array(s.length); for(var i=0; i<s.length; i++) out[i] = s.charCodeAt(i); return out; }
+  function lockAvailable(){ return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  function lockKey(pass, salt, iterations){
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]).then(function(base){
+      return crypto.subtle.deriveKey({ name:"PBKDF2", hash:"SHA-256", salt:salt, iterations:iterations }, base, { name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]);
+    });
+  }
+  function lockText(plain, pass){
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return lockKey(pass, salt, LOCK_ITER).then(function(key){
+      return crypto.subtle.encrypt({ name:"AES-GCM", iv:iv }, key, new TextEncoder().encode(plain));
+    }).then(function(ct){
+      return JSON.stringify({ kind:LOCKED_KIND, version:1, exportedAt:new Date().toISOString(),
+        kdf:{ name:"PBKDF2", hash:"SHA-256", iterations:LOCK_ITER, salt:b64(salt) }, cipher:{ name:"AES-GCM", iv:b64(iv) }, data:b64(ct) });
+    });
+  }
+  function unlockText(file, pass){
+    return Promise.resolve().then(function(){
+      var k = file && file.kdf, c = file && file.cipher, it = k && Number(k.iterations);
+      if(!k || !c || k.name!=="PBKDF2" || k.hash!=="SHA-256" || c.name!=="AES-GCM" || !(it>=100000 && it<=5000000) || typeof file.data!=="string")
+        throw new Error("format");
+      var salt = unb64(k.salt), iv = unb64(c.iv), data = unb64(file.data);
+      return lockKey(pass, salt, it).then(function(key){ return crypto.subtle.decrypt({ name:"AES-GCM", iv:iv }, key, data); });
+    }).then(function(pt){ return new TextDecoder().decode(pt); });
+  }
+  function exportLocked(){
+    var a = document.getElementById("lockPass"), b = document.getElementById("lockPass2"), btn = document.getElementById("exportLockedBtn");
+    if(!lockAvailable()){ showToast("Locking isn't available in this browser"); return; }
+    if(a.value.length<8){ showToast("Choose a passphrase of at least 8 characters"); a.focus(); return; }
+    if(a.value!==b.value){ showToast("The two passphrases don't match"); b.focus(); return; }
+    flushPendingSaves();
+    var plain = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:state });
+    btn.disabled = true; btn.textContent = "Locking…";
+    lockText(plain, a.value).then(function(json){
+      a.value = ""; b.value = "";
+      saveBackupText(json, backupFilename().replace(/\.json$/, "-locked.json"));
+    }).catch(function(){ showToast("Couldn't lock the backup"); })
+      .then(function(){ btn.disabled = false; btn.textContent = "Export locked backup"; });
+  }
+  function unlockImport(){
+    var inp = document.getElementById("importPass"), btn = document.getElementById("importUnlockBtn");
+    if(!pendingLocked) return;
+    if(!lockAvailable()){ showToast("Opening locked backups isn't available in this browser"); return; }
+    if(!inp.value){ inp.focus(); return; }
+    btn.disabled = true; btn.textContent = "Opening…";
+    var file = pendingLocked;
+    unlockText(file, inp.value).then(function(text){
+      inp.value = ""; pendingLocked = null;
+      document.getElementById("importUnlock").hidden = true;
+      onImportText(text);
+    }).catch(function(e){
+      showToast(e && e.message==="format" ? "That locked backup is damaged or from a newer Crux" : "Wrong passphrase, or the file was changed");
+    }).then(function(){ btn.disabled = false; btn.textContent = "Open"; });
+  }
+  document.getElementById("exportLockedBtn").addEventListener("click", exportLocked);
+  document.getElementById("importUnlockBtn").addEventListener("click", unlockImport);
+  document.getElementById("importPass").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); unlockImport(); } });
+  if(window.__cruxTest) window.__cruxLock = { lock:lockText, unlock:unlockText, kind:LOCKED_KIND };
 
   /* ---------------- export to other apps: CSV and calendar (.ics) ---------------- */
   // Both files are built here from the saved climbs and handed to the person the same way a backup is. Nothing is
@@ -13830,13 +13931,15 @@
   });
   document.getElementById("importConfirmBtn").addEventListener("click", applyImport);
   document.getElementById("importCancelBtn").addEventListener("click", function(){
-    pendingImport = null;
+    pendingImport = null; pendingLocked = null;
     document.getElementById("importConfirm").hidden = true;
   });
   // Re-opening Settings never shows a stale import prompt or an old export dump.
   document.getElementById("openSettingsBtn").addEventListener("click", function(){
-    pendingImport = null;
+    pendingImport = null; pendingLocked = null;
     document.getElementById("importConfirm").hidden = true;
+    document.getElementById("importUnlock").hidden = true;
+    ["lockPass","lockPass2","importPass"].forEach(function(id){ document.getElementById(id).value = ""; });
     document.getElementById("exportFallback").hidden = true;
   });
 

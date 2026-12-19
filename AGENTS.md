@@ -69,6 +69,13 @@ Crux must never collect or send anyone's data. Keep it that way:
   `innerHTML` goes through `escapeHtml()` (escapes `& < > " '`). Prefer `textContent`.
 - **Photos and videos load only via `safeMediaUrl()`** (`/_blob/`, `blob:`, `data:` pictures), never another site.
 - **Tests:** "Import safety:" in `dev/tests.html`.
+- **No accounts (decided 2026-12-19).** A Crux account or sync server would mean holding people's data (and costs money), so
+  there is none. Moving data between devices or into the person's own Google Drive / iCloud is the **locked backup**
+  (Settings -> Backup): the normal backup JSON encrypted on the device with Web Crypto, PBKDF2-SHA-256 600,000 rounds
+  (random 16-byte salt) -> AES-256-GCM (random 12-byte iv), file `{ kind:"crux-backup-locked", version:1, exportedAt,
+  kdf:{name,hash,iterations,salt}, cipher:{name,iv}, data }` (base64). Passphrase 8+ characters, typed twice, never saved.
+  Import backup detects the kind, asks for the passphrase (`#importUnlock`), then goes through `parseBackup()` like any
+  backup. Unlock refuses other algorithms and iteration counts outside 100k..5M. Tests: "Locked backup:" via `window.__cruxLock`.
 
 ## The installable app (built 2026-10-06)
 
