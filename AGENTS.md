@@ -129,7 +129,7 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
   - `defaultFaces:true`: the head is the default one, so `mascotFaceFor` returns `default/face/` (no `face/` folder ships).
   - `midFrames:true` (default and nopack): Home climb's in-between frames play for this variant (`climbMidOn`), resolved to its own copy.
   - `outfitSkip:{ slot: [frame keys] | true }`, checked in `outfitLayersFor`: nopack never draws the **shirt** (its masks were cut where the pack
-    covers the back and straps, so cream tee strips show on every frame) and skips **shorts** on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`
+    covers the back and straps, so cream tee strips show on every frame) and skips **shorts** on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`, `climb-reach-left`, `climb-pull`
     (brown patch where the pack hung). A worn shirt stays in the save; Customize > Shirt shows "Not shown on No backpack" (the pick stays selected); a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
     Review sheets: `art-source/generated/no-pack/review/outfits-*.png`. Tests: "No backpack:" and "Home climb: the no-backpack climber ...".
 

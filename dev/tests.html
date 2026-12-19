@@ -1895,7 +1895,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var f = $("characterFace");
     if(!f.hidden) expect(artIs(f.getAttribute("src")||"", /mascot\/climber\/default\/face\//), "Home face overlay: "+f.getAttribute("src"));
   });
-  test("No backpack: the shirt is never drawn on it, shorts skip three back views, other layers stack; Customize says so", async function(){
+  test("No backpack: the shirt is never drawn on it, shorts skip five back views, other layers stack; Customize says so", async function(){
     await boot(clone(TEMPLATE));
     var O = W.__cruxOutfit, all = { headband:"headlamp-red", chalkbag:"teal", shoes:"blue", shirt:"tee-red", shorts:"shorts-navy" };
     var np = function(src){ return O.variantFrame(src, "nopack"); }, slots = function(L){ return L.map(function(l){ return l.slot; }).join(); };
@@ -1903,7 +1903,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(slots(O.layersFor(O.idle[0], all, 40, 0))==="shoes,chalkbag,shirt,shorts,headband", "the default climber lost a layer");
     expect(slots(O.layersFor(O.variantFrame(O.idle[0], "slate"), all, 40, 0))==="shoes,chalkbag,shirt,shorts,headband", "slate lost a layer");
     expect(O.variants.nopack.outfitSkip.shirt===true, "shirt skip");
-    ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"].forEach(function(k){ expect(O.variants.nopack.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k+" on nopack"); });
+    ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-pull"].forEach(function(k){ expect(O.variants.nopack.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k+" on nopack"); });
     // Home: equip nopack from the picker at level 1, wear a shirt + shorts
     var s = clone(TEMPLATE); s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red", shorts:"shorts-navy" };
     await boot(s); await openCustomize(); await czPart("shirt");
