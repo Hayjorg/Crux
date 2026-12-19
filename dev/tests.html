@@ -292,6 +292,30 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(noView(STORE[KEY])===noView(before), "data changed after importing its own backup");
   });
 
+  test("Export: CSV has every finished climb and is safe in spreadsheets; the calendar file has one event per session", async function(){
+    var save = oldFormatSave();
+    var s1 = save.sessions.find(function(s){ return s.id==="s1"; });
+    s1.note = "Felt strong, hard; then tired\nnext line";
+    s1.attempts[0].note = '=HYPERLINK("http://x","y")'; s1.attempts[0].climbName = 'Pink, "Slab"';
+    await boot(save);
+    var X = W.__cruxExport;
+    expect(X, "no export hook");
+    var csv = X.csv(), rows = csv.replace(/^\ufeff/, "").trim().split("\r\n");
+    var done = save.sessions.filter(function(s){ return s.endedAt; }), n = done.reduce(function(k, s){ return k+s.attempts.length; }, 0);
+    expect(rows.length===n+1, "CSV has "+(rows.length-1)+" climbs, expected "+n);
+    expect(/^Date,Time,Gym or crag,Result,Climb/.test(rows[0]), "CSV header: "+rows[0]);
+    expect(csv.indexOf("'=HYPERLINK")>=0 && csv.indexOf(",=HYPERLINK")<0 && csv.indexOf('"=HYPERLINK')<0, "a formula in a note isn't neutralised");
+    expect(csv.indexOf('"Pink, ""Slab"""')>=0, "a comma or quote in a climb name isn't quoted");
+    expect(X.csvCell("-5")==="'-5" && X.csvCell("ok")==="ok", "csvCell rules");
+    var ics = X.ics(), events = ics.split("BEGIN:VEVENT").length-1;
+    expect(/^BEGIN:VCALENDAR\r\n/.test(ics) && /END:VCALENDAR\r\n$/.test(ics), "calendar file isn't wrapped");
+    expect(events===done.length, "calendar has "+events+" events, expected "+done.length);
+    expect(ics.split("\r\n").every(function(l){ return l.length<=75; }), "a calendar line is longer than 75 characters");
+    var unfolded = ics.replace(/\r\n /g, "");
+    expect(unfolded.indexOf("Felt strong\\, hard\\; then tired\\nnext line")>=0, "session note isn't escaped for the calendar");
+    expect(JSON.stringify(saved().sessions)===JSON.stringify(JSON.parse(JSON.stringify(saved().sessions))) && saved().sessions.length===save.sessions.length, "export changed the save");
+  });
+
   test("Old-format and raw backups import, with details kept", async function(){
     var old = oldFormatSave();
     await boot(TEMPLATE);

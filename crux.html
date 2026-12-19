@@ -2708,6 +2708,11 @@
         <button type="button" class="btn btn-ghost" id="exportBackupBtn" style="flex:1;padding:10px 12px;">Export backup</button>
         <button type="button" class="btn btn-ghost" id="importBackupBtn" style="flex:1;padding:10px 12px;">Import backup</button>
       </div>
+      <p class="settings-section-hint" style="margin:14px 0 8px;">Open your climbs in other apps: every climb as a spreadsheet (CSV), or your sessions as calendar events (.ics). Made on this device; nothing is sent anywhere.</p>
+      <div class="theme-row">
+        <button type="button" class="btn btn-ghost" id="exportCsvBtn" style="flex:1;padding:10px 12px;">Spreadsheet</button>
+        <button type="button" class="btn btn-ghost" id="exportIcsBtn" style="flex:1;padding:10px 12px;">Calendar</button>
+      </div>
       <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
       <div id="importConfirm" hidden style="margin-top:12px;">
         <p class="settings-section-hint" id="importConfirmText"></p>
@@ -2717,7 +2722,7 @@
         </div>
       </div>
       <div id="exportFallback" hidden style="margin-top:12px;">
-        <p class="settings-section-hint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
+        <p class="settings-section-hint" id="exportFallbackHint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
         <textarea id="exportFallbackText" class="note-input" rows="5" aria-label="Backup text to copy" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
       </div>
       <div class="danger-row">
@@ -13479,7 +13484,8 @@
     function p(n){ return (n<10?"0":"")+n; }
     return "crux-backup-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+".json";
   }
-  function showExportFallback(json){
+  function showExportFallback(json, hint){
+    document.getElementById("exportFallbackHint").textContent = hint || "Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.";
     var ta = document.getElementById("exportFallbackText");
     ta.value = json;
     document.getElementById("exportFallback").hidden = false;
@@ -13561,6 +13567,91 @@
     switchView(active && !active.endedAt ? "session" : "home");
   }
   document.getElementById("exportBackupBtn").addEventListener("click", exportBackup);
+
+  /* ---------------- export to other apps: CSV and calendar (.ics) ---------------- */
+  // Both files are built here from the saved climbs and handed to the person the same way a backup is. Nothing is
+  // uploaded, and no other app is contacted: they open the file in whatever app they choose. Read-only: never changes the save.
+  function exportStamp(){ var d = new Date(); function p(n){ return (n<10?"0":"")+n; } return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+  function finishedSessions(){ return (state.sessions||[]).filter(function(se){ return se && se.endedAt && Array.isArray(se.attempts); }).slice().sort(function(a, b){ return a.startedAt-b.startedAt; }); }
+  // A cell that starts with = + - @ (or a tab/return) is treated as a formula by spreadsheet apps; a leading ' keeps it text.
+  function csvCell(v){
+    if(v===null || v===undefined) return "";
+    var t = String(v);
+    if(/^[=+\-@\t\r]/.test(t)) t = "'"+t;
+    return /[",\r\n]/.test(t) ? '"'+t.replace(/"/g, '""')+'"' : t;
+  }
+  function buildCsv(){
+    function p(n){ return (n<10?"0":"")+n; }
+    var rows = [["Date","Time","Gym or crag","Result","Climb","Type","Grade","Effort (RPE)","Why it went that way","Note","XP"]];
+    finishedSessions().forEach(function(se){
+      se.attempts.slice().sort(function(a, b){ return a.ts-b.ts; }).forEach(function(a){
+        var d = new Date(a.ts);
+        rows.push([d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()), p(d.getHours())+":"+p(d.getMinutes()), se.location||"", a.result||"",
+          a.climbName||"", a.grade ? (a.gradeType==="route" ? "route" : "boulder") : "", a.grade||"", a.effort||"", a.reason||"", a.note||"", a.xp||0]);
+      });
+    });
+    return "\ufeff"+rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n")+"\r\n";
+  }
+  function icsText(v){ return String(v==null ? "" : v).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function icsTime(ts){ return new Date(ts).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"); }
+  // Lines longer than 75 characters are folded (RFC 5545), never splitting a surrogate pair.
+  function icsFold(line){
+    var out = [], cur = "", n = 0;
+    Array.from(line).forEach(function(ch){ if(n>=73){ out.push(cur); cur = " "; n = 1; } cur += ch; n++; });
+    out.push(cur);
+    return out.join("\r\n");
+  }
+  function buildIcs(){
+    var now = icsTime(Date.now());
+    var lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Crux//Climbing log//EN","CALSCALE:GREGORIAN","X-WR-CALNAME:Crux climbing"];
+    finishedSessions().forEach(function(se){
+      var c = { flash:0, send:0, fall:0 };
+      se.attempts.forEach(function(a){ if(c[a.result]!==undefined) c[a.result]++; });
+      var bits = [];
+      if(c.flash) bits.push(c.flash+" flash"+(c.flash>1?"es":""));
+      if(c.send) bits.push(c.send+" send"+(c.send>1?"s":""));
+      if(c.fall) bits.push(c.fall+" fall"+(c.fall>1?"s":""));
+      var names = [];
+      se.attempts.forEach(function(a){ var nm = (a.climbName||"").trim(); if(nm && names.indexOf(nm)<0) names.push(nm); });
+      var desc = [];
+      if(bits.length) desc.push(bits.join(", "));
+      if(names.length) desc.push("Climbs: "+names.slice(0,12).join(", "));
+      if(se.note) desc.push(String(se.note));
+      desc.push("Logged in Crux");
+      var end = se.endedAt>se.startedAt ? se.endedAt : se.startedAt+30*60000;
+      lines.push("BEGIN:VEVENT", "UID:"+icsText(se.id)+"@crux", "DTSTAMP:"+now, "DTSTART:"+icsTime(se.startedAt), "DTEND:"+icsTime(end),
+        "SUMMARY:"+icsText("Climbing"+(bits.length ? ": "+bits.join(", ") : "")));
+      if(se.location) lines.push("LOCATION:"+icsText(se.location));
+      lines.push("DESCRIPTION:"+icsText(desc.join("\n")), "END:VEVENT");
+    });
+    lines.push("END:VCALENDAR");
+    return lines.map(icsFold).join("\r\n")+"\r\n";
+  }
+  function offerExport(filename, text, type, what){
+    flushPendingSaves();
+    document.getElementById("exportFallback").hidden = true;
+    if(!finishedSessions().length){ showToast("Finish a session first, then there's something to export"); return; }
+    var hint = "Saving files isn't available here. Copy this text and save it as a "+filename.split(".").pop()+" file.";
+    if(!downloadsNS){
+      if(STANDALONE){
+        saveFileLocal(filename, new Blob([text], { type:type })).then(function(){ showToast(what+" ready"); })
+          .catch(function(err){ if(!(err && err.name==="AbortError")) showExportFallback(text, hint); });
+        return;
+      }
+      showExportFallback(text, hint); return;
+    }
+    downloadsNS.save({ filename:filename, data:text }).then(function(res){
+      if(res && res.status==="saved") showToast(what+" saved");
+    }).catch(function(err){
+      var code = err && err.code;
+      if(code==="declined") return;
+      if(code==="rate_limited"){ showToast("A save prompt is already open"); return; }
+      showExportFallback(text, hint);
+    });
+  }
+  document.getElementById("exportCsvBtn").addEventListener("click", function(){ offerExport("crux-climbs-"+exportStamp()+".csv", buildCsv(), "text/csv", "Spreadsheet"); });
+  document.getElementById("exportIcsBtn").addEventListener("click", function(){ offerExport("crux-sessions-"+exportStamp()+".ics", buildIcs(), "text/calendar", "Calendar file"); });
+  if(window.__cruxTest) window.__cruxExport = { csv:buildCsv, ics:buildIcs, csvCell:csvCell };
   document.getElementById("importBackupBtn").addEventListener("click", function(){ document.getElementById("importBackupInput").click(); });
   document.getElementById("importBackupInput").addEventListener("change", function(e){
     var f = e.target.files && e.target.files[0];

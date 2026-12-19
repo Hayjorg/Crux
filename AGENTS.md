@@ -51,6 +51,14 @@ and decoratable gym rooms (the Garage, plus Home Wall, The Local, The Mountain C
    maths (everything is replayed from attempts in `recomputeProfile()`), session handling and
    mascot motion, unless the task is about them.
 
+## Export to other apps (2026-12-18)
+
+Settings -> Backup has **Spreadsheet** (CSV of every climb in finished sessions) and **Calendar** (.ics, one event per finished
+session). Built on the device by `buildCsv()` / `buildIcs()` and offered like a backup (`downloads`, share sheet in the installed app,
+copy-text fallback). Read-only: never changes the save. CSV cells starting with = + - @ get a leading ' (no formula injection);
+.ics text is escaped and lines folded at 75. Tests: "Export:" in `dev/tests.html` via `window.__cruxExport`.
+Not built (need a native app or paid API): Apple Health, Health Connect, Strava/Garmin APIs.
+
 ## Privacy and safety (2026-12-18)
 
 Crux must never collect or send anyone's data. Keep it that way:
