@@ -3273,15 +3273,15 @@
     "tee-black":             { slot:"shirt", name:"Tee · Black", art:"shirt", tint:{ color:"#1c1c1f" }, unlock:{ level:28, holds:45 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-cream":             { slot:"shirt", name:"Tee · Cream", art:"shirt", tint:{ color:"#efe6cc" }, unlock:{ level:31, holds:55 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-white":             { slot:"shirt", name:"Tee · White", art:"shirt", tint:{ color:"#f6f6f3" }, unlock:{ level:34, holds:65 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
-    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. reach-left/pull are skipped: the mask misses the far leg's shorts there and they'd look two-tone ---
-    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
+    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. rest-day is skipped; reach-left/pull were remade 2026-12-19 with the far leg included ---
+    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day"] },
     // --- chalk bag (base art teal, hue ~188) ---
     "teal":       { slot:"chalkbag", name:"Teal chalk bag", art:"teal", tint:null, unlock:{ level:5, holds:10 }, frames:null, skip:[] },
     "red-bag":    { slot:"chalkbag", name:"Red chalk bag", art:"teal", tint:{ hue:168, sat:2, bri:0.9 }, unlock:{ level:3 }, frames:null, skip:[] },
@@ -3314,13 +3314,18 @@
   // Optional flags: defaultFaces (the head is the default one: use default/face/, ships no face/ folder),
   // midFrames (it has its own climb-mid-reach-*-v2 frames, so Home climb's in-between frames can play),
   // outfitSkip ({ slot: ["folder/name", ...] or true for every frame }: outfit layers that don't fit this variant's body).
+  // outfitOwn ({ slot: ["folder/name", ...] }): this variant has its own layer for that frame, at outfit/<art>/<variant>/<folder>/<name>.png
+  // (blob id under "<art>/<variant>/<folder>/<name>" in OUTFIT_BLOB), used instead of the shared one.
   // nopack (2026-12-18): the shirt layer was masked on frames where the pack covers the back and straps, so on nopack it
   // leaves cream tee strips at the shoulders/straps and the whole back: no shirt on nopack. Shorts show a brown patch where
   // the pack used to cover them in three back views. Review sheets: art-source/generated/no-pack/review/outfits-*.png.
   var CLIMBER_VARIANTS = {
     "default":   { name:"Default",   unlock:{}, midFrames:true },
     "nopack":    { name:"No backpack", unlock:{}, defaultFaces:true, midFrames:true,
-                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] },
+                   // 2026-12-19: its own shorts masks for these two (the nopack body sits differently, so the shared ones missed);
+                   // made with dev/shorts-mask/make-nopack.ps1. Before this they were skipped and showed the dark default shorts.
+                   outfitOwn:{ shorts:["climb/climb-reach-left", "climb/climb-pull"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
     "sandstone": { name:"Sandstone", unlock:{ level:10 } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
@@ -3764,6 +3769,10 @@
     "shorts/cheer/cheer-3": "3055a1162cf86cad6432eb99fe606cb8",
     "shorts/climb/climb-chalk-up": "971907e1fa9c17e3e82a7da24195e7e1",
     "shorts/climb/climb-hang-two": "392f4a2dcacae71f0335c4d65e336bb5",
+    "shorts/climb/climb-pull": "",
+    "shorts/climb/climb-reach-left": "",
+    "shorts/nopack/climb/climb-pull": "",
+    "shorts/nopack/climb/climb-reach-left": "",
     "shorts/climb/climb-reach-right": "82ee1411686055ca7d6631b2a3c2ddf7",
     "shorts/idle/idle-01": "6320815b6c8bb499c44593ffe5c751c5",
     "shorts/idle/idle-02": "5a0a11468011d5d49ae226ef313c371d",
@@ -7788,8 +7797,8 @@
       if(!it || it.slot!==slot || !outfitUnlocked(it, level, holds)) return;
       if(it.skip.indexOf(key)>-1 || (it.frames && it.frames.indexOf(key)<0)) return;
       if(vs && vs[slot] && (vs[slot]===true || vs[slot].indexOf(key)>-1)) return; // this variant's body doesn't fit the layer on this frame
-      var art = it.art || id;
-      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+key+".png", OUTFIT_BLOB[art+"/"+key]) });
+      var art = it.art || id, own = vv && vv.outfitOwn && vv.outfitOwn[slot] && vv.outfitOwn[slot].indexOf(key)>-1 ? vm[1]+"/" : "";
+      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+own+key+".png", OUTFIT_BLOB[art+"/"+own+key]) });
     });
     return out;
   }
@@ -7835,7 +7844,7 @@
   outfitFollow(document.getElementById("czPreviewStage"), document.getElementById("czPreviewBody")); // Customize's live preview
   if(window.__cruxTest) window.__cruxCustomize = { swatch:outfitSwatch };
   // dev/tests.html only (it sets window.__cruxTest): lets the checks reach the pure outfit functions.
-  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
+  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, climbSrc:{ "climb/climb-reach-left":IMG.wall.cl_reach_l, "climb/climb-pull":IMG.wall.cl_pull }, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
 
   /* ---------------- the climber character ---------------- */
   // An idle-game layer on top of real data — no separate currency, no games (yet). Rank is
