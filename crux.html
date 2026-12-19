@@ -1530,6 +1530,8 @@
   .modal-head h2{font-family:"Bebas Neue",sans-serif;font-size:26px;margin:0;}
   .settings-section{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border);}
   .settings-section:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
+  .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -1583,7 +1585,7 @@
   .pyramid-bar-fill{height:100%;background:var(--send);border-radius:3px;transition:width .4s ease;}
   .pyramid-count{width:20px;flex-shrink:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--text-dim);text-align:right;}
 
-  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);}
+  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);color:inherit;font:inherit;}
   .project-row-btn:hover .project-row{background:var(--surface-2);}
   .project-row-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .project-item{border-bottom:1px solid var(--border);}
@@ -2787,11 +2789,6 @@
         <p class="settings-section-hint" id="exportFallbackHint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
         <textarea id="exportFallbackText" class="note-input" rows="5" aria-label="Backup text to copy" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
       </div>
-      <div class="danger-row">
-        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
-        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
-      </div>
-      <p class="settings-section-hint" style="margin-top:6px;">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything.</p>
     </div>
 
     <div class="settings-section">
@@ -2801,6 +2798,16 @@
       <p class="settings-section-hint" style="margin:14px 0 8px;">Version <span id="appVersionText">dev</span>. If the app looks out of date after an update, this fetches the newest copy. Your climbs and settings are not touched.</p>
       <button type="button" class="btn btn-ghost" id="updateAppBtn" style="width:100%;padding:10px 12px;">Update app</button>
       <p class="settings-section-hint" id="updateAppStatus" role="status" aria-live="polite" style="margin:8px 0 0;" hidden></p>
+    </div>
+
+    <!-- The two resets live on their own at the bottom, away from Backup's everyday buttons. -->
+    <div class="settings-section" id="resetSection">
+      <p class="settings-section-title">Start over</p>
+      <p class="settings-section-hint">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything. Export a backup first if you might want it back.</p>
+      <div class="danger-row" style="margin-top:8px;">
+        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
+        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
+      </div>
     </div>
 
     <div class="settings-section" id="developerSection" hidden>
@@ -2928,7 +2935,7 @@
     </div>
     <div class="settings-section">
       <p class="settings-section-title">Projects</p>
-      <p class="settings-section-hint">Climbs you've named come up here with their attempt history, one per climb and gym or crag — turn on Climb Name in Settings to start building this.</p>
+      <p class="settings-section-hint" id="projectsHint">Climbs you've named come up here with their attempt history, one per climb and gym or crag.</p>
       <div id="projectsList"></div>
     </div>
   </div>
@@ -4283,6 +4290,7 @@
     var advanced = state.settings.mode==="advanced";
     document.getElementById("timerLogSection").hidden = !advanced;
     document.getElementById("loggingFieldsSwitches").hidden = !advanced;
+    document.getElementById("loggingFieldsSection").hidden = !advanced; // Simple: Mode above already says Advanced adds logging detail
     document.getElementById("loggingFieldsHint").textContent = advanced
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
@@ -4587,11 +4595,15 @@
   function renderProjectsSection(){
     var projects = computeProjects();
     var wrap = document.getElementById("projectsList");
+    var advanced = state.settings.mode==="advanced";
+    // How to start naming climbs is only worth saying while there are none, and it depends on the mode.
+    var hint = document.getElementById("projectsHint");
+    if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+
+      (projects.length ? "" : advanced ? " Turn on Climb name in Settings to start building this." : " Switch to Advanced in Settings and turn on Climb name to start building this.");
     if(!projects.length){
       wrap.innerHTML = '<div class="empty-state">No named climbs yet.</div>';
       return;
     }
-    var advanced = state.settings.mode==="advanced";
     wrap.innerHTML = projects.map(function(p){
       var expanded = openProjectKey===p.id;
       var n = p.attempts.length;
