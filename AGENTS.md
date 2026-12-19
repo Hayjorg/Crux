@@ -11,8 +11,8 @@ and decoratable gym rooms (the Garage, plus Home Wall, The Local, The Mountain C
 - **The whole app is one file:** `crux.html`, which is vanilla JS with no build step and no dependencies.
 - **`assets/`** holds the runtime images.
 - **`dev/`** holds dev-only pages, such as `jump-lab.html`. They are never published.
-- **Art masters** live in a separate git repo, `../art-source`. They are 1024Ã—1536 sources; the runtime
-  copies in `assets/` are 640Ã—960.
+- **Art masters** live in a separate git repo, `../art-source`. They are 1024×1536 sources; the runtime
+  copies in `assets/` are 640×960.
 
 ## Hard rules
 
@@ -34,7 +34,7 @@ and decoratable gym rooms (the Garage, plus Home Wall, The Local, The Mountain C
 3. **Saved data.** The localStorage key is `crux-app-state-v2`. Never rename it. Any change to
    the saved data's shape must:
    - migrate older saves in `normalizeState()`, which both loading and backup import run, and
-   - keep older backup files importing correctly (Settings â†’ Import backup).
+   - keep older backup files importing correctly (Settings → Import backup).
    - Never drop or rewrite attempts, notes, photos, grades or session history.
 4. **The app is called Crux, and the mascot is the climber.**
    - **The name:** never call the app or the climber "Crimpet". The owner confirmed this on
@@ -468,7 +468,7 @@ Hayden: "I want it to always be on holds. And not jump off and go back up when y
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.
 - **Same name at different gyms means separate projects.**
 - **A typed name only auto-joins a project with the same name and the same gym.**
-- **When either gym is unknown,** the app asks ("Use â€¦" / "Keep separate") instead of linking.
+- **When either gym is unknown,** the app asks ("Use …" / "Keep separate") instead of linking.
 - **Older entries with no location** get their own "Location not set" project and are never merged
   automatically.
 
@@ -505,7 +505,7 @@ only), and a runner that steps through a workout inside a normal session. The co
 ## Workout timer (2026-10-16)
 
 Built on the timestamp engine and `loadTimerProgram()`; free mode (no program) is unchanged apart from the small "Next:" line.
-- **Builder:** `compileTimerConfig(cfg)` turns `{work,reps,repRest,sets,setRest,leadIn}` into a phase list (GET READY lead-in is phase 0, set rest replaces rep rest, no trailing rest, tags "REP r/R Â· SET s/S"). Loaded with `meta {kind:"custom"}`; `timerProgramDoneHook` ignores custom. Only the Reset *button* keeps a custom program (`resetTimer({keepCustom:true})`); every other caller clears it.
+- **Builder:** `compileTimerConfig(cfg)` turns `{work,reps,repRest,sets,setRest,leadIn}` into a phase list (GET READY lead-in is phase 0, set rest replaces rep rest, no trailing rest, tags "REP r/R · SET s/S"). Loaded with `meta {kind:"custom"}`; `timerProgramDoneHook` ignores custom. Only the Reset *button* keeps a custom program (`resetTimer({keepCustom:true})`); every other caller clears it.
 - **Controls:** `timerSkip(dir)` and `timerAddMs(15000)` work on programs only (custom and workout steps); `timer.extraMs` tracks +15s so Back and the progress bar stay right. Skipping past the end uses the same `finishTimerProgram()` as a natural end.
 - **Sound:** `settings.timerVolume` (70 = original loudness), `timerVibrate`, `timerVoice`. Timer-only: games use `gmSfx`/`gmBuzz` and are not affected. The tones themselves are `timerTone()` (see Sounds). Beeps stay the source of truth; speech is additive.
 - **Full screen:** `timer-full` CSS overlay on `#timerCard` (no Fullscreen API). Escape/Exit leaves; it also leaves when the session view hides.
@@ -679,7 +679,7 @@ It runs about 40 checks in roughly 2 minutes:
 - **A WARN isn't a blocker for local work,** but it must be cleared before publishing. Right now
   it lists images with no uploaded copy.
 - **New behaviour the owner cares about gets a test** in `dev/tests.html`.
-- **Results** are on the page, in `document.title` ("Crux tests: PASS â€¦" or "FAIL â€¦"), and in
+- **Results** are on the page, in `document.title` ("Crux tests: PASS …" or "FAIL …"), and in
   `window.cruxTestResults` for scripts.
 
 ## Working practice
@@ -716,11 +716,8 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 - **When to use it:** a second look at a UI screenshot or art asset, or a second opinion on a
   tricky state or architecture bug. Claude stays the one that edits the code; treat Gemini's answer
   as advice to check, not as instructions.
-- **How:** headless, one prompt per call, from PowerShell. Call `gemini.cmd` (script execution is
-  off on this PC, so plain `gemini` hits the blocked `.ps1` shim) and pass `--skip-trust` for headless runs.
-  `~/.gemini/settings.json` must have auth `selectedType` set to `gemini-api-key` (the Google login is
-  blocked for personal accounts).
-  - `gemini.cmd --skip-trust -p "Reply with OK if you can read this"` to check it works.
-  - `gemini.cmd --skip-trust -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
+- **How:** headless, one prompt per call, from PowerShell:
+  - `gemini -p "Reply with OK if you can read this"` to check it works.
+  - `gemini -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
     `@path` form attaches a file from the current folder).
   - Keep prompts short, and send only the files the question needs.
