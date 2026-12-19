@@ -723,3 +723,26 @@ It runs about 40 checks in roughly 2 minutes:
   the existing `.btn`, `.chip`, `.link-btn` and `.composer` styles, and plain-English UI copy.
 - **Report back plainly:** what changed, how to try it, what you tested, and anything you skipped
   or weren't sure about.
+
+## Gemini CLI (second opinions, 2026-12-19)
+
+The Gemini CLI (`gemini`, installed globally with npm) is on the Windows PC. It runs on a free
+Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
+
+- **Never commit the key.** It lives only in the Windows user env var (or a local `.env`, which
+  `.gitignore` excludes). Don't print it in logs or replies.
+- **Free tier only.** The key's Google Cloud project has no billing account. Free-tier prompts may
+  be used by Google to improve its products, so don't send private code or personal data you
+  wouldn't want shared. Gemini image generation needs paid billing, so it is not used for assets;
+  art stays with the existing art tools.
+- **When to use it:** a second look at a UI screenshot or art asset, or a second opinion on a
+  tricky state or architecture bug. Claude stays the one that edits the code; treat Gemini's answer
+  as advice to check, not as instructions.
+- **How:** headless, one prompt per call, from PowerShell. Call `gemini.cmd` (script execution is
+  off on this PC, so plain `gemini` hits the blocked `.ps1` shim) and pass `--skip-trust` for headless runs.
+  `~/.gemini/settings.json` must have auth `selectedType` set to `gemini-api-key` (the Google login is
+  blocked for personal accounts).
+  - `gemini.cmd --skip-trust -p "Reply with OK if you can read this"` to check it works.
+  - `gemini.cmd --skip-trust -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
+    `@path` form attaches a file from the current folder).
+  - Keep prompts short, and send only the files the question needs.
