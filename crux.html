@@ -3238,15 +3238,15 @@
     "tee-black":             { slot:"shirt", name:"Tee · Black", art:"shirt", tint:{ color:"#1c1c1f" }, unlock:{ level:28, holds:45 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-cream":             { slot:"shirt", name:"Tee · Cream", art:"shirt", tint:{ color:"#efe6cc" }, unlock:{ level:31, holds:55 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-white":             { slot:"shirt", name:"Tee · White", art:"shirt", tint:{ color:"#f6f6f3" }, unlock:{ level:34, holds:65 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
-    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. reach-left/pull are skipped: the mask misses the far leg's shorts there and they'd look two-tone ---
-    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
+    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. rest-day is skipped; reach-left/pull were remade 2026-12-19 with the far leg included ---
+    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day"] },
     // --- chalk bag (base art teal, hue ~188) ---
     "teal":       { slot:"chalkbag", name:"Teal chalk bag", art:"teal", tint:null, unlock:{ level:5, holds:10 }, frames:null, skip:[] },
     "red-bag":    { slot:"chalkbag", name:"Red chalk bag", art:"teal", tint:{ hue:168, sat:2, bri:0.9 }, unlock:{ level:3 }, frames:null, skip:[] },
@@ -3285,7 +3285,7 @@
   var CLIMBER_VARIANTS = {
     "default":   { name:"Default",   unlock:{}, midFrames:true },
     "nopack":    { name:"No backpack", unlock:{}, defaultFaces:true, midFrames:true,
-                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up", "climb/climb-reach-left", "climb/climb-pull"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
     "sandstone": { name:"Sandstone", unlock:{ level:10 } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
@@ -3729,6 +3729,8 @@
     "shorts/cheer/cheer-3": "3055a1162cf86cad6432eb99fe606cb8",
     "shorts/climb/climb-chalk-up": "971907e1fa9c17e3e82a7da24195e7e1",
     "shorts/climb/climb-hang-two": "392f4a2dcacae71f0335c4d65e336bb5",
+    "shorts/climb/climb-pull": "",
+    "shorts/climb/climb-reach-left": "",
     "shorts/climb/climb-reach-right": "82ee1411686055ca7d6631b2a3c2ddf7",
     "shorts/idle/idle-01": "6320815b6c8bb499c44593ffe5c751c5",
     "shorts/idle/idle-02": "5a0a11468011d5d49ae226ef313c371d",
