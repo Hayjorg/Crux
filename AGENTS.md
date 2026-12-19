@@ -59,6 +59,23 @@ copy-text fallback). Read-only: never changes the save. CSV cells starting with 
 .ics text is escaped and lines folded at 75. Tests: "Export:" in `dev/tests.html` via `window.__cruxExport`.
 Not built (need a native app or paid API): Apple Health, Health Connect, Strava/Garmin APIs.
 
+**Workout (.FIT)** (2026-12-19): pick one finished session and get a FIT activity file to upload by hand to Strava or Garmin Connect.
+`buildFit(se)` writes it byte by byte (14-byte header, protocol 2.0, profile 21.40, little-endian, FIT CRC-16): file_id (activity,
+manufacturer 255 development), sport, timer start/stop events, two timestamp-only records, one lap, one session, activity. Sport rock climbing (31),
+sub-sport bouldering (69), or indoor climbing (68) when most graded climbs that session were routes. Start and length only: no heart rate,
+no per-climb splits. Binary, so there is no copy-text fallback (a toast says saving isn't available). Tests: "Export: a session's .FIT"
+via `window.__cruxExport.fit` / `fitCrc`. Uploads to Strava/Garmin themselves were not tried from here.
+
+**Heart rate** (2026-12-19): a Bluetooth LE heart rate sensor (standard Heart Rate Service 0x180D: chest straps, arm bands, Powerbeats Pro 2
+as "Powerbeats HR") connects through Web Bluetooth. Chrome/Edge on Android, Windows, Mac, ChromeOS only; no iPhone/iPad browser has it, so Settings
+explains that and hides the controls. Settings -> Heart rate: switch `settings.hrShow` (default off) shows a heart pill (`#hrPill`) in the session top
+bar; tapping it opens the browser's device list (`requestDevice` needs a tap). Readings stay on the device: `session.hr = { samples:[[seconds since
+start, bpm]], avg, max }`, one sample per 5 s at most, 25..250 bpm, at most 5000; saved every 60 s and on finish. Optional field: `normHr()` cleans it
+in both `normalizeState()` and `sanitizeImported()` (junk dropped, avg/max recomputed). Shown on the end summary (`#endHr`) and history detail
+(`#detailHr`). `buildFit` writes record messages with heart_rate (field 3) and session/lap avg/max HR. A dropped sensor is retried 5 times, then
+"Reconnect". Tests: "Heart rate:" in `dev/tests.html` with a fake Bluetooth through `window.__cruxHrEnv` (false = no Bluetooth; read only under
+`__cruxTest`). Not tried with real hardware from here.
+
 ## Privacy and safety (2026-12-18)
 
 Crux must never collect or send anyone's data. Keep it that way:
