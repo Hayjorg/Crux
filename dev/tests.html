@@ -4618,6 +4618,27 @@ and the project rules. It runs on its own private copy of the data, never your r
     return e ? e[0] : "";
   }
 
+  test("Pets: off by default; with the switch on they react to taps, a bird lands on the climber and flies off when he leaves the floor", async function(){
+    await boot(clone(TEMPLATE));
+    expect(!D.getElementById("petsLayer"), "pets showed without the switch");
+    var seed = clone(TEMPLATE); seed.settings.devPets = true; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
+    await boot(seed);
+    var P = W.__cruxPets;
+    expect(P.list().length===4 && D.querySelectorAll("#petsLayer .pet").length===4, "expected a dog, a cat and two birds");
+    var dog = D.querySelector('[data-pet="dog"]'); dog.click(); await wait(50);
+    expect(dog.classList.contains("jumping"), "a tap didn't make the dog jump");
+    dog.click(); expect(dog.classList.contains("sitting"), "a second tap didn't make the dog sit");
+    for(var i=0; i<20 && !P.land("bird1"); i++) await wait(200);
+    var bird = P.list().filter(function(p){ return p.id==="bird1"; })[0];
+    expect(bird.onClimber, "the bird didn't land on the climber");
+    expect(!P.land("bird2"), "two birds landed on him at once");
+    await goHome(); expect(W.__cruxPerch.to("hangboard"), "could not put him on the hangboard"); await wait(900);
+    expect(!bird.onClimber, "the bird stayed on him when he went to the hangboard");
+    expect(JSON.stringify(saved()).indexOf("onClimber")<0, "pet state was saved");
+    await click("navTrainBtn", 400);
+    expect(!D.getElementById("petsLayer"), "pets kept running away from Home");
+  });
+
   test("Home perch: every perch id exists in ACCESSORIES, with a known kind; non-targets have none", async function(){
     await boot(clone(TEMPLATE));
     var P = W.__cruxPerch, acc = P.accessories, ids = acc.map(function(a){ return a.id; });

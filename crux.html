@@ -1846,6 +1846,22 @@
     *{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;}
   }
 
+  /* ==== PETS (dev switch, placeholder art; see AGENTS.md "Pets") ==== */
+  .pets-layer{ position:absolute; inset:0; pointer-events:none; }
+  .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
+    transform:translate(-50%,-100%); display:flex; align-items:flex-end; justify-content:center; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .pet svg{ width:100%; height:auto; display:block; overflow:visible; transform-origin:50% 100%; filter:drop-shadow(0 2px 2px rgba(20,14,8,.45)); }
+  .pet-dog{ width:17%; } .pet-cat{ width:13%; } .pet-bird{ width:9%; }
+  .pet-bird{ transition:left .9s cubic-bezier(.4,0,.6,1), top .9s cubic-bezier(.3,-.6,.6,1); }
+  .pet.left svg{ scale:-1 1; }
+  .pet .sit, .pet.sitting .stand{ display:none; } .pet.sitting .sit{ display:inline; }
+  .pet .wing{ transform-box:fill-box; transform-origin:80% 50%; }
+  .pet.flying .wing{ animation:pet-flap .16s linear infinite alternate; }
+  .pet.jumping svg{ animation:pet-jump .6s ease-in-out; }
+  @keyframes pet-flap{ from{ transform:rotate(35deg); } to{ transform:rotate(-45deg); } }
+  @keyframes pet-jump{ 0%,100%{ transform:translateY(0); } 15%{ transform:scaleY(.85); } 55%{ transform:translateY(-55%); } 88%{ transform:scaleY(.9); } }
+  @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet svg, .pet .wing{ animation:none !important; } }
+  /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
   #view-wall, .wl-sheet, .wl-card{--wl-purple:#8A6FD1;--wl-gold:#E0A83A;--wl-gold-hi:#FBE7B0;--wl-rope:#C2562F;--wl-rope-hi:#F08A5D;}
   .wl-card{width:100%;display:flex;align-items:center;gap:12px;text-align:left;margin:-8px 0 14px;padding:11px 14px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--surface);color:var(--text);box-shadow:0 3px 14px -4px var(--shadow);}
@@ -2910,6 +2926,10 @@
         <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false" aria-label="Preview every gym"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
+        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">A dog, a cat and two birds on Home, drawn as placeholders for now</div></div>
+        <button type="button" class="switch" data-setting="devPets" aria-pressed="false" aria-label="Gym pets"><span class="switch-thumb"></span></button>
+      </div>
+      <div class="switch-row">
         <div><div class="switch-label">Room Lab</div><div class="switch-desc">Placement-testing squares in Customize and the Garage</div></div>
         <button type="button" class="switch" data-setting="devRoomLab" aria-pressed="false" aria-label="Room Lab"><span class="switch-thumb"></span></button>
       </div>
@@ -3874,7 +3894,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPets:false, devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -8597,6 +8617,7 @@
     lastRoomShown = env.id;
     document.getElementById("sceneEffects").innerHTML = sceneEffectsHTML(env);
     renderRoomLab();
+    petsSync(); // PETS hook
     // Real modular room pieces (env.props, still empty until a room has its own) plus
     // whatever accessories are toggled on — same layering, same coordinate space. Only
     // accessories carry a data-decor-id, so Arrange mode's drag handler only picks those
@@ -9678,6 +9699,106 @@
     shade:function(){ var t = homePerch && perchFind(homePerch.id, perchEnvId); return t ? perchShadeSpec(t) : null; }, smoother:perchSmoother, shadeTable:PERCH_SHADE, soft:PERCH_SOFT_SEAT, shadowRgb:SHADOW_RGB,
     frameAddr:perchFrameAddr, idleFrame:perchIdleFrame, sceneBox:perchSceneBox, accessories:ACCESSORIES, gearHolds:PERCH_GEAR_HOLDS, autoHop:autoHopOnce, levelUp:celebrateLevelUp, offsetX:function(){ return wanderOffsetX; }, vis:sceneVisible };
   /* ==== END HOME PERCH ==== */
+
+  /* ==== PETS (dev switch `settings.devPets`, off by default; placeholder art until the painted pets are approved) ==== */
+  // In memory only: nothing about the pets is saved. A 200 ms tick runs only while the switch is on and Home is showing.
+  var petList = [], petTimer = 0, petClock = 0;
+  var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene
+  function petSVG(kind, color){
+    var eye = function(x,y){ return '<ellipse cx="'+x+'" cy="'+y+'" rx="3" ry="4" fill="#2a1c12"/>'; };
+    if(kind==="bird") return '<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M14 34 L2 44 L20 40Z" fill="'+color+'"/><ellipse cx="30" cy="30" rx="17" ry="14" fill="'+color+'"/><circle cx="41" cy="18" r="12" fill="'+color+'"/><path d="M51 16 L60 21 L50 24Z" fill="#e8a23a"/>'+eye(44,16)+'<path class="wing" d="M34 28 Q18 14 10 30 Q22 40 34 28Z" fill="'+color+'" stroke="#2a1c12" stroke-opacity=".35" stroke-width="2"/><path d="M26 43v6M35 43v6" stroke="#7a4a20" stroke-width="3"/></svg>';
+    var body = kind==="dog" ? "#c9a06a" : "#8b8580", dark = kind==="dog" ? "#6b4a2e" : "#5a5450";
+    var ears = kind==="dog" ? '<ellipse cx="57" cy="30" rx="8" ry="17" fill="'+dark+'"/><ellipse cx="91" cy="30" rx="8" ry="17" fill="'+dark+'"/>'
+      : '<path d="M58 24 L60 2 L72 16Z" fill="'+dark+'"/><path d="M90 24 L88 2 L76 16Z" fill="'+dark+'"/>';
+    var head = '<circle cx="74" cy="32" r="21" fill="'+body+'"/>'+ears+eye(68,31)+eye(82,31)+'<ellipse cx="75" cy="41" rx="4" ry="3" fill="#2a1c12"/>';
+    return '<svg viewBox="0 0 100 90" aria-hidden="true">'
+      +'<g class="stand"><path d="M20 52 Q4 40 10 24" stroke="'+dark+'" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="24" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><rect x="63" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><ellipse cx="46" cy="60" rx="32" ry="18" fill="'+body+'"/></g>'
+      +'<g class="sit"><path d="M28 84 Q4 88 10 66" stroke="'+dark+'" stroke-width="8" fill="none" stroke-linecap="round"/><ellipse cx="52" cy="66" rx="24" ry="22" fill="'+body+'"/><rect x="56" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><rect x="72" y="64" width="11" height="24" rx="5" fill="'+dark+'"/></g>'
+      +head+'</svg>';
+  }
+  function petBox(){ // the visible part of the scene, in scene px (it can be cropped left and right)
+    var sc = document.getElementById("characterScene"), W = sc.clientWidth, vw = Math.min(W, sc.parentNode.clientWidth);
+    return { sc:sc, x:(W-vw)/2, w:vw, h:sc.clientHeight };
+  }
+  function petPlace(p, x, y){
+    if(x<p.x) p.el.classList.add("left"); else if(x>p.x) p.el.classList.remove("left");
+    p.x = x; p.y = y; p.el.style.left = x+"px"; p.el.style.top = y+"px";
+  }
+  function petHome(p, b){ // where it belongs when it is not on the climber
+    if(p.kind==="bird"){ var s = PET_SPOTS[p.spot]; return [b.x + b.w*s[0], b.h*s[1]]; }
+    return [b.x + b.w*(p.kind==="dog" ? 0.15 : 0.86), b.h*(p.kind==="dog" ? 0.93 : 0.91)];
+  }
+  function petClimberBusy(){ return !!(homeClimb || homePerch || perchRun || motionPlaying); } // jumping, stepping, hanging or on the wall
+  function petHead(){ // the top of the climber's head on the floor, scene px
+    var img = document.getElementById("characterStage").getBoundingClientRect(), sc = document.getElementById("characterScene").getBoundingClientRect();
+    return [img.left - sc.left + img.width*0.5, img.top - sc.top + img.height*0.27];
+  }
+  function petFly(p, x, y){
+    if(!prefersReducedMotion){ p.el.classList.add("flying"); p.flyUntil = petClock + 5; }
+    petPlace(p, x, y);
+  }
+  function petLeaveClimber(p){ // off to a free resting place
+    var taken = petList.map(function(q){ return q!==p && q.kind==="bird" ? q.spot : -1; });
+    var free = PET_SPOTS.map(function(_, i){ return i; }).filter(function(i){ return i!==p.spot && taken.indexOf(i)<0; });
+    p.spot = free[Math.floor(Math.random()*free.length)]; p.onClimber = false; p.rest = petClock + 25;
+    var h = petHome(p, petBox()); petFly(p, h[0], h[1]);
+  }
+  function petLand(p){ // only one bird at a time, and only on a climber standing on the floor
+    if(p.kind!=="bird" || petClimberBusy() || petList.some(function(q){ return q.onClimber; })) return false;
+    p.onClimber = true; p.rest = petClock + 45; var h = petHead(); petFly(p, h[0], h[1]); return true;
+  }
+  function petTap(p){
+    if(p.kind==="bird"){ petLeaveClimber(p); sfx("decor"); return; }
+    p.taps++;
+    if(p.kind==="dog" && p.taps%2===0){ p.el.classList.toggle("sitting"); }
+    else if(!prefersReducedMotion){ p.el.classList.remove("jumping"); void p.el.offsetWidth; p.el.classList.add("jumping"); }
+    else p.el.classList.toggle("sitting");
+  }
+  function petTick(){
+    if(!state.settings.devPets || document.getElementById("view-home").hidden){ petsStop(); return; }
+    var layer = document.getElementById("petsLayer"), b = petBox(); petClock++;
+    layer.hidden = !!arrangeMode; if(arrangeMode || !b.w) return;
+    var busy = petClimberBusy();
+    petList.forEach(function(p){
+      if(p.flyUntil && petClock>=p.flyUntil){ p.flyUntil = 0; p.el.classList.remove("flying"); }
+      if(p.onClimber){
+        if(busy) petLeaveClimber(p);
+        else if(!p.flyUntil){ var h = petHead(); if(Math.abs(h[0]-p.x)>1 || Math.abs(h[1]-p.y)>1) petPlace(p, h[0], h[1]); }
+        if(p.onClimber && petClock>p.rest) petLeaveClimber(p);
+        return;
+      }
+      if(prefersReducedMotion || petClock<p.rest) return;
+      if(Math.random()<0.012){ if(p.kind==="bird"){ if(Math.random()<0.4) petLand(p); else petLeaveClimber(p); } else { p.el.classList.toggle("sitting"); p.rest = petClock + 30; } }
+    });
+  }
+  function petsStop(){
+    clearInterval(petTimer); petTimer = 0; petList = [];
+    var l = document.getElementById("petsLayer"); if(l) l.remove();
+  }
+  // Called whenever the Home scene is drawn (and when the switch changes): creates the pets once, then re-seats them.
+  function petsSync(){
+    if(!state.settings.devPets){ petsStop(); return; }
+    var b = petBox(); if(!b.w) return;
+    var layer = document.getElementById("petsLayer");
+    if(!layer){
+      layer = document.createElement("div"); layer.id = "petsLayer"; layer.className = "pets-layer"; b.sc.appendChild(layer);
+      petList = [{ id:"dog", kind:"dog" }, { id:"cat", kind:"cat" }, { id:"bird1", kind:"bird", color:"#3f9a5a", spot:0, name:"Green bird" }, { id:"bird2", kind:"bird", color:"#3c7fc4", spot:1, name:"Blue bird" }];
+      petList.forEach(function(p){
+        var el = document.createElement("button"); el.type = "button"; el.className = "pet pet-"+p.kind; el.setAttribute("data-pet", p.id);
+        el.setAttribute("aria-label", p.name || (p.kind==="dog" ? "Gym dog" : "Gym cat")); el.innerHTML = petSVG(p.kind, p.color);
+        el.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); // never a climber pick-up or a climb tap
+        el.addEventListener("click", function(e){ e.stopPropagation(); petTap(p); });
+        p.el = el; p.taps = 0; p.rest = petClock + 15; p.flyUntil = 0; p.onClimber = false; p.x = 0; layer.appendChild(el);
+        if(p.kind==="cat"){ el.classList.add("left", "sitting"); }
+      });
+    }
+    petList.forEach(function(p){ if(!p.onClimber){ var h = petHome(p, b), facing = p.el.classList.contains("left"); petPlace(p, h[0], h[1]); p.el.classList.toggle("left", facing); } });
+    if(!petTimer) petTimer = setInterval(petTick, 200);
+  }
+  if(window.__cruxTest) window.__cruxPets = { // dev/tests.html only
+    list:function(){ return petList; }, tick:petTick, tap:function(id){ petList.forEach(function(p){ if(p.id===id) petTap(p); }); },
+    land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, sync:petsSync };
+  /* ==== END PETS ==== */
 
   /* ==== HOME CLIMB (drag the climber onto the Home Wall board and he climbs hold to hold) ===========
      Ported from the dev prototype dev/climb-lab.html. Press and hold the Home climber, drag onto the painted
@@ -13735,6 +13856,7 @@
       if(key==="hrShow"){ if(!state.settings.hrShow) hrDisconnect(); hrRender(); }
       if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
+      if(key==="devPets") petsSync(); // PETS hook
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
     });
   });

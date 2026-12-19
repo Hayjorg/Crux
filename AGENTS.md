@@ -465,6 +465,14 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 - **Honest looks:** a hold far to the side of him is reached by zigzag stances with the body turned up to 55 (rarely 80) degrees; the mid-move swing is the old one (near horizontal at the end of some moves); a small distance (5 to 20 px) is an excursion of two moves away and back because the fist spacing is fixed; the old holds above / below him disappear when he is re-routed. At the grab the jump frame swaps to the hang frame in one step (position and size continuous, the pose changes); the hang pose is larger than the jump frame at that moment. Not verified on a real phone.
 - **To remove:** replace `climbPlan` / `climbSplice` use in `climbGoTo` with the old nearest-stance goal, delete `climbJumpTarget` / `climbAct` / `c.pend`, and the `direct` / `fromWall` lines in `perchTravel`.
 
+## Pets (dev switch, placeholder art, 2026-12-19)
+
+`settings.devPets` (Developer settings -> Gym pets, default off) adds a dog, a cat and two birds to Home. All in the `PETS` blocks in
+`crux.html` (`// PETS hook` lines: settings switch, `renderSceneEnvironment`). Tap the dog to jump or sit, a bird to make it fly;
+one bird at a time may land on the climber's head and leaves when he steps, jumps, perches or climbs. Nothing about them is saved.
+The art is inline SVG placeholder; painted art waits for the owner's approval. Keep the switch off by default until then
+(a push to `main` updates the public app). Tests: "Pets:" via `window.__cruxPets`.
+
 ## Smooth motion (2026-12-16)
 
 The Home climber's jump, tap / ambient step, in-place react and breathing move on every display frame, with no new art (branch `feat/smooth-motion`).
