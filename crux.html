@@ -36,7 +36,7 @@
       --border:#3A342A;
       --text:#F5F0E4;
       --text-dim:#A79E8C;
-      --accent:#2FE7D6;
+      --accent:#3DC4B1; /* calmer than the old neon #2FE7D6, closer to the painted rooms; still AA on the dark surfaces */
       --accent-contrast:#08211F;
       --flash:#FFC24D;
       --send:#4FE28F;
@@ -52,7 +52,7 @@
     --border:#3A342A;
     --text:#F5F0E4;
     --text-dim:#A79E8C;
-    --accent:#2FE7D6;
+    --accent:#3DC4B1; /* calmer than the old neon #2FE7D6, closer to the painted rooms; still AA on the dark surfaces */
     --accent-contrast:#08211F;
     --flash:#FFC24D;
     --send:#4FE28F;
@@ -537,7 +537,10 @@
   .name-chip{flex:0 1 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 11px;font-size:12.5px;}
   .picker-group-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--text-dim);}
   .picker-group{grid-column:1/-1;margin:8px 0 -2px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim);}
-  .picker-thumb.auto-thumb{font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
+  .picker-thumb.auto-thumb{position:relative;font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
+  .picker-thumb.auto-thumb img{filter:saturate(0.85);}
+  .auto-tag{position:absolute;left:6px;top:6px;padding:2px 7px 1px;border-radius:999px;background:rgba(20,16,12,0.72);color:#F5F0E4;font-size:12px;letter-spacing:0.06em;line-height:1.3;}
+  .picker-thumb.auto-thumb:not(:has(img)) .auto-tag{position:static;background:none;color:var(--text-dim);font-size:13px;}
   .picker-name{font-size:11px;font-weight:700;line-height:1.2;}
   .picker-lock{font-size:9.5px;color:var(--text-dim);}
   /* Customize: Climber | Room tabs, a live preview, one part at a time (2026-12-19) */
@@ -861,7 +864,14 @@
   /* ================= BADGES ================= */
   .badges-card{padding:18px 18px 20px;margin-bottom:16px;}
   .badge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px;}
-  @media (max-width:520px){.badge-grid{grid-template-columns:repeat(2,1fr);}}
+  /* Phones: four small tiles a row (icon + name) instead of two big ones, so the session screen isn't four rows of
+     badges. The description is still read out (aria-label) and shown on long-press/hover (title). */
+  @media (max-width:520px){
+    .badge-grid{gap:8px;}
+    .badge{padding:10px 4px;gap:5px;}
+    .badge .b-desc{display:none;}
+    .badge .b-name{font-size:10.5px;line-height:1.2;}
+  }
   .badge{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.42;filter:grayscale(0.6);transition:opacity .3s ease, filter .3s ease, transform .3s ease;}
   .badge.unlocked{opacity:1;filter:none;border-color:color-mix(in srgb, var(--accent) 40%, var(--border));}
   .badge.pop{animation:badgepop .6s cubic-bezier(.34,1.56,.64,1), badgeGlow .7s ease-out;}
@@ -1498,6 +1508,10 @@
 
   /* ================= FINISH SESSION ================= */
   .finish-cta{background:var(--send);color:var(--send-contrast);margin-top:4px;margin-bottom:0;}
+  /* Same chunky, pressable shape as the gold Start Session button, so the two big actions of a session match. */
+  .start-cta.finish-cta{border:2px solid color-mix(in srgb, var(--send) 55%, #000);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 5px 0 color-mix(in srgb, var(--send) 55%, #000), 0 14px 22px -10px rgba(0,0,0,0.5);}
+  .start-cta.finish-cta:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 0 color-mix(in srgb, var(--send) 55%, #000), 0 4px 8px -4px rgba(0,0,0,0.4);}
 
   /* ================= MODALS ================= */
   .modal-overlay{
@@ -1525,6 +1539,8 @@
   .hr-pill.hr-wait{opacity:.7;}
   @keyframes hrBeat{0%,100%{transform:scale(1);}15%{transform:scale(1.25);}}
   @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
+  /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
+  .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -1578,7 +1594,7 @@
   .pyramid-bar-fill{height:100%;background:var(--send);border-radius:3px;transition:width .4s ease;}
   .pyramid-count{width:20px;flex-shrink:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--text-dim);text-align:right;}
 
-  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);}
+  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);color:inherit;font:inherit;}
   .project-row-btn:hover .project-row{background:var(--surface-2);}
   .project-row-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .project-item{border-bottom:1px solid var(--border);}
@@ -1761,6 +1777,16 @@
   .buddy-lg{width:120px;height:96px;margin:0 auto 4px;}
   .buddy-lg img{left:-30px;top:-50px;width:180px;}
   .buddy-lg .buddy-face{height:270px;}
+  /* A portrait frame, like the level badge on Home, so the head-and-shoulders crop reads as a picture of your climber
+     and not as a body cut off by the card. */
+  .buddy{width:56px;height:56px;border-radius:50%;border:2px solid color-mix(in srgb, var(--flash) 55%, var(--border));
+    background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--flash) 22%, var(--surface-2)) 0%, var(--surface-2) 70%);
+    box-shadow:0 3px 10px -4px var(--shadow);}
+  .buddy img{left:-5px;top:-12px;width:70px;}
+  .buddy .buddy-face{height:105px;}
+  .buddy-lg{width:112px;height:112px;margin:0 auto 10px;border-width:3px;}
+  .buddy-lg img{left:-14px;top:-34px;width:140px;}
+  .buddy-lg .buddy-face{height:210px;}
   @media (prefers-reduced-motion: reduce){ .buddy.hop{animation:none;} }
 
   /* What happened this session, called out on the summary instead of lost in toasts. */
@@ -1838,7 +1864,11 @@
   @keyframes wlFlicker{0%,100%{transform:scale(1) rotate(0);}30%{transform:scale(1.06,0.96) rotate(-3deg);}60%{transform:scale(0.97,1.05) rotate(2deg);}}
   @keyframes wlPop{40%{transform:scale(1.3) rotate(-8deg);}100%{transform:none;}}
   .wl-top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;padding-block:0 10px;background:linear-gradient(var(--bg) 82%, transparent);}
-  .wl-hud{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:11px 14px;box-shadow:0 6px 18px -8px var(--shadow);display:grid;gap:9px;}
+  /* The Wall header is warm dark glass in both themes (like the Home dock and the bottom bar), so it sits on the painted
+     pegboard instead of reading as a white sticker on it. Local colour overrides keep every part inside light-on-dark. */
+  .wl-hud{--surface:#2A2119;--surface-2:rgba(255,244,225,0.08);--border:rgba(255,236,205,0.16);--text:#F7F0E2;--text-dim:#CDBFA8;
+    background:linear-gradient(180deg, rgba(46,34,22,0.94), rgba(30,22,14,0.94));backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+    color:var(--text);border:1px solid rgba(255,236,205,0.18);border-radius:18px;padding:11px 14px;box-shadow:0 10px 24px -10px rgba(0,0,0,0.55);display:grid;gap:9px;}
   .wl-hud-row{display:flex;align-items:center;gap:12px;}
   .wl-num{font-family:"Bebas Neue",sans-serif;font-size:34px;line-height:0.9;letter-spacing:0.02em;}
   .wl-num small{font-size:17px;color:var(--text-dim);margin-left:4px;}
@@ -2791,11 +2821,6 @@
         <p class="settings-section-hint" id="exportFallbackHint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
         <textarea id="exportFallbackText" class="note-input" rows="5" aria-label="Backup text to copy" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
       </div>
-      <div class="danger-row">
-        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
-        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
-      </div>
-      <p class="settings-section-hint" style="margin-top:6px;">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything.</p>
     </div>
 
     <div class="settings-section">
@@ -2805,6 +2830,16 @@
       <p class="settings-section-hint" style="margin:14px 0 8px;">Version <span id="appVersionText">dev</span>. If the app looks out of date after an update, this fetches the newest copy. Your climbs and settings are not touched.</p>
       <button type="button" class="btn btn-ghost" id="updateAppBtn" style="width:100%;padding:10px 12px;">Update app</button>
       <p class="settings-section-hint" id="updateAppStatus" role="status" aria-live="polite" style="margin:8px 0 0;" hidden></p>
+    </div>
+
+    <!-- The two resets live on their own at the bottom, away from Backup's everyday buttons. -->
+    <div class="settings-section" id="resetSection">
+      <p class="settings-section-title">Start over</p>
+      <p class="settings-section-hint">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything. Export a backup first if you might want it back.</p>
+      <div class="danger-row" style="margin-top:8px;">
+        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
+        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
+      </div>
     </div>
 
     <div class="settings-section" id="developerSection" hidden>
@@ -2932,7 +2967,7 @@
     </div>
     <div class="settings-section">
       <p class="settings-section-title">Projects</p>
-      <p class="settings-section-hint">Climbs you've named come up here with their attempt history, one per climb and gym or crag — turn on Climb Name in Settings to start building this.</p>
+      <p class="settings-section-hint" id="projectsHint">Climbs you've named come up here with their attempt history, one per climb and gym or crag.</p>
       <div id="projectsList"></div>
     </div>
   </div>
@@ -3268,15 +3303,15 @@
     "tee-black":             { slot:"shirt", name:"Tee · Black", art:"shirt", tint:{ color:"#1c1c1f" }, unlock:{ level:28, holds:45 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-cream":             { slot:"shirt", name:"Tee · Cream", art:"shirt", tint:{ color:"#efe6cc" }, unlock:{ level:31, holds:55 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-white":             { slot:"shirt", name:"Tee · White", art:"shirt", tint:{ color:"#f6f6f3" }, unlock:{ level:34, holds:65 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
-    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. reach-left/pull are skipped: the mask misses the far leg's shorts there and they'd look two-tone ---
-    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
+    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. rest-day is skipped; reach-left/pull were remade 2026-12-19 with the far leg included ---
+    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day"] },
     // --- chalk bag (base art teal, hue ~188) ---
     "teal":       { slot:"chalkbag", name:"Teal chalk bag", art:"teal", tint:null, unlock:{ level:5, holds:10 }, frames:null, skip:[] },
     "red-bag":    { slot:"chalkbag", name:"Red chalk bag", art:"teal", tint:{ hue:168, sat:2, bri:0.9 }, unlock:{ level:3 }, frames:null, skip:[] },
@@ -3309,13 +3344,18 @@
   // Optional flags: defaultFaces (the head is the default one: use default/face/, ships no face/ folder),
   // midFrames (it has its own climb-mid-reach-*-v2 frames, so Home climb's in-between frames can play),
   // outfitSkip ({ slot: ["folder/name", ...] or true for every frame }: outfit layers that don't fit this variant's body).
+  // outfitOwn ({ slot: ["folder/name", ...] }): this variant has its own layer for that frame, at outfit/<art>/<variant>/<folder>/<name>.png
+  // (blob id under "<art>/<variant>/<folder>/<name>" in OUTFIT_BLOB), used instead of the shared one.
   // nopack (2026-12-18): the shirt layer was masked on frames where the pack covers the back and straps, so on nopack it
   // leaves cream tee strips at the shoulders/straps and the whole back: no shirt on nopack. Shorts show a brown patch where
   // the pack used to cover them in three back views. Review sheets: art-source/generated/no-pack/review/outfits-*.png.
   var CLIMBER_VARIANTS = {
     "default":   { name:"Default",   unlock:{}, midFrames:true },
     "nopack":    { name:"No backpack", unlock:{}, defaultFaces:true, midFrames:true,
-                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] },
+                   // 2026-12-19: its own shorts masks for these two (the nopack body sits differently, so the shared ones missed);
+                   // made with dev/shorts-mask/make-nopack.ps1. Before this they were skipped and showed the dark default shorts.
+                   outfitOwn:{ shorts:["climb/climb-reach-left", "climb/climb-pull"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
     "sandstone": { name:"Sandstone", unlock:{ level:10 } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
@@ -3759,6 +3799,10 @@
     "shorts/cheer/cheer-3": "3055a1162cf86cad6432eb99fe606cb8",
     "shorts/climb/climb-chalk-up": "971907e1fa9c17e3e82a7da24195e7e1",
     "shorts/climb/climb-hang-two": "392f4a2dcacae71f0335c4d65e336bb5",
+    "shorts/climb/climb-pull": "",
+    "shorts/climb/climb-reach-left": "",
+    "shorts/nopack/climb/climb-pull": "",
+    "shorts/nopack/climb/climb-reach-left": "",
     "shorts/climb/climb-reach-right": "82ee1411686055ca7d6631b2a3c2ddf7",
     "shorts/idle/idle-01": "6320815b6c8bb499c44593ffe5c751c5",
     "shorts/idle/idle-02": "5a0a11468011d5d49ae226ef313c371d",
@@ -4293,6 +4337,7 @@
     var advanced = state.settings.mode==="advanced";
     document.getElementById("timerLogSection").hidden = !advanced;
     document.getElementById("loggingFieldsSwitches").hidden = !advanced;
+    document.getElementById("loggingFieldsSection").hidden = !advanced; // Simple: Mode above already says Advanced adds logging detail
     document.getElementById("loggingFieldsHint").textContent = advanced
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
@@ -4316,9 +4361,13 @@
 
   /* ---------------- Customize: pick any unlocked gym, toggle decorations ---------------- */
   function pickerItemsHTML(all, unlockedIds, selectedId, dataAttr, thumbFitClass){
+    // Auto shows what it picks right now (the newest unlocked one) with an Auto tag, instead of an empty box.
+    var newest = all.filter(function(it){ return unlockedIds.indexOf(it.id)>-1; }).pop();
+    var newestSrc = newest && (newest.thumb||newest.img);
     var html = '<button type="button" class="picker-item'+(selectedId===null?' selected':'')+'" data-'+dataAttr+'="__auto__">'
-      + '<div class="picker-thumb auto-thumb">AUTO</div>'
-      + '<span class="picker-name">Auto</span><span class="picker-lock">Newest unlock</span></button>';
+      + '<div class="picker-thumb auto-thumb '+(newestSrc ? thumbFitClass : "")+'">'
+      + (newestSrc ? '<img src="'+newestSrc+'" alt="">' : "")+'<span class="auto-tag">Auto</span></div>'
+      + '<span class="picker-name">Auto</span><span class="picker-lock">'+(newest ? 'Now: '+escapeHtml(newest.name) : 'Newest unlock')+'</span></button>';
     all.forEach(function(item){
       var unlocked = unlockedIds.indexOf(item.id)>-1;
       var cls = 'picker-item'+(unlocked?'':' locked')+(selectedId===item.id?' selected':'');
@@ -4597,11 +4646,15 @@
   function renderProjectsSection(){
     var projects = computeProjects();
     var wrap = document.getElementById("projectsList");
+    var advanced = state.settings.mode==="advanced";
+    // How to start naming climbs is only worth saying while there are none, and it depends on the mode.
+    var hint = document.getElementById("projectsHint");
+    if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+
+      (projects.length ? "" : advanced ? " Turn on Climb name in Settings to start building this." : " Switch to Advanced in Settings and turn on Climb name to start building this.");
     if(!projects.length){
       wrap.innerHTML = '<div class="empty-state">No named climbs yet.</div>';
       return;
     }
-    var advanced = state.settings.mode==="advanced";
     wrap.innerHTML = projects.map(function(p){
       var expanded = openProjectKey===p.id;
       var n = p.attempts.length;
@@ -7149,7 +7202,8 @@
     var grid = document.getElementById("badgeGrid");
     grid.innerHTML = BADGES.map(function(b){
       var unlocked = !!state.badges[b.id];
-      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'">'+
+      var tip = escapeHtml(b.name+": "+(unlocked?b.desc:"Locked — "+b.desc));
+      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'" title="'+tip+'" role="img" aria-label="'+tip+'">'+
         '<span class="b-icon">'+b.icon+'</span>'+
         '<span class="b-name">'+b.name+'</span>'+
         '<span class="b-desc">'+(unlocked?b.desc:"Locked — "+b.desc)+'</span>'+
@@ -7933,8 +7987,8 @@
       if(!it || it.slot!==slot || !outfitUnlocked(it, level, holds)) return;
       if(it.skip.indexOf(key)>-1 || (it.frames && it.frames.indexOf(key)<0)) return;
       if(vs && vs[slot] && (vs[slot]===true || vs[slot].indexOf(key)>-1)) return; // this variant's body doesn't fit the layer on this frame
-      var art = it.art || id;
-      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+key+".png", OUTFIT_BLOB[art+"/"+key]) });
+      var art = it.art || id, own = vv && vv.outfitOwn && vv.outfitOwn[slot] && vv.outfitOwn[slot].indexOf(key)>-1 ? vm[1]+"/" : "";
+      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+own+key+".png", OUTFIT_BLOB[art+"/"+own+key]) });
     });
     return out;
   }
@@ -7980,7 +8034,7 @@
   outfitFollow(document.getElementById("czPreviewStage"), document.getElementById("czPreviewBody")); // Customize's live preview
   if(window.__cruxTest) window.__cruxCustomize = { swatch:outfitSwatch };
   // dev/tests.html only (it sets window.__cruxTest): lets the checks reach the pure outfit functions.
-  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
+  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, climbSrc:{ "climb/climb-reach-left":IMG.wall.cl_reach_l, "climb/climb-pull":IMG.wall.cl_pull }, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
 
   /* ---------------- the climber character ---------------- */
   // An idle-game layer on top of real data — no separate currency, no games (yet). Rank is
@@ -8461,6 +8515,8 @@
     var nextEnv = ENVIRONMENTS[unlockedEnvironments().length];
     envHint.hidden = !nextEnv;
     envHint.textContent = nextEnv ? "Level "+nextEnv.minLevel+": "+nextEnv.name+" unlocks" : "";
+    envHint.dataset.level = nextEnv ? nextEnv.minLevel : ""; envHint.dataset.what = nextEnv ? nextEnv.name : "";
+    mergeUnlockHints();
     // Arrange only makes sense once something's actually placed to drag; if the last
     // piece gets switched off from Customize while mid-arrange, drop out of the mode too
     // so its button isn't stuck hidden with no way to reach Done.
@@ -8469,6 +8525,16 @@
     syncArrangeEntry();
     if(!hasDecor && arrangeMode) setArrangeMode(false);
     perchSync(env); // room change or a removed target puts the climber back on the floor
+  }
+
+  // When the next gear and the next gym unlock at the same level, say it once on one line
+  // ("Level 8 unlocks wall holds for the Garage and the Home Wall") instead of two lines that repeat the level.
+  function mergeUnlockHints(){
+    var ch = document.getElementById("characterHint"), eh = document.getElementById("environmentHint");
+    if(!ch || !eh) return;
+    var same = ch.dataset.level && ch.dataset.level===eh.dataset.level;
+    if(same) ch.textContent = "Level "+ch.dataset.level+" unlocks "+ch.dataset.what+" and "+(/^the /i.test(eh.dataset.what) ? "" : "the ")+eh.dataset.what;
+    eh.hidden = same || !eh.dataset.level;
   }
 
   // ---- Arrange mode: drag any active decoration around the scene, position sticks ----
@@ -8537,9 +8603,12 @@
     document.getElementById("characterStageName").textContent = "Your climber";
     document.getElementById("characterSub").textContent = "Level "+state.level+(state.settings.devLevel>0 && state.level===state.settings.devLevel ? " (test)" : "")+" · "+mood.caption;
     var nextStage = CHARACTER_STAGES[unlockedChar.length];
-    document.getElementById("characterHint").textContent = nextStage
+    var charHint = document.getElementById("characterHint");
+    charHint.textContent = nextStage
       ? "Level "+nextStage.minLevel+" unlocks "+nextStage.gear+" for the Garage"
       : "Every piece of gear unlocked.";
+    charHint.dataset.level = nextStage ? nextStage.minLevel : ""; charHint.dataset.what = nextStage ? nextStage.gear+" for the Garage" : "";
+    mergeUnlockHints();
     if(lastUnlockedCharCount!==null && unlockedChar.length>lastUnlockedCharCount){
       celebrateGear(unlockedChar[unlockedChar.length-1]);
     }
