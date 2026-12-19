@@ -390,6 +390,8 @@
   }
   /* Arrange mode: decorations become draggable directly in the scene. touch-action:none
      stops mobile from scrolling the page instead of moving the piece. */
+  .decor-zones{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .decor-zones polygon{fill:color-mix(in srgb, var(--accent) 24%, transparent);stroke:var(--accent);stroke-width:2px;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
   .scene-layers.arrange-mode{pointer-events:auto;}
   .scene-layers.arrange-mode img{cursor:grab;touch-action:none;outline:2px dashed color-mix(in srgb, var(--accent) 65%, transparent);outline-offset:3px;border-radius:6px;}
   .scene-layers.arrange-mode img.dragging{cursor:grabbing;z-index:5;outline-color:var(--accent);filter:drop-shadow(0 5px 10px var(--shadow));}
@@ -2223,7 +2225,7 @@
 
       <!-- Arranging the room: the dock and top row step aside for this small bar. -->
       <div class="arrange-bar" id="arrangeRow" hidden>
-        <p class="arrange-hint">Drag any piece to reposition it.</p>
+        <p class="arrange-hint">Drag a piece and its spots light up. Tap a floor piece to turn it.</p>
         <div class="arrange-actions">
           <button type="button" class="dock-btn arrange-btn" id="resetLayoutBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -3870,7 +3872,7 @@
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
-      // in whatever gym is selected. decorPositionsByEnv: {envId: {accessoryId: {x,y}}}
+      // in whatever gym is selected. decorPositionsByEnv: {envId: {accessoryId: {x,y,flip?}}}
       // overrides written by dragging a piece in Arrange mode, kept per gym; a piece with no
       // override in the current gym just uses ACCESSORIES' preset x/y.
       // roomLab: temporary colored test squares for the Garage's room-placement system —
@@ -7822,18 +7824,18 @@
       r2_shelf: asset("wall/r2_shelf.png", "3cc7fd197fcc8d8e7ffae48c1004a2fb"),
       r2_lights: asset("wall/r2_lights.png", "e6c8d59c3a355086192c99b7023c05ba"),
       r2_hold_purple: asset("wall/r2_hold_purple.png", "bb77f5bd6d7339eaedd93d1a00eb1abf"),
-      r2_hold_grey: asset("wall/r2_hold_grey.png", "55bbbe079fea118840f5dbaa29cf54b1"),
+      r2_hold_grey: asset("wall/r2_hold_grey.png", ""),
       r2_hold_blue: asset("wall/r2_hold_blue.png", "c2e06f2546af8797627898e655b6a0d5"),
-      r2_hold_mint: asset("wall/r2_hold_mint.png", "abc83bbfe631edc93c8229dee347d250"),
-      r2_hold_navy: asset("wall/r2_hold_navy.png", "85ec7975bdad66b5e0c5f63317c43b88"),
-      r2_hold_red: asset("wall/r2_hold_red.png", "febf5b5113066074dbaf3906775e54c4"),
-      r2_hold_sand: asset("wall/r2_hold_sand.png", "c629df24a151a39ad1f5abcf2bcab648"),
-      r2_hold_wood: asset("wall/r2_hold_wood.png", "24c4e09e1b5ac89b46c8698bdc7e2b34"),
-      r2_hold_yellow: asset("wall/r2_hold_yellow.png", "8941ad15d71efd46e1ffc68a19f0e5a7"),
+      r2_hold_mint: asset("wall/r2_hold_mint.png", ""),
+      r2_hold_navy: asset("wall/r2_hold_navy.png", ""),
+      r2_hold_red: asset("wall/r2_hold_red.png", ""),
+      r2_hold_sand: asset("wall/r2_hold_sand.png", ""),
+      r2_hold_wood: asset("wall/r2_hold_wood.png", ""),
+      r2_hold_yellow: asset("wall/r2_hold_yellow.png", ""),
       r2_icon_climb: asset("wall/r2_icon_climb.png", "9773e136eaeea2af3189b884b29bb1a4"),
-      r2_icon_workout: asset("wall/r2_icon_workout.png", "8f854300f40c25155600ea08a7cae6f7"),
+      r2_icon_workout: asset("wall/r2_icon_workout.png", ""),
       r2_icon_rest: asset("wall/r2_icon_rest.png", "0742f180d9c30e14c47f19ee77d8298e"),
-      r2_icon_unlocks: asset("wall/r2_icon_unlocks.png", "6617931d66ec15764140508838350988"),
+      r2_icon_unlocks: asset("wall/r2_icon_unlocks.png", ""),
       r2_plinth: asset("wall/r2_plinth.png", "c79cc091017d191ce5ed09411352ecad"),
       r2_ceiling: asset("wall/r2_ceiling.jpg", "2b11a0ef7553adfc2ce70af65e526b90"),
       // the climber's Wall poses: generated, then head-locked to idle-01 by
@@ -8292,29 +8294,29 @@
   // gym is selected, since these are yours, not the room's.
   // perch:"hang"|"sit"|"stand" marks a decoration the Home climber can be put on (see HOME PERCH below); rows without it are not targets.
   var ACCESSORIES = [
-    { id:"haybail", perch:"sit",     name:"Hay Bale",     img:IMG.decor.hayBale,     x:4,  y:81, w:24 },
-    { id:"crashpad2", perch:"sit",   name:"Crash Pad",    img:IMG.decor.crashPad,    x:34, y:78, w:26 },
-    { id:"chalkbag", perch:"stand",    name:"Chalk Bag",    img:IMG.decor.chalkBag,    x:58, y:74, w:16 },
-    { id:"pottedplant2",name:"Potted Plant", img:IMG.gear.pottedPlant,  x:6,  y:64, w:16 },
-    { id:"jug", perch:"hang",         name:"Jug Hold",     img:IMG.decor.jugHold,     x:48, y:16, w:18 },
-    { id:"slottedhold", perch:"hang", name:"Slotted Hold", img:IMG.decor.slottedHold, x:64, y:36, w:15 },
-    { id:"foothold", perch:"hang",    name:"Foothold",     img:IMG.decor.foothold,    x:78, y:52, w:15 },
+    { id:"haybail", perch:"sit",     name:"Hay Bale",     img:IMG.decor.hayBale,     ar:1, x:4,  y:81, w:24 },
+    { id:"crashpad2", perch:"sit",   name:"Crash Pad",    img:IMG.decor.crashPad,    ar:1, x:34, y:78, w:26 },
+    { id:"chalkbag", perch:"stand",    name:"Chalk Bag",    img:IMG.decor.chalkBag,    ar:1, x:58, y:74, w:16 },
+    { id:"pottedplant2",name:"Potted Plant", img:IMG.gear.pottedPlant,  ar:1, x:6,  y:64, w:16 },
+    { id:"jug", perch:"hang",         name:"Jug Hold",     img:IMG.decor.jugHold,     ar:1, x:30, y:8, w:18 },
+    { id:"slottedhold", perch:"hang", name:"Slotted Hold", img:IMG.decor.slottedHold, ar:1, x:24, y:34, w:15 },
+    { id:"foothold", perch:"hang",    name:"Foothold",     img:IMG.decor.foothold,    ar:1, x:10, y:57, w:15 },
     // Illustrated Garage set — holds sized small and sampled against the real photo so they
     // read as bolted to the woody rather than floating; wall/floor pieces placed the same way.
-    { id:"holdred", perch:"hang",     name:"Red Hold",      img:IMG.wall.r2_hold_red,    x:31.5, y:21.5,  w:6.4 },
-    { id:"holdblue", perch:"hang",    name:"Blue Hold",     img:IMG.wall.r2_hold_navy,   x:19,   y:29.8,  w:5.3 },
-    { id:"holdyellowtri", perch:"hang",name:"Yellow Hold",  img:IMG.wall.r2_hold_yellow, x:27,   y:51.2,  w:6.6 },
-    { id:"holdgreentri", perch:"hang",name:"Mint Edge",     img:IMG.wall.r2_hold_mint,   x:9.5,  y:42.8,  w:11 },
-    { id:"holdpurple", perch:"hang",  name:"Purple Hold",   img:IMG.wall.r2_hold_purple,  x:22,   y:67.8,  w:4.6 },
-    { id:"holdgray", perch:"hang",    name:"Gray Hold",     img:IMG.wall.r2_hold_grey,    x:12,   y:74.1,  w:6.4 },
-    { id:"holdvolume", perch:"hang",  name:"Wall Volume",   img:IMG.wall.r2_hold_blue,    x:27.5, y:13.75, w:6.8 },
-    { id:"hangboard", perch:"hang",   name:"Hangboard",     img:IMG.decor.hangboardClean, x:48, y:19,   w:26 },
-    { id:"artprint",    name:"Mountain Print",img:IMG.decor.mountainPrintClean, x:61.5, y:36.65, w:11 },
-    { id:"wallshelf", perch:"sit",   name:"Wall Shelf",    img:IMG.wall.r2_shelf,        x:8,    y:47.25, w:20 },
-    { id:"climbshoes", perch:"stand",  name:"Climbing Shoes",img:IMG.wall.r2_shoes,        x:60.5, y:83.24, w:10 },
-    { id:"gearbag", perch:"stand",     name:"Gear Bag",      img:IMG.wall.r2_gearbag,      x:60,   y:62.28, w:16 },
-    { id:"holdsand", perch:"hang",    name:"Sand Sloper",   img:IMG.wall.r2_hold_sand,    x:36,   y:36,    w:6.3 },
-    { id:"holdwood", perch:"hang",    name:"Wood Edge",     img:IMG.wall.r2_hold_wood,    x:16,   y:56,    w:9.9 }
+    { id:"holdred", perch:"hang",     name:"Red Hold",      img:IMG.wall.r2_hold_red,    ar:0.969, x:31.5, y:21.5,  w:6.4 },
+    { id:"holdblue", perch:"hang",    name:"Blue Hold",     img:IMG.wall.r2_hold_navy,   ar:0.977, x:19,   y:29.8,  w:6.4 },
+    { id:"holdyellowtri", perch:"hang",name:"Yellow Hold",  img:IMG.wall.r2_hold_yellow, ar:0.938, x:27,   y:51.2,  w:6.6 },
+    { id:"holdgreentri", perch:"hang",name:"Mint Edge",     img:IMG.wall.r2_hold_mint,   ar:0.708, x:9.5,  y:42.8,  w:7.6 },
+    { id:"holdpurple", perch:"hang",  name:"Purple Hold",   img:IMG.wall.r2_hold_purple,  ar:1.884, x:22,   y:67.8,  w:4.6 },
+    { id:"holdgray", perch:"hang",    name:"Gray Hold",     img:IMG.wall.r2_hold_grey,    ar:0.992, x:12,   y:74.1,  w:6.4 },
+    { id:"holdvolume", perch:"hang",  name:"Wall Volume",   img:IMG.wall.r2_hold_blue,    ar:0.869, x:27.5, y:13.75, w:6.8 },
+    { id:"hangboard", perch:"hang",   name:"Hangboard",     img:IMG.decor.hangboardClean, ar:0.326, x:48, y:19,   w:26 },
+    { id:"artprint",    name:"Mountain Print",img:IMG.decor.mountainPrintClean, ar:1.071, x:61.5, y:36.65, w:11 },
+    { id:"wallshelf", perch:"sit",   name:"Wall Shelf",    img:IMG.wall.r2_shelf,        ar:0.933, x:71,   y:49, w:20 },
+    { id:"climbshoes", perch:"stand",  name:"Climbing Shoes",img:IMG.wall.r2_shoes,        ar:0.8, x:60.5, y:83.24, w:10 },
+    { id:"gearbag", perch:"stand",     name:"Gear Bag",      img:IMG.wall.r2_gearbag,      ar:0.72, x:60,   y:62.28, w:16 },
+    { id:"holdsand", perch:"hang",    name:"Sand Sloper",   img:IMG.wall.r2_hold_sand,    ar:0.992, x:36,   y:36,    w:6.3 },
+    { id:"holdwood", perch:"hang",    name:"Wood Edge",     img:IMG.wall.r2_hold_wood,    ar:1.083, x:16,   y:56,    w:6.2 }
   ].concat([
     // Each room brings five decorations of its own, available once that room is unlocked and usable
     // in any gym. ar = height/width of the trimmed picture; foot = where its bottom edge starts
@@ -8343,6 +8345,75 @@
   var ROOM_NAMES = { homewall:"Home Wall", local:"The Local", club:"The Mountain Club", dream:"The Dream Gym" };
   // an accessory that belongs to a room only shows once that room is unlocked
   function accessoryAvailable(a){ return !a.from || roomUnlocked(a.from); }
+  // ---- where each piece may go (see "Decoration zones" in AGENTS.md) ----
+  // Four kinds of place per room, as convex polygons in percent of the scene (x across, y down), read off the paintings:
+  // board = the climbing wall, wall = the back wall, beam = beams / headers / door frames, floor = the floor (its top edge is the floor line).
+  // lean = how far the board's left and right edges travel sideways per unit of height, tilt = the slope of its rows at the top
+  // (they are level at the bottom): together they give a hold the angle of the wall at the exact spot it is bolted to.
+  var ROOM_ZONES = {
+    garage:  { board:[[[4,76],[24,76],[57,6],[59,0],[16,0]]],       lean:[0.13,0.38], tilt:0.16,
+      wall:[[[28,71],[85,71],[85,22],[52,22]]], beam:[[[53,13],[86,13],[86,22],[51,22]]], floor:79.5 },
+    homewall:{ board:[[[5,76],[23,76],[55.5,2],[55.5,-9],[20,-9]]], lean:[0.14,0.35], tilt:0.16,
+      wall:[[[29,72],[74,72],[74,23],[50,23]], [[74,72],[92,72],[92,38],[74,38]]], beam:[[[50,19],[90,12],[90,18],[49,24]]], floor:79.5 },
+    local:   { board:[[[0,78],[28,74],[59,0],[0,0]]],               lean:[0.05,0.34], tilt:0.14,
+      wall:[[[34,66],[66,66],[66,38],[45,38]]], beam:[[[52,26],[92,23],[92,32],[49,35]]], floor:75.5 },
+    club:    { board:[[[4,71],[25,69],[36,48],[52,9],[50,0],[12,0]]], lean:[0.10,0.34], tilt:0.18,
+      wall:[[[31,73],[43,73],[43,39],[41,39]], [[51,20],[90,11],[90,27],[49,35]]], beam:[[[51,24],[88,16],[88,24],[49,33]]], floor:80 },
+    dream:   { board:[[[0,79],[24,79],[41,41],[57,9],[53,0],[0,0]]], lean:[0.10,0.37], tilt:0.12,
+      wall:[[[36,74],[46,74],[46,48],[44,48]], [[46,75],[92,75],[92,65],[46,65]]], beam:[[[48,36],[92,24],[92,32],[47,45]]], floor:80.5 }
+  };
+  // Which places suit each piece. Anything not listed stands on the floor. `at` is the part of the piece that has to be there:
+  // its middle, or "top" for things that hang from straps.
+  var DECOR_ZONE = { hangboard:{ in:["wall","beam"] }, campusrungs:{ in:["wall","beam"] }, rings:{ in:["beam"], at:"top" },
+    artprint:{ in:["wall"] }, clubmap:{ in:["wall"] }, iceaxes:{ in:["wall"] }, wallshelf:{ in:["wall"] } };
+  ["jug","slottedhold","foothold","holdred","holdblue","holdyellowtri","holdgreentri","holdpurple","holdgray","holdvolume","holdsand","holdwood"].forEach(function(id){ DECOR_ZONE[id] = { in:["board"] }; });
+  function decorZone(a){ return DECOR_ZONE[a.id] || { in:["floor"], at:"foot" }; }
+  var DECOR_KEEP = { board:0.42, wall:0.25, beam:0.2, floor:0 }; // how much of the piece (each way from its middle) must stay inside
+  function decorZones(a, envId){ // [{ kind, poly }]
+    var z = ROOM_ZONES[envId] || ROOM_ZONES.garage, out = [];
+    decorZone(a).in.forEach(function(k){
+      (k==="floor" ? [[[0,z.floor],[100,z.floor],[100,101],[0,101]]] : z[k]).forEach(function(p){ out.push({ kind:k, poly:p }); });
+    });
+    return out;
+  }
+  // Nearest spot to (x, y) = the piece's top-left corner, in scene percent, that keeps the piece where it belongs. Pure apart from `v`
+  // (the part of the scene that is on screen). Each edge pushes the piece back inside in turn, which settles quickly for a convex shape.
+  function decorSnap(a, envId, x, y, v){
+    var w = a.w, h = a.w*perchDecorRatio(a)/1.25, at = decorZone(a).at, ay = at==="foot" ? h : at==="top" ? 0 : h/2, best = null;
+    decorZones(a, envId).forEach(function(z){
+      var keep = DECOR_KEEP[z.kind], hx = w*keep, hy = at ? 0 : h*keep, px = x+w/2, py = y+ay, poly = z.poly, n = poly.length, cx = 0, cy = 0, i, pass;
+      poly.forEach(function(q){ cx += q[0]/n; cy += q[1]/n; });
+      for(pass=0; pass<40; pass++){
+        var moved = false;
+        for(i=0;i<n;i++){
+          var p = poly[i], q = poly[(i+1)%n], nx = q[1]-p[1], ny = p[0]-q[0], len = Math.hypot(nx, ny); nx /= len; ny /= len;
+          if(nx*(cx-p[0]) + ny*(cy-p[1]) > 0){ nx = -nx; ny = -ny; } // outward
+          var over = nx*(px-p[0]) + ny*(py-p[1]) + Math.abs(nx)*hx + Math.abs(ny)*hy;
+          if(over>0.01){ px -= nx*over; py -= ny*over; moved = true; }
+        }
+        var lo = v.x+w/2, hi = 100-v.x-w/2, cl = Math.max(lo, Math.min(hi, px)); if(Math.abs(cl-px)>0.01){ px = cl; moved = true; }
+        var top = v.y+ay; if(py<top-0.01){ py = top; moved = true; }
+        if(!moved) break;
+      }
+      var d = Math.hypot(px-(x+w/2), (py-(y+ay))*1.25) + (pass===40 ? 1000 : 0); // a place too small for the piece is the last resort
+      if(!best || d<best.d-0.001) best = { d:d, x:px-w/2, y:py-ay, kind:z.kind };
+    });
+    return best;
+  }
+  // The angle a piece is drawn at. On the climbing wall it lies in the wall's own plane, which differs per room and per spot;
+  // the back walls face the viewer, so pieces there stay square; a floor piece can be turned to face the other way.
+  function decorTransform(a, envId, x, y, flip){
+    var z = ROOM_ZONES[envId] || ROOM_ZONES.garage, kind = decorZone(a).in[0];
+    if(kind==="floor") return flip && decorCanTurn(a) ? "scaleX(-1)" : "";
+    if(kind!=="board") return "";
+    var cx = x + a.w/2, cy = y + a.w*perchDecorRatio(a)/2.5, up = Math.max(0, Math.min(1, (76-cy)/76));
+    var right = z.board[0][1][0] + z.lean[1]*1.25*(76-cy), left = z.board[0][0][0] + z.lean[0]*1.25*(76-cy), s = Math.max(0, Math.min(1, (cx-left)/Math.max(1, right-left)));
+    var lean = z.lean[0] + (z.lean[1]-z.lean[0])*s, tilt = z.tilt*up, a1 = 0.93/Math.hypot(1, tilt), d1 = 1/Math.hypot(1, lean);
+    return "matrix("+[a1, a1*tilt, -lean*d1, d1].map(function(n){ return n.toFixed(3); }).join(",")+",0,0)";
+  }
+  if(window.__cruxTest) window.__cruxDecor = { zones:decorZones, snap:decorSnap, at:decorPosition, transform:decorTransform, canTurn:decorCanTurn, rooms:ROOM_ZONES, keep:DECOR_KEEP, visible:function(){ return sceneVisible(); }, list:function(){ return ACCESSORIES; }, ratio:function(a){ return perchDecorRatio(a); } };
+  function decorCanTurn(a){ return decorZone(a).in[0]==="floor" && a.id!=="beanbag"; } // the beanbag's front lip is cut to fit the climber from one side
+  function decorFlipped(a, envId){ var e = (state.character.decorPositionsByEnv||{})[envId], o = e && e[a.id]; return !!(o && o.flip===true) && decorCanTurn(a); }
   function activeDecorations(){
     var on = state.character.decorations||[];
     return ACCESSORIES.filter(function(a){ return on.indexOf(a.id)>-1 && accessoryAvailable(a); });
@@ -8355,8 +8426,10 @@
     var byEnv = state.character.decorPositionsByEnv || {};
     var o = byEnv[envId] && byEnv[envId][a.id];
     var x = o ? o.x : a.x, y = o ? o.y : (a.foot!=null ? a.foot - a.w*a.ar/1.25 : a.y); // scene is 4:5, so a height of h% of the width is h/1.25 % of the scene
-    var v = sceneVisible();
-    return { x:Math.max(v.x, Math.min(100-v.x-a.w, x)), y:Math.max(v.y, Math.min(96, y)) };
+    // Then onto the nearest place that suits the piece: an old layout with a hold on the floor shows it on the climbing wall
+    // (the saved spot itself isn't touched until the piece is dragged).
+    var v = sceneVisible(), p = decorSnap(a, envId, Math.max(v.x, Math.min(100-v.x-a.w, x)), Math.max(v.y, Math.min(96, y)), v);
+    return { x:p.x, y:p.y };
   }
   // The stage is a little wider and taller than the screen, so the room's sides and ceiling are
   // cropped. This says how much (percent of the stage) so decorations are never stranded off screen.
@@ -8439,16 +8512,19 @@
       if(!el) return;
       var rect = host.getBoundingClientRect();
       drag = {
-        el:el, pointerId:e.pointerId,
+        el:el, pointerId:e.pointerId, sx:e.clientX, sy:e.clientY, moved:false,
         dx:(e.clientX-rect.left) - parseFloat(el.style.left)/100*rect.width,
         dy:(e.clientY-rect.top) - parseFloat(el.style.top)/100*rect.height
       };
       el.classList.add("dragging");
       el.setPointerCapture(e.pointerId);
+      if(opts.onGrab) opts.onGrab(el);
       e.preventDefault();
     });
     host.addEventListener("pointermove", function(e){
       if(!drag || e.pointerId!==drag.pointerId) return;
+      if(!drag.moved && Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy)<5) return; // a tap with a shaky finger isn't a drag
+      drag.moved = true;
       var rect = host.getBoundingClientRect();
       var w = drag.el.offsetWidth, h = drag.el.offsetHeight;
       var vis = host.id==="sceneLayers" || host.id==="roomLabLayer" ? sceneVisible() : { x:0, y:0 };
@@ -8457,14 +8533,18 @@
       var maxY = Math.max(minY, rect.height - (centered ? h/2 : h));
       var x = Math.max(minX, Math.min(maxX, (e.clientX-rect.left) - drag.dx));
       var y = Math.max(minY, Math.min(maxY, (e.clientY-rect.top) - drag.dy));
-      drag.el.style.left = (Math.round(x/rect.width*10000)/100)+"%";
-      drag.el.style.top = (Math.round(y/rect.height*10000)/100)+"%";
+      var at = { x:x/rect.width*100, y:y/rect.height*100 };
+      if(opts.constrain) at = opts.constrain(drag.el, at.x, at.y);
+      drag.el.style.left = (Math.round(at.x*100)/100)+"%";
+      drag.el.style.top = (Math.round(at.y*100)/100)+"%";
     });
     function endDrag(e){
       if(!drag || e.pointerId!==drag.pointerId) return;
-      var el = drag.el;
+      var el = drag.el, moved = drag.moved;
       drag = null;
       el.classList.remove("dragging");
+      if(opts.onRelease) opts.onRelease(el);
+      if(!moved && opts.onTap){ if(e.type==="pointerup") opts.onTap(el); return; }
       opts.onDrop(el, parseFloat(el.style.left), parseFloat(el.style.top));
     }
     host.addEventListener("pointerup", endDrag);
@@ -8520,7 +8600,7 @@
     });
     var decorPieces = activeDecorations().map(function(a){
       var pos = decorPosition(a, env.id);
-      return '<img class="scene-layer-img" data-decor-id="'+a.id+'" src="'+a.img+'" style="left:'+pos.x+'%;top:'+pos.y+'%;width:'+a.w+'%" alt="">';
+      return '<img class="scene-layer-img" data-decor-id="'+a.id+'" src="'+a.img+'" style="left:'+pos.x+'%;top:'+pos.y+'%;width:'+a.w+'%;transform:'+(decorTransform(a, env.id, pos.x, pos.y, decorFlipped(a, env.id))||'none')+'" alt="">';
     });
     layerHost.innerHTML = envPieces.concat(decorPieces).join("");
     // "Next unlock" tracks real progress (how many are unlocked), not this env's own
@@ -8569,14 +8649,41 @@
   makeSceneDraggable(document.getElementById("sceneLayers"), {
     selector:".scene-layer-img[data-decor-id]", anchor:"corner",
     enabled:function(){ return arrangeMode; },
+    onGrab:function(el){ showDecorZones(accessoryOf(el)); },
+    onRelease:function(){ showDecorZones(null); },
+    constrain:function(el, x, y){ // the piece slides along the edge of the places that suit it
+      var a = accessoryOf(el), envId = selectedEnvironment().id; if(!a) return { x:x, y:y };
+      var p = decorSnap(a, envId, x, y, sceneVisible());
+      el.style.transform = decorTransform(a, envId, p.x, p.y, decorFlipped(a, envId)) || "none";
+      return p;
+    },
+    onTap:function(el){ // a tap turns a floor piece to face the other way
+      var a = accessoryOf(el), envId = selectedEnvironment().id; if(!a || !decorCanTurn(a)) return;
+      var flip = !decorFlipped(a, envId);
+      saveDecorSpot(a, envId, parseFloat(el.style.left), parseFloat(el.style.top), flip);
+      el.style.transform = flip ? "scaleX(-1)" : "none";
+    },
     onDrop:function(el, x, y){
-      var envId = selectedEnvironment().id;
-      var byEnv = state.character.decorPositionsByEnv || (state.character.decorPositionsByEnv = {});
-      var positions = byEnv[envId] || (byEnv[envId] = {});
-      positions[el.getAttribute("data-decor-id")] = { x:x, y:y }; sfx("decor");
-      saveState();
+      var a = accessoryOf(el), envId = selectedEnvironment().id; if(!a) return;
+      saveDecorSpot(a, envId, x, y, decorFlipped(a, envId));
     }
   });
+  function accessoryOf(el){ var id = el.getAttribute("data-decor-id"); return ACCESSORIES.filter(function(a){ return a.id===id; })[0] || null; }
+  function saveDecorSpot(a, envId, x, y, flip){
+    var byEnv = state.character.decorPositionsByEnv || (state.character.decorPositionsByEnv = {});
+    var positions = byEnv[envId] || (byEnv[envId] = {});
+    positions[a.id] = flip ? { x:x, y:y, flip:true } : { x:x, y:y }; sfx("decor");
+    saveState();
+  }
+  // While a piece is held, the places it can go are lit up.
+  function showDecorZones(a){
+    var old = document.getElementById("decorZones"); if(old) old.remove();
+    if(!a) return;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "decorZones"; svg.setAttribute("class", "decor-zones"); svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = decorZones(a, selectedEnvironment().id).map(function(z){ return '<polygon points="'+z.poly.map(function(p){ return p.join(","); }).join(" ")+'"/>'; }).join("");
+    var host = document.getElementById("sceneLayers"); host.parentNode.insertBefore(svg, host);
+  }
 
   // Tamagotchi half of the idea: mood reflects how long it's been since your last session,
   // not anything you set — the whole point is it's a passive read of real behavior.
@@ -9121,7 +9228,10 @@
     var src = perchDecorSrc(t.id);
     if(src){
       var el = document.createElement("div"); el.id = "perchShadow"; el.className = "perch-shadow"; el.setAttribute("aria-hidden", "true");
-      el.style.left = t.x+"px"; el.style.top = t.y+"px"; el.style.width = t.w+"px"; el.style.height = t.h+"px"; el.style.background = perchShadeBg(t, spec); perchMask(el, src);
+      el.style.left = t.x+"px"; el.style.top = t.y+"px"; el.style.width = t.w+"px"; el.style.height = t.h+"px"; if(decorFlipped({ id:t.id }, selectedEnvironment().id)){ // the mask is the turned picture, so the shadow is mirrored back under him
+        el.style.transform = "scaleX(-1)"; spec.list.forEach(function(c){ c.x = 2*t.x + t.w - c.x; });
+      }
+      el.style.background = perchShadeBg(t, spec); perchMask(el, src);
       host.insertBefore(el, wander);
     }
     var body = document.getElementById("characterBody"), bs = document.createElement("div"), k = spec.body, c = "rgba(78,52,36,";
@@ -10507,8 +10617,8 @@
   // Short side over long side of each hold picture. Size is picked so every hold has about the same
   // visual weight (a thin crimp is longer than a round jug, but not smaller-looking), see wallHoldSize().
   var WALL_HOLD_SHAPE = { h_jug:0.72, h_slot:0.73, h_foot:0.71, h_yellow:0.93, h2_crimp:0.45, h2_pinch:0.78, h2_jug:0.98, h2_sloper:0.99, h2_tufa:0.50, h2_dual:0.90, h2_macro:0.88, h2_chip:0.86,
-    r2_hold_red:0.98, r2_hold_sand:0.96, r2_hold_navy:0.69, r2_hold_yellow:0.92, r2_hold_mint:0.29, r2_hold_grey:0.98, r2_hold_purple:0.53, r2_hold_blue:0.87, r2_hold_wood:0.37 };
-  var WALL_HOLD_TALL = { h2_tufa:1, h2_pinch:1, r2_hold_navy:1, r2_hold_purple:1 }; // taller than wide: the long side is the height
+    r2_hold_red:0.97, r2_hold_sand:0.99, r2_hold_navy:0.98, r2_hold_yellow:0.94, r2_hold_mint:0.71, r2_hold_grey:0.99, r2_hold_purple:0.53, r2_hold_blue:0.87, r2_hold_wood:0.92 };
+  var WALL_HOLD_TALL = { h2_tufa:1, h2_pinch:1, r2_hold_purple:1 }; // taller than wide: the long side is the height
   function wallHoldSize(k){ var r = WALL_HOLD_SHAPE[k] || 0.9; return Math.round(Math.max(46, Math.min(WALL_HOLD_TALL[k] ? 56 : 70, 47/Math.sqrt(r)))); }
   function wallHoldRot(i, k){ var r = Math.sin(i*12.9898)*43758.5453 % 1 * 50, flat = (WALL_HOLD_SHAPE[k]||1) < 0.6; return Math.round(flat ? r*0.3 : r); } // thin holds stay nearly level
 
@@ -12778,7 +12888,7 @@
   var WR_NAMES = { 3:"Easy", 4:"Normal", 5:"Hard" }, WR_KEYS = ["A", "S", "D", "F", "G"];
   // One painted hold per lane (existing Wall art, the blob ids are the ones already uploaded for IMG.wall): red jug, yellow, blue pyramid, green jug,
   // purple sloper. Each lane keeps its own colour and outline, so a lane reads from the hold alone. Registered into the GAME_ART slots wr.hold0..4.
-  var WR_HOLD_ART = [["r2_hold_red", "febf5b5113066074dbaf3906775e54c4"], ["r2_hold_yellow", "8941ad15d71efd46e1ffc68a19f0e5a7"], ["r2_hold_blue", "c2e06f2546af8797627898e655b6a0d5"],
+  var WR_HOLD_ART = [["r2_hold_red", ""], ["r2_hold_yellow", ""], ["r2_hold_blue", "c2e06f2546af8797627898e655b6a0d5"],
     ["h2_jug", "c931623a66eff6b68d70ecdca8110fba"], ["h2_sloper", "41d3a41767d541d08d53887869fea9d5"]];
   WR_HOLD_ART.forEach(function(h, k){ gmArtRegister("wr.hold"+k, "wall/"+h[0]+".png", h[1]); });
   var WR_LEVEL_NOTE = ["", "Picking up", "Rolling", "Fast hands", "Final push"];
