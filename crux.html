@@ -3060,7 +3060,15 @@
 
   function uid(){ return Date.now()+"-"+Math.random().toString(36).slice(2); }
   function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
-  function escapeHtml(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  // A photo or video is only ever loaded from this app's own storage (or a picture held in the page), never from
+  // another site, so a hand-edited or shared backup can't make the app contact a third party. The saved url is left as it is.
+  function safeMediaUrl(p){
+    var u = p && typeof p.url==="string" ? p.url : "";
+    if(/^(\/_blob\/|blob:|data:(image|video)\/)/i.test(u)) return u;
+    if(p && typeof p.id==="string" && /^[A-Za-z0-9_.:-]+$/.test(p.id)) return "/_blob/"+p.id;
+    return "";
+  }
   // A debounced save registers a flusher only while it has a write pending, so leaving the page
   // can run those writes immediately instead of dropping the last ~350ms of typing.
   var pendingFlushes = [];
@@ -3929,9 +3937,48 @@
     // Climber variant (palette recolour): older saves and backups have none. Anything that isn't a known id is "default".
     var vv = migrated.character && migrated.character.variant;
     merged.character.variant = (typeof vv==="string" && Object.prototype.hasOwnProperty.call(CLIMBER_VARIANTS, vv)) ? vv : "default";
+    sanitizeImported(merged);
     backfillSeq(merged);
     linkProjects(merged);
     return merged;
+  }
+
+  // Safety for loaded saves and imported backups: a backup file can come from anyone, so fields the app builds markup
+  // from must have the type the app itself writes. Ids become plain tokens and numbers become numbers. The app never
+  // writes anything else, so real data passes through untouched; only a hand-made or tampered file is changed.
+  function sanitizeImported(st){
+    var ID = /^[A-Za-z0-9_.:-]+$/;
+    function okId(v){ return typeof v==="string" && ID.test(v) ? v : (typeof v==="number" && isFinite(v) ? String(v) : uid()); }
+    function num(v, dflt){ if(typeof v==="number") return isFinite(v) ? v : dflt; var n = (v===null || v===undefined || v==="") ? NaN : Number(v); return isFinite(n) ? n : dflt; }
+    function media(list){
+      if(!Array.isArray(list)) return list;
+      return list.filter(function(p){ return p && typeof p==="object"; }).map(function(p){
+        if(p.id!==undefined) p.id = okId(p.id);
+        if(p.url!==undefined && typeof p.url!=="string") p.url = "";
+        if(p.type!==undefined && typeof p.type!=="string") p.type = "";
+        return p;
+      });
+    }
+    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object"; });
+    st.sessions.forEach(function(se){
+      se.id = okId(se.id);
+      se.startedAt = num(se.startedAt, 0);
+      if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
+      if(se.satisfaction!==undefined && se.satisfaction!==null) se.satisfaction = num(se.satisfaction, null);
+      if(se.photos!==undefined) se.photos = media(se.photos);
+      if(Array.isArray(se.attempts)){
+        se.attempts = se.attempts.filter(function(a){ return a && typeof a==="object"; });
+        se.attempts.forEach(function(a){
+          a.id = okId(a.id);
+          a.ts = num(a.ts, se.startedAt);
+          if(a.xp!==undefined) a.xp = num(a.xp, 0);
+          if(a.seq!==undefined) a.seq = num(a.seq, undefined);
+          if(a.effort!==undefined && a.effort!==null) a.effort = num(a.effort, null);
+          if(a.photos!==undefined) a.photos = media(a.photos);
+        });
+      }
+    });
+    st.projects.forEach(function(p){ if(p && typeof p==="object" && p.id!==undefined && !(typeof p.id==="string" && ID.test(p.id))) p.id = null; });
   }
 
   /* ---------------- project identity ---------------- */
@@ -4329,7 +4376,7 @@
       return '<div class="pyramid-group"><p class="pyramid-group-title">'+title+'</p>'+
         rows.slice().reverse().map(function(r){
           var pct = Math.round((r.count/maxCount)*100);
-          return '<div class="pyramid-row"><span class="pyramid-grade">'+r.grade+'</span><div class="pyramid-bar-track"><div class="pyramid-bar-fill" style="width:'+pct+'%"></div></div><span class="pyramid-count">'+r.count+'</span></div>';
+          return '<div class="pyramid-row"><span class="pyramid-grade">'+escapeHtml(r.grade)+'</span><div class="pyramid-bar-track"><div class="pyramid-bar-fill" style="width:'+pct+'%"></div></div><span class="pyramid-count">'+r.count+'</span></div>';
         }).join("")+
       '</div>';
     }
@@ -4386,7 +4433,7 @@
           return '<div class="project-attempt-row">'+
               '<span class="dot '+a.result+'"></span>'+
               '<span class="pa-result">'+cap(a.result)+'</span>'+
-              (a.grade ? '<span class="pa-grade">'+a.grade+'</span>' : "")+
+              (a.grade ? '<span class="pa-grade">'+escapeHtml(a.grade)+'</span>' : "")+
               '<span class="pa-date">'+shortDate(a.ts)+'</span>'+
             '</div>'+
             (extras.length ? '<div class="pa-meta">'+extras.join(" · ")+'</div>' : "");
@@ -4401,7 +4448,7 @@
       return '<div class="project-item'+(expanded?" expanded":"")+'">'+
         '<button type="button" class="project-row-btn" data-id="'+escapeHtml(p.id)+'" aria-expanded="'+expanded+'">'+
           '<div class="project-row">'+
-            '<div class="project-main"><span class="project-name">'+escapeHtml(p.name)+'</span>'+(p.grade ? '<span class="drill-protocol">'+p.grade+'</span>' : "")+
+            '<div class="project-main"><span class="project-name">'+escapeHtml(p.name)+'</span>'+(p.grade ? '<span class="drill-protocol">'+escapeHtml(p.grade)+'</span>' : "")+
               '<svg class="project-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>'+
             '<div class="project-meta">'+(p.sent ? '<span class="project-sent">Sent</span>' : '<span class="project-working">Working on it</span>')+
               ' · '+projectPlace(p)+' · '+n+' attempt'+(n===1?"":"s")+' · '+p.sessions+' session'+(p.sessions===1?"":"s")+
@@ -4471,7 +4518,7 @@
     wrap.innerHTML = chips.map(function(p){
       var away = projectKey(p.location)!==here;
       return '<button type="button" class="chip project-chip'+(current && p.id===current.id ? " selected" : "")+'" data-id="'+escapeHtml(p.id)+'" aria-pressed="'+(current && p.id===current.id ? "true" : "false")+'">'+
-        escapeHtml(p.name)+(p.grade ? ' <span class="pc-sub">'+p.grade+'</span>' : "")+(away ? ' <span class="pc-sub">· '+projectPlace(p)+'</span>' : "")+'</button>';
+        escapeHtml(p.name)+(p.grade ? ' <span class="pc-sub">'+escapeHtml(p.grade)+'</span>' : "")+(away ? ' <span class="pc-sub">· '+projectPlace(p)+'</span>' : "")+'</button>';
     }).join("");
     wrap.querySelectorAll(".project-chip").forEach(function(btn){
       btn.addEventListener("click", function(){
@@ -5936,18 +5983,18 @@
   function attemptRowHTML(a, editable){
     var meta = [];
     if(a.climbName) meta.push("<b>"+escapeHtml(a.climbName)+"</b>");
-    if(a.grade) meta.push("felt "+a.grade);
+    if(a.grade) meta.push("felt "+escapeHtml(a.grade));
     if(a.effort) meta.push("Effort "+a.effort);
-    if(a.reason) meta.push(a.reason);
+    if(a.reason) meta.push(escapeHtml(a.reason));
     if(a.note) meta.push("“"+escapeHtml(a.note)+"”");
     var metaHtml = meta.length ? '<div class="attempt-meta">'+meta.join(" · ")+'</div>' : "";
     var rowCls = "attempt-row"+(editable?" attempt-row-clickable":"");
-    var rowAttrs = editable ? ' data-attempt-id="'+a.id+'" role="button" tabindex="0"' : "";
+    var rowAttrs = editable ? ' data-attempt-id="'+escapeHtml(a.id)+'" role="button" tabindex="0"' : "";
     return '<li class="attempt-row-wrap">'+
       '<div class="'+rowCls+'"'+rowAttrs+'>'+
         '<span class="dot '+a.result+'"></span>'+
         '<span class="r-name">'+a.result+'</span>'+
-        '<span class="r-xp">+'+a.xp+' XP</span>'+
+        '<span class="r-xp">+'+escapeHtml(a.xp)+' XP</span>'+
         '<span class="r-time">'+relTime(a.ts)+'</span>'+
       '</div>'+metaHtml+
     '</li>';
@@ -6839,7 +6886,7 @@
         var counts = { flash:0, send:0, fall:0 };
         var xpEarned = 0;
         s.attempts.forEach(function(a){ counts[a.result]++; xpEarned += a.xp; });
-        return '<button type="button" class="session-card" data-id="'+s.id+'">'+
+        return '<button type="button" class="session-card" data-id="'+escapeHtml(s.id)+'">'+
           '<span class="sc-date"><span class="d1">'+d1+'</span><br><span class="d2">'+d2+'</span>'+(s.location?'<span class="sc-location">'+escapeHtml(s.location)+'</span>':'')+'</span>'+
           '<span class="sc-counts"><span><i class="dot flash"></i>'+counts.flash+'</span><span><i class="dot send"></i>'+counts.send+'</span><span><i class="dot fall"></i>'+counts.fall+'</span></span>'+
           '<span class="sc-xp">+'+xpEarned+' XP</span>'+
@@ -6972,12 +7019,12 @@
     var mediaBlock = container.closest("[data-media-block]");
     if(mediaBlock) mediaBlock.hidden = !items.length && !canEdit;
     container.innerHTML = items.map(function(p){
-      var isVideo = !!(p.type && p.type.indexOf("video/")===0);
+      var isVideo = !!(typeof p.type==="string" && p.type.indexOf("video/")===0), url = escapeHtml(safeMediaUrl(p));
       var mediaHtml = isVideo
-        ? '<video src="'+p.url+'" muted playsinline preload="metadata"></video><span class="photo-play" aria-hidden="true">▶</span>'
-        : '<img src="'+p.url+'" alt="Climb media" loading="lazy">';
-      return '<div class="photo-thumb" data-url="'+p.url+'" data-video="'+isVideo+'">'+mediaHtml+
-        (canEdit ? '<button type="button" class="photo-remove" data-id="'+p.id+'" aria-label="Remove">×</button>' : '')+
+        ? '<video src="'+url+'" muted playsinline preload="metadata"></video><span class="photo-play" aria-hidden="true">▶</span>'
+        : '<img src="'+url+'" alt="Climb media" loading="lazy">';
+      return '<div class="photo-thumb" data-url="'+url+'" data-video="'+isVideo+'">'+mediaHtml+
+        (canEdit ? '<button type="button" class="photo-remove" data-id="'+escapeHtml(p.id)+'" aria-label="Remove">×</button>' : '')+
       '</div>';
     }).join("");
     container.querySelectorAll(".photo-thumb").forEach(function(thumb){
@@ -7026,6 +7073,7 @@
   }
   function openLightbox(url, isVideo){
     var content = document.getElementById("lightboxContent");
+    url = escapeHtml(url);
     content.innerHTML = isVideo
       ? '<video src="'+url+'" controls autoplay playsinline></video>'
       : '<img src="'+url+'" alt="Climb media">';

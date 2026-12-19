@@ -59,6 +59,17 @@ copy-text fallback). Read-only: never changes the save. CSV cells starting with 
 .ics text is escaped and lines folded at 75. Tests: "Export:" in `dev/tests.html` via `window.__cruxExport`.
 Not built (need a native app or paid API): Apple Health, Health Connect, Strava/Garmin APIs.
 
+## Privacy and safety (2026-12-18)
+
+Crux must never collect or send anyone's data. Keep it that way:
+- **No analytics, trackers, ads, cookies, servers or outside fetches.** Saves stay in the person's browser. The only outside
+  request is Google Fonts (IP + browser only); self-hosting the fonts is a pending option.
+- **Anything from a save or a backup is untrusted** (a backup can come from anyone). `sanitizeImported()` in `normalizeState()`
+  makes ids plain tokens and numbers numbers; it never touches real data the app wrote. Every saved string that goes into
+  `innerHTML` goes through `escapeHtml()` (escapes `& < > " '`). Prefer `textContent`.
+- **Photos and videos load only via `safeMediaUrl()`** (`/_blob/`, `blob:`, `data:` pictures), never another site.
+- **Tests:** "Import safety:" in `dev/tests.html`.
+
 ## The installable app (built 2026-10-06)
 
 Besides the Artifact, Crux can be hosted as plain files and installed to a phone's home screen (full screen, its
