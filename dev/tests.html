@@ -2154,6 +2154,19 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(qa("#outfitPickerGrid .picker-group-note").length===1, "notes: "+qa("#outfitPickerGrid .picker-group-note").length);
     expect(q('#outfitPickerGrid [data-outfit-item="tee-red"]').classList.contains("selected"), "the kept shirt isn't shown as picked");
   });
+  test("Desert (id sandstone): all 43 painted frames are on disk, the name is Desert, the shirt is never drawn and shorts skip three climb frames", async function(){
+    await boot(clone(TEMPLATE));
+    var O = W.__cruxOutfit, all = { headband:"headlamp-red", chalkbag:"teal", shoes:"blue", shirt:"tee-red", shorts:"shorts-navy" }, missing = [];
+    for(var f of NOPACK_FRAMES){ // the same 43 names
+      var r = await fetch("../assets/mascot/climber/variants/sandstone/"+f+".png", { method:"HEAD", cache:"no-store" });
+      if(!r.ok) missing.push(f);
+    }
+    expect(!missing.length, "missing files: "+missing.join(", "));
+    expect(O.variants.sandstone.name==="Desert" && O.variants.sandstone.midFrames===true, "row: "+JSON.stringify(O.variants.sandstone));
+    var slots = function(src){ return O.layersFor(O.variantFrame(src, "sandstone"), all, 40, 0).map(function(l){ return l.slot; }).join(); };
+    expect(slots(O.idle[0])==="shoes,chalkbag,shorts,headband", "idle layers: "+slots(O.idle[0]));
+    ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"].forEach(function(k){ expect(O.variants.sandstone.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k); });
+  });
   test("Customize: Climber | Room tabs, a live preview, Shuffle and Reset, swatch colours and names, 44px targets", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 40;
     await boot(s); await openCustomize();
@@ -5218,6 +5231,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(W.__cruxClimb.midOn()===false, "mid frames must be off with shorts on nopack");
   });
 
+  test("Home climb: the Desert climber plays its own in-between frames", async function(){
+    await climbBoot(function(s){ s.character.variant = "sandstone"; s.settings.devLevel = 10; });
+    expect(W.__cruxClimb.midOn()===true, "mid frames should be on for Desert with no outfit");
+    await climbOn(); W.__cruxClimb.preview(1, 1, 0.5);
+    expect(/variants\/sandstone\/climb\/climb-mid-reach-left-v2\.png$/.test(dev_frameName()), "left mid frame: "+dev_frameName());
+    W.__cruxClimb.end(); await wait(100);
+  });
+
   test("Home climb: the in-between frames are real runtime assets (640x960 RGBA, in the preload list) and the chalk rest uses the chalk frame", async function(){
     await climbBoot();
     var C = W.__cruxClimb;
@@ -5721,7 +5742,8 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(P.to(c[1])===true && P.state() && P.state().kind==="hang", tag+": couldn't hang"); await wait(350);
       var file = fileOf(stageSrc()); expect(new RegExp((c[3]==="default" ? "default" : "variants/"+c[3])+"/climb/climb-hang-two\\.png$").test(file), tag+": frame "+file);
       var layers = qa("#characterBody img.outfit-layer").filter(function(l){ return !l.hidden; });
-      expect(layers.length===(c[2] ? Object.keys(c[2]).length : 0), tag+": expected "+(c[2] ? Object.keys(c[2]).length : 0)+" outfit layers, got "+layers.length);
+      var wantN = c[2] ? Object.keys(c[2]).length - (c[3]==="sandstone" ? 2 : 0) : 0; // Desert draws no shirt, and no shorts on this frame
+      expect(layers.length===wantN, tag+": expected "+wantN+" outfit layers, got "+layers.length);
       expect(layers.every(function(l){ return /\/climb\/climb-hang-two$/.test(layerKey(l)); }), tag+": a layer isn't on the hang frame: "+layers.map(layerKey).join(" "));
       if(layers.length) expect(layers[0].previousElementSibling.id==="characterStage", tag+": layers aren't right after the sprite");
       // every layer picture really loads (640x960)
@@ -5750,12 +5772,12 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(outside <= (strict.indexOf(art)>-1 ? 160 : 700), art+": "+outside+" px are more opaque than the body underneath it");
       if(strict.indexOf(art)>-1) expect(magenta===0, art+": magenta px");
     }
-    // the colour variants: same canvas and silhouette as the default, a different colour on the head
+    // the colour variants: same canvas and silhouette as the default (Desert is painted, not recoloured, so only its canvas must match), a different colour on the head
     for(var v of ["slate", "sandstone", "moss"]){
       var V = await px(A+"mascot/climber/variants/"+v+"/climb/climb-hang-two.png"), bad = 0, diff = 0, cnt = 0;
       expect(V.w===640 && V.h===960, v+": "+V.w+"x"+V.h);
       for(var j=0;j<n;j++){ if(Math.abs(V.d[j*4+3]-base.d[j*4+3])>64) bad++; var yy = (j/640)|0, xx = j%640; if(base.d[j*4+3]>200 && yy>130 && yy<300 && xx>200 && xx<280){ cnt++; if(Math.abs(V.d[j*4]-base.d[j*4])+Math.abs(V.d[j*4+2]-base.d[j*4+2])>60) diff++; } }
-      expect(bad===0, v+": the silhouette differs from the default in "+bad+" px");
+      if(v!=="sandstone") expect(bad===0, v+": the silhouette differs from the default in "+bad+" px");
       expect(cnt>0 && diff/cnt>0.6, v+": the head isn't recoloured ("+diff+"/"+cnt+")");
     }
   });

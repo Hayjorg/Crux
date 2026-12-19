@@ -143,6 +143,10 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
 - **v3 recolour method:** OKLab frequency separation on the default frames (hue/chroma remapped on the low-frequency layer, the
   luminance detail kept), so shading, line art and texture survive. Source in `dev/outfit/out/variants3_assets/`; `dev/build-site.ps1`
   picks up `variants/**` recursively, so `face/` ships too.
+- **Desert (id `sandstone`, 2026-12-19):** a painted set that replaced the sandstone recolour; the id is kept so old saves get the new look. 43 frames
+  (the same names as nopack, incl. `climb-mid-reach-{left,right}-v2`, `midFrames:true`), full-colour RGBA. Masters: `art-source/generated/sandstone/frames/`;
+  `land-01`, `rest-day`, `summit-flag-2`, `move-wave-2` and `climb-chalk-up` were moved as whole pictures (no repainting) to line up with the default frames.
+  `outfitSkip`: no shirt at all; no shorts on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`.
 - **Unlocks** are derived from `state.level` (`CLIMBER_VARIANTS[id].unlock`), never stored; a saved-but-locked choice draws as default.
 - **Blob ids** for the variant art go in `CLIMBER_VARIANT_BLOB` ("<id>/<folder>/<name>"); empty until Claude uploads them (rule 2).
   `night` exists in dev/outfit but is off-model and held back.

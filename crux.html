@@ -3372,7 +3372,11 @@
                    // made with dev/shorts-mask/make-nopack.ps1. Before this they were skipped and showed the dark default shorts.
                    outfitOwn:{ shorts:["climb/climb-reach-left", "climb/climb-pull"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
-    "sandstone": { name:"Sandstone", unlock:{ level:10 } },
+    // "Desert" (2026-12-19): a painted set that replaced the sandstone recolour; the id stays, so saves that picked Sandstone get it.
+    // His body is drawn a little differently, so the shared shirt leaves ragged tan collar/sleeve strips on every frame and the
+    // shorts leave tan patches in three climbing frames. Review sheets: art-source/generated/sandstone/review/.
+    "sandstone": { name:"Desert", unlock:{ level:10 }, midFrames:true,
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
   };
   var CLIMBER_VARIANT_ORDER = ["default", "nopack", "slate", "sandstone", "moss"];
@@ -9603,7 +9607,7 @@
     return k==="RL" ? w.cl_reach_l : k==="RR" ? w.cl_reach_r : k==="CH" ? w.cl_chalk : k==="M2" ? w.cl_mid_r2 : k==="M3" ? w.cl_mid_l2 :
       k==="J1" ? m.jump[0] : k==="J2" ? m.jump[1] : k==="J3" ? m.jump[2] : k==="L1" ? m.land[0] : k==="L2" ? m.land[1] : m.idle[0];
   }
-  function climbSrc(k){ return climberFrame(climbAddr(k)); } // the mid frames only draw on a variant with midFrames (default, nopack: climbMidOn), resolved to its own copy
+  function climbSrc(k){ return climberFrame(climbAddr(k)); } // the mid frames only draw on a variant with midFrames (default, nopack, sandstone: climbMidOn), resolved to its own copy
   function climbOutfitted(){ // any equipped, unlocked outfit piece (the in-between frames have no outfit art)
     var o = state.character && state.character.outfit; if(!o) return false;
     var vs = CLIMBER_VARIANTS[climberVariantId()].outfitSkip || {}; // a slot this variant never draws doesn't count
