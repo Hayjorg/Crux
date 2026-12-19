@@ -316,6 +316,54 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(JSON.stringify(saved().sessions)===JSON.stringify(JSON.parse(JSON.stringify(saved().sessions))) && saved().sessions.length===save.sessions.length, "export changed the save");
   });
 
+  test("Export: a session's .FIT workout file is valid (CRCs, records) and says climbing, its start and its length", async function(){
+    var save = oldFormatSave();
+    await boot(save);
+    var X = W.__cruxExport;
+    expect(X && X.fit, "no FIT export hook");
+    var se = save.sessions.filter(function(s){ return s.endedAt; })[0];
+    var b = X.fit(se);
+    expect(b instanceof W.Uint8Array || Object.prototype.toString.call(b)==="[object Uint8Array]", "FIT export isn't bytes");
+    expect(b[0]===14 && String.fromCharCode(b[8],b[9],b[10],b[11])===".FIT", "FIT header");
+    var dataLen = b[4]|(b[5]<<8)|(b[6]<<16)|(b[7]<<24);
+    expect(b.length===14+dataLen+2, "FIT data size "+dataLen+" doesn't match length "+b.length);
+    expect(X.fitCrc(b, 0, 12)===(b[12]|(b[13]<<8)), "FIT header CRC");
+    expect(X.fitCrc(b, 0, b.length)===0, "FIT file CRC");
+    // decode every record (little-endian, normal headers only)
+    var defs = {}, msgs = [], i = 14, end = 14+dataLen;
+    while(i<end){
+      var h = b[i++], local = h&15;
+      expect(!(h&0x80) && !(h&0x20), "unexpected record header "+h);
+      if(h&0x40){
+        var g = b[i+2]|(b[i+3]<<8), n = b[i+4], f = []; i += 5;
+        for(var k=0; k<n; k++){ f.push([b[i], b[i+1], b[i+2]]); i += 3; }
+        defs[local] = { g:g, f:f };
+      } else {
+        var d = defs[local];
+        expect(d, "data before definition");
+        var m = { g:d.g };
+        d.f.forEach(function(fd){ var v = 0; for(var q=fd[1]-1; q>=0; q--) v = v*256+b[i+q]; m[fd[0]] = fd[2]===7 ? null : v; i += fd[1]; });
+        msgs.push(m);
+      }
+    }
+    expect(i===end, "records overrun the data");
+    function one(g){ var l = msgs.filter(function(m){ return m.g===g; }); expect(l.length===1, "expected one message "+g+", got "+l.length); return l[0]; }
+    var fid = one(0), sess = one(18), lap = one(19), act = one(34);
+    var t0 = Math.floor(se.startedAt/1000)-631065600, t1 = Math.floor(se.endedAt/1000)-631065600;
+    expect(fid[0]===4, "file type isn't activity");
+    expect(sess[5]===31 && sess[6]===69 && lap[25]===31, "sport isn't rock climbing / bouldering");
+    expect(sess[2]===t0 && sess[253]===t1, "session start/end times");
+    expect(sess[7]===(t1-t0)*1000 && act[0]===(t1-t0)*1000, "session length");
+    expect(act[1]===1 && sess[26]===1, "session/lap counts");
+    expect(msgs.filter(function(m){ return m.g===20; }).length===2 && msgs.filter(function(m){ return m.g===21; }).length===2, "records and timer events");
+    var routeSe = JSON.parse(JSON.stringify(se)); routeSe.attempts.forEach(function(a){ a.gradeType = "route"; a.grade = "6a"; });
+    var rb = X.fit(routeSe); expect(X.fitCrc(rb, 0, rb.length)===0, "route FIT CRC");
+    X.fillFitPick();
+    var pick = W.document.getElementById("exportFitPick");
+    expect(pick.options.length===save.sessions.filter(function(s){ return s.endedAt; }).length, "session picker lists "+pick.options.length+" sessions");
+    expect(saved().sessions.length===save.sessions.length, "FIT export changed the save");
+  });
+
   test("Old-format and raw backups import, with details kept", async function(){
     var old = oldFormatSave();
     await boot(TEMPLATE);

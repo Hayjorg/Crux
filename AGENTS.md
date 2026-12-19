@@ -59,6 +59,13 @@ copy-text fallback). Read-only: never changes the save. CSV cells starting with 
 .ics text is escaped and lines folded at 75. Tests: "Export:" in `dev/tests.html` via `window.__cruxExport`.
 Not built (need a native app or paid API): Apple Health, Health Connect, Strava/Garmin APIs.
 
+**Workout (.FIT)** (2026-12-19): pick one finished session and get a FIT activity file to upload by hand to Strava or Garmin Connect.
+`buildFit(se)` writes it byte by byte (14-byte header, protocol 2.0, profile 21.40, little-endian, FIT CRC-16): file_id (activity,
+manufacturer 255 development), sport, timer start/stop events, two timestamp-only records, one lap, one session, activity. Sport rock climbing (31),
+sub-sport bouldering (69), or indoor climbing (68) when most graded climbs that session were routes. Start and length only: no heart rate,
+no per-climb splits. Binary, so there is no copy-text fallback (a toast says saving isn't available). Tests: "Export: a session's .FIT"
+via `window.__cruxExport.fit` / `fitCrc`. Uploads to Strava/Garmin themselves were not tried from here.
+
 ## Privacy and safety (2026-12-18)
 
 Crux must never collect or send anyone's data. Keep it that way:
