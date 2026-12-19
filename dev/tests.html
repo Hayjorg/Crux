@@ -1333,6 +1333,63 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!q('#sceneLayers [data-decor-id="beanbag"]'), "beanbag stayed after being switched off");
   });
 
+  // ---- decoration zones: holds on the climbing wall, hanging things on walls / beams, the rest on the floor ----
+  var ROOM_IDS = ["garage","homewall","local","club","dream"];
+  function inPoly(p, x, y){ // convex, either winding
+    var sign = 0;
+    for(var i=0;i<p.length;i++){ var a = p[i], b = p[(i+1)%p.length], c = (b[0]-a[0])*(y-a[1]) - (b[1]-a[1])*(x-a[0]); if(Math.abs(c)<0.5) continue; if(sign && (c>0)!==(sign>0)) return false; sign = c; }
+    return true;
+  }
+  async function zoneBoot(env, decor, pos){
+    var s = clone(TEMPLATE); s.settings.devPreviewGyms = true; s.character.selectedEnvironmentId = env; s.character.decorations = decor;
+    if(pos){ s.character.decorPositionsByEnv = {}; s.character.decorPositionsByEnv[env] = pos; }
+    await boot(s); await ackSafety(); await goHome(); await wait(400); return W.__cruxDecor;
+  }
+  function dragDecor(id, dx, dy){
+    var el = q('#sceneLayers [data-decor-id="'+id+'"]'), r = el.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
+    var mk = function(t, x, y){ return new W.PointerEvent(t, { bubbles:true, cancelable:true, pointerId:3, pointerType:"mouse", isPrimary:true, button:0, clientX:x, clientY:y }); };
+    el.setPointerCapture = function(){};
+    el.dispatchEvent(mk("pointerdown", x, y)); var lit = !!D.getElementById("decorZones");
+    if(dx || dy) el.dispatchEvent(mk("pointermove", x+dx, y+dy));
+    el.dispatchEvent(mk("pointerup", x+dx, y+dy)); return lit;
+  }
+  test("Rooms: every climbing hold stays on the climbing wall, and every other piece on a place that suits it, in all five rooms", async function(){
+    var D2 = await zoneBoot("garage", ["holdred"]), v = D2.visible(), bad = [], spots = [[0,0],[95,5],[50,50],[5,95],[90,95]];
+    ROOM_IDS.forEach(function(env){ D2.list().forEach(function(a){ spots.forEach(function(p){
+      var s = D2.snap(a, env, p[0], p[1], v), h = a.w*D2.ratio(a)/1.25, z = D2.zones(a, env), kind = z[0].kind;
+      var ax = s.x+a.w/2, ay = kind==="floor" ? s.y+h : a.id==="rings" ? s.y : s.y+h/2;
+      if(!z.some(function(o){ return inPoly(o.poly, ax, ay); })) bad.push(env+"/"+a.id+" from "+p+" -> "+ax.toFixed(0)+","+ay.toFixed(0));
+      if(/^(hold|jug|slotted|foothold)/.test(a.id) && kind!=="board") bad.push(a.id+" isn't a wall piece");
+    }); }); });
+    expect(!bad.length, bad.length+" off their place: "+bad.slice(0,6).join(" | "));
+    var hb = D2.list().filter(function(a){ return a.id==="hangboard"; })[0];
+    expect(D2.zones(hb, "club").every(function(z){ return z.kind==="wall" || z.kind==="beam"; }), "a hangboard may go somewhere other than a wall or a beam");
+  });
+  test("Rooms: a hold dragged at the floor stops on the climbing wall, and an old layout with a hold on the floor shows it on the wall", async function(){
+    var old = { holdred:{ x:60, y:90 } }, D2 = await zoneBoot("homewall", ["holdred","gearbag"], old), a = D2.list().filter(function(x){ return x.id==="holdred"; })[0];
+    var on = function(){ var el = q('#sceneLayers [data-decor-id="holdred"]'), x = parseFloat(el.style.left), y = parseFloat(el.style.top); return inPoly(D2.rooms.homewall.board[0], x+a.w/2, y+a.w*D2.ratio(a)/2.5); };
+    expect(on(), "the old layout's hold isn't on the wall");
+    expect(JSON.stringify(saved().character.decorPositionsByEnv.homewall.holdred)===JSON.stringify(old.holdred), "showing it rewrote the saved layout");
+    expect(/matrix/.test(q('#sceneLayers [data-decor-id="holdred"]').style.transform), "the hold doesn't lie in the wall's plane");
+    await click("arrangeToggleBtn", 300);
+    expect(dragDecor("holdred", 200, 300), "the places it can go didn't light up");
+    expect(!D.getElementById("decorZones"), "the lit places stayed after letting go");
+    expect(on(), "a drag took the hold off the wall");
+    await click("arrangeToggleBtn", 300);
+  });
+  test("Rooms: a tap in Arrange turns a floor piece, it survives a drag and a reload, and a hold doesn't turn", async function(){
+    await zoneBoot("garage", ["holdred","gearbag"]); await click("arrangeToggleBtn", 300);
+    dragDecor("gearbag", 0, 0);
+    expect(q('#sceneLayers [data-decor-id="gearbag"]').style.transform==="scaleX(-1)", "the bag didn't turn");
+    dragDecor("gearbag", -30, 10); dragDecor("holdred", 0, 0);
+    var p = saved().character.decorPositionsByEnv.garage;
+    expect(p.gearbag.flip===true, "the turn was lost in a drag"); expect(!p.holdred, "tapping a hold saved something");
+    await boot(saved()); await wait(300);
+    expect(q('#sceneLayers [data-decor-id="gearbag"]').style.transform==="scaleX(-1)", "the turn was lost in a reload");
+    dragDecor("gearbag", 0, 0); // not arranging: nothing may change
+    expect(saved().character.decorPositionsByEnv.garage.gearbag.flip===true, "a tap outside Arrange turned it");
+  });
+
   test("Rooms: without the preview, gyms unlock by level and their decorations stay hidden", async function(){
     var s = clone(TEMPLATE); delete s.settings.devPreviewGyms; s.character.decorations = ["beanbag","holdred"];
     await boot(s); await openCustomize();
@@ -5044,7 +5101,7 @@ and the project rules. It runs on its own private copy of the data, never your r
       var P = W.__cruxPerch;
       P.to("wallshelf"); await wait(300);
       var before = $("characterWander").style.transform;
-      frame.style.width = "330px"; await wait(500);
+      frame.style.width = "300px"; await wait(500);
       var t = P.targets("homewall", P.sceneBox()).filter(function(x){ return x.id==="wallshelf"; })[0], want = P.resolve(t);
       var m = /translate\(\s*(-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec($("characterWander").style.transform);
       expect(m, "no transform: "+$("characterWander").style.transform);
@@ -5970,13 +6027,14 @@ and the project rules. It runs on its own private copy of the data, never your r
       var mid = C.state().idx; expect(mid>=1 && mid<hi.j, "not on the way yet: "+mid);
       tapScene(lo.x, lo.y); await wait(60);
       expect(C.state().goal && C.state().goal.id===lo.id, "the second tap didn't re-aim: "+JSON.stringify(C.state().goal));
-      await until(function(){ var s = C.state(); return s && s.idx===lo.j && !s.busy && s.desired===lo.j; }, 9000, "the re-aimed climb");
+      await until(function(){ var s = C.state(); return s && !s.goal && !s.pend && !s.busy && s.desired===s.idx && fistDist(C, lo.t)<6; }, 9000, "the re-aimed climb");
       expect(C.state().mode!=="fall" && C.pending()<=1, "state after re-aim");
       // a press (drag) cancels it: wait for a gap between two moves, press, and he stops where he is
-      tapScene(hi.x, hi.y); await until(function(){ var s = C.state(); return s && s.idx>lo.j && !s.busy; }, 5000, "a gap between moves");
+      var low = C.state().idx; // re-planning the route renumbers its stances: go by where his fist is, not by the number from before
+      tapScene(hi.x, hi.y); await until(function(){ var s = C.state(); return s && s.idx>low && !s.busy; }, 5000, "a gap between moves");
       var c = climbStageCenter(), at = C.state().idx; ptr("pointerdown", "mouse", c.x, c.y, 9); await wait(20);
       expect(C.state().desired===at && !C.state().goal && C.state().dragging, "a press didn't cancel the climb: "+JSON.stringify(C.state()));
-      await wait(900); expect(C.state().idx<=at+1 && C.state().idx<hi.j, "he kept climbing under the finger: "+C.state().idx+" from "+at);
+      await wait(900); expect(C.state().idx<=at+1 && fistDist(C, hi.t)>20, "he kept climbing under the finger: "+C.state().idx+" from "+at);
       ptr("pointerup", "mouse", c.x, c.y, 9); await wait(300);
       // a tap on the board's holds is ignored while he is mid-mount or falling (no goal): fall, then nothing to aim
       // leaving Home mid-chain ends it at once, nothing left running
