@@ -59,6 +59,23 @@ copy-text fallback). Read-only: never changes the save. CSV cells starting with 
 .ics text is escaped and lines folded at 75. Tests: "Export:" in `dev/tests.html` via `window.__cruxExport`.
 Not built (need a native app or paid API): Apple Health, Health Connect, Strava/Garmin APIs.
 
+**Workout (.FIT)** (2026-12-19): pick one finished session and get a FIT activity file to upload by hand to Strava or Garmin Connect.
+`buildFit(se)` writes it byte by byte (14-byte header, protocol 2.0, profile 21.40, little-endian, FIT CRC-16): file_id (activity,
+manufacturer 255 development), sport, timer start/stop events, two timestamp-only records, one lap, one session, activity. Sport rock climbing (31),
+sub-sport bouldering (69), or indoor climbing (68) when most graded climbs that session were routes. Start and length only: no heart rate,
+no per-climb splits. Binary, so there is no copy-text fallback (a toast says saving isn't available). Tests: "Export: a session's .FIT"
+via `window.__cruxExport.fit` / `fitCrc`. Uploads to Strava/Garmin themselves were not tried from here.
+
+**Heart rate** (2026-12-19): a Bluetooth LE heart rate sensor (standard Heart Rate Service 0x180D: chest straps, arm bands, Powerbeats Pro 2
+as "Powerbeats HR") connects through Web Bluetooth. Chrome/Edge on Android, Windows, Mac, ChromeOS only; no iPhone/iPad browser has it, so Settings
+explains that and hides the controls. Settings -> Heart rate: switch `settings.hrShow` (default off) shows a heart pill (`#hrPill`) in the session top
+bar; tapping it opens the browser's device list (`requestDevice` needs a tap). Readings stay on the device: `session.hr = { samples:[[seconds since
+start, bpm]], avg, max }`, one sample per 5 s at most, 25..250 bpm, at most 5000; saved every 60 s and on finish. Optional field: `normHr()` cleans it
+in both `normalizeState()` and `sanitizeImported()` (junk dropped, avg/max recomputed). Shown on the end summary (`#endHr`) and history detail
+(`#detailHr`). `buildFit` writes record messages with heart_rate (field 3) and session/lap avg/max HR. A dropped sensor is retried 5 times, then
+"Reconnect". Tests: "Heart rate:" in `dev/tests.html` with a fake Bluetooth through `window.__cruxHrEnv` (false = no Bluetooth; read only under
+`__cruxTest`). Not tried with real hardware from here.
+
 ## Privacy and safety (2026-12-18)
 
 Crux must never collect or send anyone's data. Keep it that way:
@@ -137,7 +154,8 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
   - `midFrames:true` (default and nopack): Home climb's in-between frames play for this variant (`climbMidOn`), resolved to its own copy.
   - `outfitSkip:{ slot: [frame keys] | true }`, checked in `outfitLayersFor`: nopack never draws the **shirt** (its masks were cut where the pack
     covers the back and straps, so cream tee strips show on every frame) and skips **shorts** on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`
-    (brown patch where the pack hung). A worn shirt stays in the save; Customize > Shirt shows "Not shown on No backpack" (the pick stays selected); a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
+    (brown patch where the pack hung). On `climb-reach-left` and `climb-pull` nopack uses its own shorts layers (`outfitOwn`, files in
+    `assets/outfit/shorts/nopack/climb/`, made by `dev/shorts-mask/make-nopack.ps1`; blob ids `shorts/nopack/climb/*` empty until uploaded). A worn shirt stays in the save; Customize > Shirt shows "Not shown on No backpack" (the pick stays selected); a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
     Review sheets: `art-source/generated/no-pack/review/outfits-*.png`. Tests: "No backpack:" and "Home climb: the no-backpack climber ...".
 
 ## Customize sheet layout (2026-12-19, owner-approved: less scrolling, fewer choices on screen)
@@ -202,8 +220,12 @@ Same neutral-grey delta-layer + `tint:{color}` method as the hats above (`OUTFIT
 - **New slots `shirt` and `shorts`** (`state.character.outfit` gains both, old saves/backups -> `null` in `normalizeState()`). `OUTFIT_SLOTS` draw order is
   shoes, chalkbag, shirt, shorts, headband. A layer REPLACES the cream tee / dark shorts by alpha-over (masks come from the default frames; variant frames
   have the same alpha, so it works on variants too). Picker order is `OUTFIT_PICKER_ORDER`.
-- **Skips:** shirt skips `move/move-chalk-clap-1..3` (dust patches); shorts skips `rest/rest-day` and `climb/climb-reach-left`, `climb/climb-pull`
-  (mask misses the far leg's shorts, looked two-tone). Skipped frames show the original art and the file is not shipped.
+- **Skips:** shirt skips `move/move-chalk-clap-1..3` (dust patches); shorts skips `rest/rest-day`. Skipped frames show the original art and the file is not shipped.
+- **Shorts `climb-reach-left` / `climb-pull` (remade 2026-12-19 on the Windows PC):** the old masks missed the far leg, so those two frames were skipped and the
+  climber's shorts went back to dark mid-climb. New masks come from a PowerShell + C# pixel tool (no Python): shorts colour learned from the other
+  shorts layers, limited to a hand-drawn region per frame, chalk bag / belt / backpack / skin excluded by colour, luminance mapped to grey with the
+  same curve as the existing layers. Rebuild with `dev/shorts-mask/make.ps1` (writes to `dev/shorts-mask/out/`, git-ignored there).
+  No backpack (`nopack`) still skips these two, because the masks come from the default frames where the pack hides part of the shorts.
 - **Art** in `assets/outfit/{bucket,headlamp,beret,shirt,shorts}/` (web copies from `dev/outfit/out/{hats_more,shirt_shorts}_assets`); `build-site.ps1` covers `assets/outfit/**`.
 - **Blob ids** for all five folders are empty in `OUTFIT_BLOB` until Claude uploads them (rule 2).
 
@@ -708,3 +730,26 @@ It runs about 40 checks in roughly 2 minutes:
   the existing `.btn`, `.chip`, `.link-btn` and `.composer` styles, and plain-English UI copy.
 - **Report back plainly:** what changed, how to try it, what you tested, and anything you skipped
   or weren't sure about.
+
+## Gemini CLI (second opinions, 2026-12-19)
+
+The Gemini CLI (`gemini`, installed globally with npm) is on the Windows PC. It runs on a free
+Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
+
+- **Never commit the key.** It lives only in the Windows user env var (or a local `.env`, which
+  `.gitignore` excludes). Don't print it in logs or replies.
+- **Free tier only.** The key's Google Cloud project has no billing account. Free-tier prompts may
+  be used by Google to improve its products, so don't send private code or personal data you
+  wouldn't want shared. Gemini image generation needs paid billing, so it is not used for assets;
+  art stays with the existing art tools.
+- **When to use it:** a second look at a UI screenshot or art asset, or a second opinion on a
+  tricky state or architecture bug. Claude stays the one that edits the code; treat Gemini's answer
+  as advice to check, not as instructions.
+- **How:** headless, one prompt per call, from PowerShell. Call `gemini.cmd` (script execution is
+  off on this PC, so plain `gemini` hits the blocked `.ps1` shim) and pass `--skip-trust` for headless runs.
+  `~/.gemini/settings.json` must have auth `selectedType` set to `gemini-api-key` (the Google login is
+  blocked for personal accounts).
+  - `gemini.cmd --skip-trust -p "Reply with OK if you can read this"` to check it works.
+  - `gemini.cmd --skip-trust -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
+    `@path` form attaches a file from the current folder).
+  - Keep prompts short, and send only the files the question needs.

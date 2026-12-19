@@ -383,6 +383,159 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(locked.kdf.salt!==JSON.parse(await L.lock(plain, "pass-1234")).kdf.salt, "salt isn't random");
   });
 
+  test("Export: a session's .FIT workout file is valid (CRCs, records) and says climbing, its start and its length", async function(){
+    var save = oldFormatSave();
+    await boot(save);
+    var X = W.__cruxExport;
+    expect(X && X.fit, "no FIT export hook");
+    var se = save.sessions.filter(function(s){ return s.endedAt; })[0];
+    var b = X.fit(se);
+    expect(b instanceof W.Uint8Array || Object.prototype.toString.call(b)==="[object Uint8Array]", "FIT export isn't bytes");
+    expect(b[0]===14 && String.fromCharCode(b[8],b[9],b[10],b[11])===".FIT", "FIT header");
+    var dataLen = b[4]|(b[5]<<8)|(b[6]<<16)|(b[7]<<24);
+    expect(b.length===14+dataLen+2, "FIT data size "+dataLen+" doesn't match length "+b.length);
+    expect(X.fitCrc(b, 0, 12)===(b[12]|(b[13]<<8)), "FIT header CRC");
+    expect(X.fitCrc(b, 0, b.length)===0, "FIT file CRC");
+    // decode every record (little-endian, normal headers only)
+    var defs = {}, msgs = [], i = 14, end = 14+dataLen;
+    while(i<end){
+      var h = b[i++], local = h&15;
+      expect(!(h&0x80) && !(h&0x20), "unexpected record header "+h);
+      if(h&0x40){
+        var g = b[i+2]|(b[i+3]<<8), n = b[i+4], f = []; i += 5;
+        for(var k=0; k<n; k++){ f.push([b[i], b[i+1], b[i+2]]); i += 3; }
+        defs[local] = { g:g, f:f };
+      } else {
+        var d = defs[local];
+        expect(d, "data before definition");
+        var m = { g:d.g };
+        d.f.forEach(function(fd){ var v = 0; for(var q=fd[1]-1; q>=0; q--) v = v*256+b[i+q]; m[fd[0]] = fd[2]===7 ? null : v; i += fd[1]; });
+        msgs.push(m);
+      }
+    }
+    expect(i===end, "records overrun the data");
+    function one(g){ var l = msgs.filter(function(m){ return m.g===g; }); expect(l.length===1, "expected one message "+g+", got "+l.length); return l[0]; }
+    var fid = one(0), sess = one(18), lap = one(19), act = one(34);
+    var t0 = Math.floor(se.startedAt/1000)-631065600, t1 = Math.floor(se.endedAt/1000)-631065600;
+    expect(fid[0]===4, "file type isn't activity");
+    expect(sess[5]===31 && sess[6]===69 && lap[25]===31, "sport isn't rock climbing / bouldering");
+    expect(sess[2]===t0 && sess[253]===t1, "session start/end times");
+    expect(sess[7]===(t1-t0)*1000 && act[0]===(t1-t0)*1000, "session length");
+    expect(act[1]===1 && sess[26]===1, "session/lap counts");
+    expect(msgs.filter(function(m){ return m.g===20; }).length===2 && msgs.filter(function(m){ return m.g===21; }).length===2, "records and timer events");
+    var routeSe = JSON.parse(JSON.stringify(se)); routeSe.attempts.forEach(function(a){ a.gradeType = "route"; a.grade = "6a"; });
+    var rb = X.fit(routeSe); expect(X.fitCrc(rb, 0, rb.length)===0, "route FIT CRC");
+    X.fillFitPick();
+    var pick = W.document.getElementById("exportFitPick");
+    expect(pick.options.length===save.sessions.filter(function(s){ return s.endedAt; }).length, "session picker lists "+pick.options.length+" sessions");
+    expect(saved().sessions.length===save.sessions.length, "FIT export changed the save");
+  });
+
+  // ---- heart rate tests ----
+  // A stand-in for navigator.bluetooth: one sensor whose readings the test pushes with emit(bytes).
+  function fakeHrBluetooth(name){
+    var listeners = [], disc = [], dev = { name:name||"Powerbeats HR", gatt:null, addEventListener:function(t, f){ if(t==="gattserverdisconnected") disc.push(f); }, removeEventListener:function(){} };
+    var chr = { addEventListener:function(t, f){ listeners.push(f); }, startNotifications:function(){ return Promise.resolve(chr); } };
+    dev.gatt = { connected:false, connect:function(){ dev.gatt.connected = true; return Promise.resolve({ getPrimaryService:function(sv){ return Promise.resolve({ getCharacteristic:function(c){ return Promise.resolve(chr); } }); } }); },
+      disconnect:function(){ dev.gatt.connected = false; } };
+    var bt = { asked:null, requestDevice:function(opts){ bt.asked = opts; return Promise.resolve(dev); } };
+    bt.emit = function(bytes){ var dv = new DataView(new Uint8Array(bytes).buffer); listeners.forEach(function(f){ f({ target:{ value:dv } }); }); };
+    bt.drop = function(){ dev.gatt.connected = false; disc.forEach(function(f){ f(); }); };
+    return bt;
+  }
+
+  test("Heart rate: a Bluetooth sensor connects from the session, readings go into the session every 5 s, the summary and .FIT show them", async function(){
+    var save = oldFormatSave();
+    await boot(save);
+    var bt = fakeHrBluetooth(); W.__cruxHrEnv = bt;
+    var H = W.__cruxHr;
+    expect(H, "no heart rate hook");
+    // parsing: uint8 and uint16 formats, and a zero (not on skin yet)
+    expect(H.parse(new DataView(new Uint8Array([0, 72]).buffer))===72, "uint8 reading");
+    expect(H.parse(new DataView(new Uint8Array([1, 0x2C, 0x01]).buffer))===300, "uint16 reading");
+    expect(H.parse(new DataView(new Uint8Array([0]).buffer))===0, "short packet");
+    await startOrResume();
+    expect($("hrPill").hidden, "heart button shows before it's turned on in Settings");
+    await goHome(); await click("openSettingsBtn");
+    expect(!$("hrControls").hidden, "Settings hides heart rate controls although Bluetooth is there");
+    await click(q('.switch[data-setting="hrShow"]'));
+    await click("closeSettingsBtn");
+    expect(saved().settings.hrShow===true, "hrShow wasn't saved");
+    await startOrResume();
+    expect(!$("hrPill").hidden && $("hrPillText").textContent==="Connect", "heart button: "+$("hrPillText").textContent);
+    await click("hrPill", 200);
+    expect(bt.asked && JSON.stringify(bt.asked.filters)==='[{"services":["heart_rate"]}]', "asked for the wrong devices: "+JSON.stringify(bt.asked));
+    expect(H.state.status==="on", "status after connecting: "+H.state.status);
+    bt.emit([0, 0]); await wait(50);
+    expect($("hrPillText").textContent==="--", "a zero reading showed as "+$("hrPillText").textContent);
+    bt.emit([0, 131]); await wait(50);
+    expect($("hrPillText").textContent==="131", "live reading shows "+$("hrPillText").textContent);
+    // sampling with fixed clocks: one sample per 5 s at most
+    var start = active().startedAt;
+    H.record(120, start+1000); H.record(125, start+3000); H.record(140, start+7000); H.record(10, start+20000); H.record(160, start+20000);
+    await click("finishSessionBtn", 400);
+    var done = saved().sessions.filter(function(x){ return x.hr; });
+    expect(done.length===1, "sessions with heart rate: "+done.length);
+    var h = done[0].hr, samples = h.samples.slice(-2);
+    expect(h.samples.length===3 && h.samples[0][0]<5 && JSON.stringify(samples)==="[[7,140],[20,160]]", "samples: "+JSON.stringify(h.samples));
+    expect(h.max===160 && h.avg===Math.round(h.samples.reduce(function(a, p){ return a+p[1]; }, 0)/h.samples.length), "avg/max: "+h.avg+"/"+h.max);
+    expect(!$("endHr").hidden && $("endHr").textContent.indexOf("max 160")>=0, "summary: "+$("endHr").textContent);
+    // .FIT: heart rate records and session/lap average and max
+    var fitSe = clone(done[0]); fitSe.endedAt = fitSe.startedAt+60000; // the test session only lasted a moment
+    var X = W.__cruxExport, b = X.fit(fitSe);
+    expect(X.fitCrc(b, 0, b.length)===0, "FIT CRC with heart rate");
+    var defs = {}, msgs = [], i = 14, end = b.length-2;
+    while(i<end){
+      var hd = b[i++], local = hd&15;
+      if(hd&0x40){ var g = b[i+2]|(b[i+3]<<8), n = b[i+4], f = []; i += 5; for(var k=0; k<n; k++){ f.push([b[i], b[i+1], b[i+2]]); i += 3; } defs[local] = { g:g, f:f }; }
+      else { var d = defs[local], m = { g:d.g }; d.f.forEach(function(fd){ var v = 0; for(var qq=fd[1]-1; qq>=0; qq--) v = v*256+b[i+qq]; m[fd[0]] = fd[2]===7 ? null : v; i += fd[1]; }); msgs.push(m); }
+    }
+    var hrRecs = msgs.filter(function(m){ return m.g===20 && m[3]!==undefined; }).map(function(m){ return m[3]; });
+    expect(hrRecs.length===h.samples.filter(function(p){ return p[0]>0; }).length && hrRecs.indexOf(160)>=0, "FIT heart rate records: "+JSON.stringify(hrRecs));
+    var sess = msgs.filter(function(m){ return m.g===18; })[0], lap = msgs.filter(function(m){ return m.g===19; })[0];
+    expect(sess[16]===h.avg && sess[17]===h.max && lap[15]===h.avg && lap[16]===h.max, "FIT avg/max heart rate");
+    var times = msgs.filter(function(m){ return m.g===20; }).map(function(m){ return m[253]; });
+    expect(times.every(function(t, j){ return j===0 || t>=times[j-1]; }), "FIT records out of time order");
+    // the history detail shows it too
+    await click("endSummaryDoneBtn", 200);
+    expect(saved().sessions.length===save.sessions.length+1, "a session was lost");
+    // drops reconnect, then give up after a while without throwing
+    bt.drop(); await wait(50);
+    expect(["on","reconnecting"].indexOf(H.state.status)>=0, "after a drop: "+H.state.status);
+    H.disconnect(true);
+    expect(H.state.status==="off", "disconnect");
+  });
+
+  test("Heart rate: backups keep clean readings, drop junk, and old sessions are untouched", async function(){
+    var save = oldFormatSave();
+    save.sessions[0].hr = { samples:[[0,"<img src=x>"],[5,90],[3,100],[10,300],"x",[20,110]], avg:"<b>", max:999 };
+    save.sessions[1].hr = "evil";
+    save.settings.hrShow = "yes";
+    await boot(TEMPLATE);
+    await importText(JSON.stringify(save));
+    var s = saved();
+    var h = s.sessions.find(function(x){ return x.id==="s4"; }).hr;
+    expect(h && JSON.stringify(h.samples)==="[[5,90],[20,110]]" && h.avg===100 && h.max===110, "cleaned hr: "+JSON.stringify(h));
+    expect(!("hr" in s.sessions.find(function(x){ return x.id==="s3"; })), "junk hr kept");
+    expect(s.settings.hrShow===false, "hrShow should be off unless true: "+s.settings.hrShow);
+    expect(allAttempts(s).length===allAttempts(save).length, "attempts changed on import");
+    await goHome(); await click(q('[data-id="s4"]'), 250);
+    expect(!$("detailHr").hidden && $("detailHr").textContent.indexOf("average 100")>=0, "history detail: "+$("detailHr").textContent);
+    await goHome(); await click(q('[data-id="s1"]'), 250);
+    expect($("detailHr").hidden, "a session without heart rate shows a heart rate line");
+  });
+
+  test("Heart rate: without Web Bluetooth, Settings says where it works and sessions show no heart button", async function(){
+    var save = oldFormatSave(); save.settings.hrShow = true;
+    await boot(save);
+    W.__cruxHrEnv = false;
+    await goHome(); await click("openSettingsBtn");
+    expect($("hrControls").hidden && /iPhone/.test($("hrHint").textContent), "unsupported hint: "+$("hrHint").textContent);
+    await click("closeSettingsBtn");
+    await startOrResume(); W.__cruxHr.render();
+    expect($("hrPill").hidden, "heart button shown without Bluetooth");
+  });
+
   test("Old-format and raw backups import, with details kept", async function(){
     var old = oldFormatSave();
     await boot(TEMPLATE);
@@ -1716,7 +1869,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   // ---- Accessories: bucket hats, headlamps, berets (headband slot) + the new shirt and shorts slots ----
-  var ACC_SKIP = { shirt:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"], shorts:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] };
+  var ACC_SKIP = { shirt:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"], shorts:["rest/rest-day"] }; // shorts reach-left/pull remade 2026-12-19 (far leg included)
   test("Accessories: every shirt/shorts/headlamp row has valid fields and its art for every frame except skip", async function(){
     await boot(clone(TEMPLATE));
     var O = W.__cruxOutfit, ids = Object.keys(O.items), want = { shirt:10, shorts:8, headlamp:6 };
@@ -1962,7 +2115,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var f = $("characterFace");
     if(!f.hidden) expect(artIs(f.getAttribute("src")||"", /mascot\/climber\/default\/face\//), "Home face overlay: "+f.getAttribute("src"));
   });
-  test("No backpack: the shirt is never drawn on it, shorts skip three back views, other layers stack; Customize says so", async function(){
+  test("No backpack: the shirt is never drawn on it, shorts skip three back views and use its own layers on two, other layers stack; Customize says so", async function(){
     await boot(clone(TEMPLATE));
     var O = W.__cruxOutfit, all = { headband:"headlamp-red", chalkbag:"teal", shoes:"blue", shirt:"tee-red", shorts:"shorts-navy" };
     var np = function(src){ return O.variantFrame(src, "nopack"); }, slots = function(L){ return L.map(function(l){ return l.slot; }).join(); };
@@ -1971,6 +2124,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(slots(O.layersFor(O.variantFrame(O.idle[0], "slate"), all, 40, 0))==="shoes,chalkbag,shirt,shorts,headband", "slate lost a layer");
     expect(O.variants.nopack.outfitSkip.shirt===true, "shirt skip");
     ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"].forEach(function(k){ expect(O.variants.nopack.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k+" on nopack"); });
+    // climb-reach-left and climb-pull: nopack draws shorts from its own layers (outfit/shorts/nopack/...), default keeps the shared ones
+    ["climb/climb-reach-left", "climb/climb-pull"].forEach(function(k){
+      var src = O.climbSrc[k], L = O.layersFor(np(src), all, 40, 0).filter(function(l){ return l.slot==="shorts"; });
+      expect(L.length===1 && /outfit\/shorts\/nopack\/climb\//.test(L[0].url), "nopack "+k+" shorts layer: "+(L[0] && L[0].url));
+      var D = O.layersFor(src, all, 40, 0).filter(function(l){ return l.slot==="shorts"; });
+      expect(D.length===1 && !/\/nopack\//.test(D[0].url), "default "+k+" shorts layer: "+(D[0] && D[0].url));
+    });
     // Home: equip nopack from the picker at level 1, wear a shirt + shorts
     var s = clone(TEMPLATE); s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red", shorts:"shorts-navy" };
     await boot(s); await openCustomize(); await czPart("shirt");

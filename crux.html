@@ -36,7 +36,7 @@
       --border:#3A342A;
       --text:#F5F0E4;
       --text-dim:#A79E8C;
-      --accent:#2FE7D6;
+      --accent:#3DC4B1; /* calmer than the old neon #2FE7D6, closer to the painted rooms; still AA on the dark surfaces */
       --accent-contrast:#08211F;
       --flash:#FFC24D;
       --send:#4FE28F;
@@ -52,7 +52,7 @@
     --border:#3A342A;
     --text:#F5F0E4;
     --text-dim:#A79E8C;
-    --accent:#2FE7D6;
+    --accent:#3DC4B1; /* calmer than the old neon #2FE7D6, closer to the painted rooms; still AA on the dark surfaces */
     --accent-contrast:#08211F;
     --flash:#FFC24D;
     --send:#4FE28F;
@@ -537,7 +537,10 @@
   .name-chip{flex:0 1 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 11px;font-size:12.5px;}
   .picker-group-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--text-dim);}
   .picker-group{grid-column:1/-1;margin:8px 0 -2px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim);}
-  .picker-thumb.auto-thumb{font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
+  .picker-thumb.auto-thumb{position:relative;font-family:"Bebas Neue",sans-serif;font-size:13px;letter-spacing:0.04em;color:var(--text-dim);}
+  .picker-thumb.auto-thumb img{filter:saturate(0.85);}
+  .auto-tag{position:absolute;left:6px;top:6px;padding:2px 7px 1px;border-radius:999px;background:rgba(20,16,12,0.72);color:#F5F0E4;font-size:12px;letter-spacing:0.06em;line-height:1.3;}
+  .picker-thumb.auto-thumb:not(:has(img)) .auto-tag{position:static;background:none;color:var(--text-dim);font-size:13px;}
   .picker-name{font-size:11px;font-weight:700;line-height:1.2;}
   .picker-lock{font-size:9.5px;color:var(--text-dim);}
   /* Customize: Climber | Room tabs, a live preview, one part at a time (2026-12-19) */
@@ -861,7 +864,14 @@
   /* ================= BADGES ================= */
   .badges-card{padding:18px 18px 20px;margin-bottom:16px;}
   .badge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px;}
-  @media (max-width:520px){.badge-grid{grid-template-columns:repeat(2,1fr);}}
+  /* Phones: four small tiles a row (icon + name) instead of two big ones, so the session screen isn't four rows of
+     badges. The description is still read out (aria-label) and shown on long-press/hover (title). */
+  @media (max-width:520px){
+    .badge-grid{gap:8px;}
+    .badge{padding:10px 4px;gap:5px;}
+    .badge .b-desc{display:none;}
+    .badge .b-name{font-size:10.5px;line-height:1.2;}
+  }
   .badge{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.42;filter:grayscale(0.6);transition:opacity .3s ease, filter .3s ease, transform .3s ease;}
   .badge.unlocked{opacity:1;filter:none;border-color:color-mix(in srgb, var(--accent) 40%, var(--border));}
   .badge.pop{animation:badgepop .6s cubic-bezier(.34,1.56,.64,1), badgeGlow .7s ease-out;}
@@ -1498,6 +1508,10 @@
 
   /* ================= FINISH SESSION ================= */
   .finish-cta{background:var(--send);color:var(--send-contrast);margin-top:4px;margin-bottom:0;}
+  /* Same chunky, pressable shape as the gold Start Session button, so the two big actions of a session match. */
+  .start-cta.finish-cta{border:2px solid color-mix(in srgb, var(--send) 55%, #000);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 5px 0 color-mix(in srgb, var(--send) 55%, #000), 0 14px 22px -10px rgba(0,0,0,0.5);}
+  .start-cta.finish-cta:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 0 color-mix(in srgb, var(--send) 55%, #000), 0 4px 8px -4px rgba(0,0,0,0.4);}
 
   /* ================= MODALS ================= */
   .modal-overlay{
@@ -1519,6 +1533,14 @@
   .modal-head h2{font-family:"Bebas Neue",sans-serif;font-size:26px;margin:0;}
   .settings-section{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border);}
   .settings-section:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  .hr-pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border, rgba(127,127,127,.3));background:transparent;color:inherit;border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums;}
+  .hr-pill .hr-heart{color:#e5484d;}
+  .hr-pill.hr-live .hr-heart{animation:hrBeat 1s ease-in-out infinite;}
+  .hr-pill.hr-wait{opacity:.7;}
+  @keyframes hrBeat{0%,100%{transform:scale(1);}15%{transform:scale(1.25);}}
+  @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
+  /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
+  .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -1572,7 +1594,7 @@
   .pyramid-bar-fill{height:100%;background:var(--send);border-radius:3px;transition:width .4s ease;}
   .pyramid-count{width:20px;flex-shrink:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--text-dim);text-align:right;}
 
-  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);}
+  .project-row-btn{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;border-radius:var(--radius-sm);color:inherit;font:inherit;}
   .project-row-btn:hover .project-row{background:var(--surface-2);}
   .project-row-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .project-item{border-bottom:1px solid var(--border);}
@@ -1755,6 +1777,16 @@
   .buddy-lg{width:120px;height:96px;margin:0 auto 4px;}
   .buddy-lg img{left:-30px;top:-50px;width:180px;}
   .buddy-lg .buddy-face{height:270px;}
+  /* A portrait frame, like the level badge on Home, so the head-and-shoulders crop reads as a picture of your climber
+     and not as a body cut off by the card. */
+  .buddy{width:56px;height:56px;border-radius:50%;border:2px solid color-mix(in srgb, var(--flash) 55%, var(--border));
+    background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--flash) 22%, var(--surface-2)) 0%, var(--surface-2) 70%);
+    box-shadow:0 3px 10px -4px var(--shadow);}
+  .buddy img{left:-5px;top:-12px;width:70px;}
+  .buddy .buddy-face{height:105px;}
+  .buddy-lg{width:112px;height:112px;margin:0 auto 10px;border-width:3px;}
+  .buddy-lg img{left:-14px;top:-34px;width:140px;}
+  .buddy-lg .buddy-face{height:210px;}
   @media (prefers-reduced-motion: reduce){ .buddy.hop{animation:none;} }
 
   /* What happened this session, called out on the summary instead of lost in toasts. */
@@ -1832,7 +1864,11 @@
   @keyframes wlFlicker{0%,100%{transform:scale(1) rotate(0);}30%{transform:scale(1.06,0.96) rotate(-3deg);}60%{transform:scale(0.97,1.05) rotate(2deg);}}
   @keyframes wlPop{40%{transform:scale(1.3) rotate(-8deg);}100%{transform:none;}}
   .wl-top{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;padding-block:0 10px;background:linear-gradient(var(--bg) 82%, transparent);}
-  .wl-hud{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:11px 14px;box-shadow:0 6px 18px -8px var(--shadow);display:grid;gap:9px;}
+  /* The Wall header is warm dark glass in both themes (like the Home dock and the bottom bar), so it sits on the painted
+     pegboard instead of reading as a white sticker on it. Local colour overrides keep every part inside light-on-dark. */
+  .wl-hud{--surface:#2A2119;--surface-2:rgba(255,244,225,0.08);--border:rgba(255,236,205,0.16);--text:#F7F0E2;--text-dim:#CDBFA8;
+    background:linear-gradient(180deg, rgba(46,34,22,0.94), rgba(30,22,14,0.94));backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+    color:var(--text);border:1px solid rgba(255,236,205,0.18);border-radius:18px;padding:11px 14px;box-shadow:0 10px 24px -10px rgba(0,0,0,0.55);display:grid;gap:9px;}
   .wl-hud-row{display:flex;align-items:center;gap:12px;}
   .wl-num{font-family:"Bebas Neue",sans-serif;font-size:34px;line-height:0.9;letter-spacing:0.02em;}
   .wl-num small{font-size:17px;color:var(--text-dim);margin-left:4px;}
@@ -2280,6 +2316,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
         <span>Home</span>
       </button>
+      <button type="button" class="hr-pill" id="hrPill" hidden aria-label="Heart rate"><span class="hr-heart" aria-hidden="true">&#9829;</span><span id="hrPillText">Connect</span></button>
       <div class="level-pill">
         <div class="lv-badge" id="lvBadge">1</div>
         <span id="lvXpText">0 / 100 XP</span>
@@ -2550,6 +2587,7 @@
     </section>
     <section class="card" style="padding:18px;">
       <div class="stat-strip" id="detailStats"></div>
+      <p class="eyebrow" id="detailHr" hidden></p>
     </section>
     <section class="card" style="padding:18px;margin-top:16px;">
       <p class="eyebrow">Attempts</p>
@@ -2738,6 +2776,22 @@
       </div>
     </div>
 
+    <div class="settings-section" id="hrSection">
+      <p class="settings-section-title">Heart rate</p>
+      <p class="settings-section-hint" id="hrHint">Connect a Bluetooth heart rate sensor (a chest strap, an arm band, or earbuds such as Powerbeats Pro 2) to see your heart rate during a session. It's saved with the session on this device only, and goes into the session's workout file.</p>
+      <div id="hrControls">
+        <div class="switch-row">
+          <div><div class="switch-label">Heart rate in sessions</div><div class="switch-desc">Shows a heart button at the top of a session. Tap it to connect.</div></div>
+          <button type="button" class="switch" data-setting="hrShow" aria-pressed="false" aria-label="Heart rate in sessions"><span class="switch-thumb"></span></button>
+        </div>
+        <div class="theme-row">
+          <button type="button" class="btn btn-ghost" id="hrConnectBtn" style="flex:1;padding:10px 12px;">Connect sensor</button>
+          <button type="button" class="btn btn-ghost" id="hrDisconnectBtn" style="flex:1;padding:10px 12px;" hidden>Disconnect</button>
+        </div>
+        <p class="settings-section-hint" id="hrStatus" style="margin-top:8px;"></p>
+      </div>
+    </div>
+
     <div class="settings-section" id="backupSection">
       <p class="settings-section-title">Backup</p>
       <p class="settings-section-hint">Your sessions are saved only in this browser. Export a backup now and then — importing one replaces everything here with the backup.<span id="backupPhotoNote"> Photos and videos stay stored with this Crux page; a backup keeps the links to them.</span></p>
@@ -2758,6 +2812,11 @@
         <button type="button" class="btn btn-ghost" id="exportCsvBtn" style="flex:1;padding:10px 12px;">Spreadsheet</button>
         <button type="button" class="btn btn-ghost" id="exportIcsBtn" style="flex:1;padding:10px 12px;">Calendar</button>
       </div>
+      <p class="settings-section-hint" style="margin:14px 0 8px;">Workout file (.FIT) for one session, to upload yourself to Strava or Garmin Connect. It's saved as a climbing activity with the session's start and length. Made on this device; Crux never contacts those apps.</p>
+      <div class="theme-row">
+        <select class="note-input" id="exportFitPick" aria-label="Session to export" style="flex:2;min-width:0;padding:10px 8px;"></select>
+        <button type="button" class="btn btn-ghost" id="exportFitBtn" style="flex:1;padding:10px 12px;">Workout (.FIT)</button>
+      </div>
       <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
       <div id="importUnlock" hidden style="margin-top:12px;">
         <p class="settings-section-hint">This backup is locked. Type its passphrase to open it.</p>
@@ -2777,11 +2836,6 @@
         <p class="settings-section-hint" id="exportFallbackHint">Saving files isn't available here. Copy this text and keep it somewhere safe — save it as a .json file to import it later.</p>
         <textarea id="exportFallbackText" class="note-input" rows="5" aria-label="Backup text to copy" readonly style="font-family:'IBM Plex Mono',monospace;font-size:11px;"></textarea>
       </div>
-      <div class="danger-row">
-        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
-        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
-      </div>
-      <p class="settings-section-hint" style="margin-top:6px;">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything.</p>
     </div>
 
     <div class="settings-section">
@@ -2791,6 +2845,16 @@
       <p class="settings-section-hint" style="margin:14px 0 8px;">Version <span id="appVersionText">dev</span>. If the app looks out of date after an update, this fetches the newest copy. Your climbs and settings are not touched.</p>
       <button type="button" class="btn btn-ghost" id="updateAppBtn" style="width:100%;padding:10px 12px;">Update app</button>
       <p class="settings-section-hint" id="updateAppStatus" role="status" aria-live="polite" style="margin:8px 0 0;" hidden></p>
+    </div>
+
+    <!-- The two resets live on their own at the bottom, away from Backup's everyday buttons. -->
+    <div class="settings-section" id="resetSection">
+      <p class="settings-section-title">Start over</p>
+      <p class="settings-section-hint">Reset progress clears sessions, XP and badges but keeps your settings and room. Reset all data wipes everything. Export a backup first if you might want it back.</p>
+      <div class="danger-row" style="margin-top:8px;">
+        <button type="button" class="link-btn danger" id="resetProgressBtn">Reset progress</button>
+        <button type="button" class="link-btn danger" id="resetAllDataBtn">Reset all data</button>
+      </div>
     </div>
 
     <div class="settings-section" id="developerSection" hidden>
@@ -2918,7 +2982,7 @@
     </div>
     <div class="settings-section">
       <p class="settings-section-title">Projects</p>
-      <p class="settings-section-hint">Climbs you've named come up here with their attempt history, one per climb and gym or crag — turn on Climb Name in Settings to start building this.</p>
+      <p class="settings-section-hint" id="projectsHint">Climbs you've named come up here with their attempt history, one per climb and gym or crag.</p>
       <div id="projectsList"></div>
     </div>
   </div>
@@ -3027,6 +3091,7 @@
     <h2 class="end-title" id="endTitle">Session complete</h2>
     <p class="end-sub" id="endSub">—</p>
     <div class="stat-strip" id="endStats"></div>
+    <p class="end-sub" id="endHr" hidden></p>
     <div class="end-highlights" id="endHighlights" hidden></div>
     <div class="rating-row" id="endRatingRow"></div>
     <p class="rating-label" id="endRatingLabel">Tap to rate how it felt</p>
@@ -3253,15 +3318,15 @@
     "tee-black":             { slot:"shirt", name:"Tee · Black", art:"shirt", tint:{ color:"#1c1c1f" }, unlock:{ level:28, holds:45 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-cream":             { slot:"shirt", name:"Tee · Cream", art:"shirt", tint:{ color:"#efe6cc" }, unlock:{ level:31, holds:55 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
     "tee-white":             { slot:"shirt", name:"Tee · White", art:"shirt", tint:{ color:"#f6f6f3" }, unlock:{ level:34, holds:65 }, frames:null, skip:["move/move-chalk-clap-1", "move/move-chalk-clap-2", "move/move-chalk-clap-3"] },
-    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. reach-left/pull are skipped: the mask misses the far leg's shorts there and they'd look two-tone ---
-    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
-    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day", "climb/climb-reach-left", "climb/climb-pull"] },
+    // --- shorts: neutral-grey base art assets/outfit/shorts/ (replaces the dark shorts), colourised by tint.color. rest-day is skipped; reach-left/pull were remade 2026-12-19 with the far leg included ---
+    "shorts-khaki":          { slot:"shorts", name:"Shorts · Khaki", art:"shorts", tint:{ color:"#b59f6a" }, unlock:{ level:6 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-navy":           { slot:"shorts", name:"Shorts · Navy", art:"shorts", tint:{ color:"#1f3566" }, unlock:{ level:8 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-black":          { slot:"shorts", name:"Shorts · Black", art:"shorts", tint:{ color:"#1c1c1f" }, unlock:{ level:12 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-olive":          { slot:"shorts", name:"Shorts · Olive", art:"shorts", tint:{ color:"#6b6f2e" }, unlock:{ level:16 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-red":            { slot:"shorts", name:"Shorts · Red", art:"shorts", tint:{ color:"#c8322d" }, unlock:{ level:21 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-charcoal":       { slot:"shorts", name:"Shorts · Charcoal", art:"shorts", tint:{ color:"#3b3d42" }, unlock:{ level:25 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-denim":          { slot:"shorts", name:"Shorts · Denim blue", art:"shorts", tint:{ color:"#3f6ea3" }, unlock:{ level:29 }, frames:null, skip:["rest/rest-day"] },
+    "shorts-sand":           { slot:"shorts", name:"Shorts · Sand", art:"shorts", tint:{ color:"#d9c39a" }, unlock:{ level:33, holds:60 }, frames:null, skip:["rest/rest-day"] },
     // --- chalk bag (base art teal, hue ~188) ---
     "teal":       { slot:"chalkbag", name:"Teal chalk bag", art:"teal", tint:null, unlock:{ level:5, holds:10 }, frames:null, skip:[] },
     "red-bag":    { slot:"chalkbag", name:"Red chalk bag", art:"teal", tint:{ hue:168, sat:2, bri:0.9 }, unlock:{ level:3 }, frames:null, skip:[] },
@@ -3294,13 +3359,18 @@
   // Optional flags: defaultFaces (the head is the default one: use default/face/, ships no face/ folder),
   // midFrames (it has its own climb-mid-reach-*-v2 frames, so Home climb's in-between frames can play),
   // outfitSkip ({ slot: ["folder/name", ...] or true for every frame }: outfit layers that don't fit this variant's body).
+  // outfitOwn ({ slot: ["folder/name", ...] }): this variant has its own layer for that frame, at outfit/<art>/<variant>/<folder>/<name>.png
+  // (blob id under "<art>/<variant>/<folder>/<name>" in OUTFIT_BLOB), used instead of the shared one.
   // nopack (2026-12-18): the shirt layer was masked on frames where the pack covers the back and straps, so on nopack it
   // leaves cream tee strips at the shoulders/straps and the whole back: no shirt on nopack. Shorts show a brown patch where
   // the pack used to cover them in three back views. Review sheets: art-source/generated/no-pack/review/outfits-*.png.
   var CLIMBER_VARIANTS = {
     "default":   { name:"Default",   unlock:{}, midFrames:true },
     "nopack":    { name:"No backpack", unlock:{}, defaultFaces:true, midFrames:true,
-                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] } },
+                   outfitSkip:{ shirt:true, shorts:["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"] },
+                   // 2026-12-19: its own shorts masks for these two (the nopack body sits differently, so the shared ones missed);
+                   // made with dev/shorts-mask/make-nopack.ps1. Before this they were skipped and showed the dark default shorts.
+                   outfitOwn:{ shorts:["climb/climb-reach-left", "climb/climb-pull"] } },
     "slate":     { name:"Slate",     unlock:{ level:5 } },
     "sandstone": { name:"Sandstone", unlock:{ level:10 } },
     "moss":      { name:"Moss",      unlock:{ level:18 } }
@@ -3744,6 +3814,10 @@
     "shorts/cheer/cheer-3": "3055a1162cf86cad6432eb99fe606cb8",
     "shorts/climb/climb-chalk-up": "971907e1fa9c17e3e82a7da24195e7e1",
     "shorts/climb/climb-hang-two": "392f4a2dcacae71f0335c4d65e336bb5",
+    "shorts/climb/climb-pull": "",
+    "shorts/climb/climb-reach-left": "",
+    "shorts/nopack/climb/climb-pull": "",
+    "shorts/nopack/climb/climb-reach-left": "",
     "shorts/climb/climb-reach-right": "82ee1411686055ca7d6631b2a3c2ddf7",
     "shorts/idle/idle-01": "6320815b6c8bb499c44593ffe5c751c5",
     "shorts/idle/idle-02": "5a0a11468011d5d49ae226ef313c371d",
@@ -3980,6 +4054,9 @@
     // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
     merged.settings.appSound = merged.settings.appSound !== false;
     merged.settings.music = merged.settings.music === true;
+    // Heart rate (2026-12): off unless turned on. A session's hr is optional; normHr() keeps only clean samples.
+    merged.settings.hrShow = merged.settings.hrShow === true;
+    merged.sessions.forEach(function(se){ if(se && typeof se==="object" && se.hr!==undefined){ var h = normHr(se.hr); if(h) se.hr = h; else delete se.hr; } });
     // Per-set log (session.setLog): older sessions and backups have none. Only adds the key and tidies bad rows.
     merged.sessions.forEach(function(se){ if(se && typeof se==="object") se.setLog = normSetLog(se.setLog); });
     // One-time upgrades, each gated on its own settingsVersion so a person's later choice
@@ -4039,6 +4116,7 @@
       if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
       if(se.satisfaction!==undefined && se.satisfaction!==null) se.satisfaction = num(se.satisfaction, null);
       if(se.photos!==undefined) se.photos = media(se.photos);
+      if(se.hr!==undefined){ var hrv = normHr(se.hr); if(hrv) se.hr = hrv; else delete se.hr; }
       if(Array.isArray(se.attempts)){
         se.attempts = se.attempts.filter(function(a){ return a && typeof a==="object"; });
         se.attempts.forEach(function(a){
@@ -4263,6 +4341,7 @@
     var tvEl = document.getElementById("timerVolume");
     if(tvEl){ tvEl.value = state.settings.timerVolume; document.getElementById("timerVolumeVal").textContent = state.settings.timerVolume+"%"; }
     document.getElementById("developerSection").hidden = !state.settings.devMode;
+    hrRenderSettings();
     if(typeof renderDevWall==="function" && WALL_ENABLED) renderDevWall(); // THE WALL hook
     document.querySelectorAll("#devLevelRow .chip").forEach(function(btn){
       btn.classList.toggle("selected", +btn.dataset.devLevel===(state.settings.devLevel||0));
@@ -4273,6 +4352,7 @@
     var advanced = state.settings.mode==="advanced";
     document.getElementById("timerLogSection").hidden = !advanced;
     document.getElementById("loggingFieldsSwitches").hidden = !advanced;
+    document.getElementById("loggingFieldsSection").hidden = !advanced; // Simple: Mode above already says Advanced adds logging detail
     document.getElementById("loggingFieldsHint").textContent = advanced
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
@@ -4296,9 +4376,13 @@
 
   /* ---------------- Customize: pick any unlocked gym, toggle decorations ---------------- */
   function pickerItemsHTML(all, unlockedIds, selectedId, dataAttr, thumbFitClass){
+    // Auto shows what it picks right now (the newest unlocked one) with an Auto tag, instead of an empty box.
+    var newest = all.filter(function(it){ return unlockedIds.indexOf(it.id)>-1; }).pop();
+    var newestSrc = newest && (newest.thumb||newest.img);
     var html = '<button type="button" class="picker-item'+(selectedId===null?' selected':'')+'" data-'+dataAttr+'="__auto__">'
-      + '<div class="picker-thumb auto-thumb">AUTO</div>'
-      + '<span class="picker-name">Auto</span><span class="picker-lock">Newest unlock</span></button>';
+      + '<div class="picker-thumb auto-thumb '+(newestSrc ? thumbFitClass : "")+'">'
+      + (newestSrc ? '<img src="'+newestSrc+'" alt="">' : "")+'<span class="auto-tag">Auto</span></div>'
+      + '<span class="picker-name">Auto</span><span class="picker-lock">'+(newest ? 'Now: '+escapeHtml(newest.name) : 'Newest unlock')+'</span></button>';
     all.forEach(function(item){
       var unlocked = unlockedIds.indexOf(item.id)>-1;
       var cls = 'picker-item'+(unlocked?'':' locked')+(selectedId===item.id?' selected':'');
@@ -4577,11 +4661,15 @@
   function renderProjectsSection(){
     var projects = computeProjects();
     var wrap = document.getElementById("projectsList");
+    var advanced = state.settings.mode==="advanced";
+    // How to start naming climbs is only worth saying while there are none, and it depends on the mode.
+    var hint = document.getElementById("projectsHint");
+    if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+
+      (projects.length ? "" : advanced ? " Turn on Climb name in Settings to start building this." : " Switch to Advanced in Settings and turn on Climb name to start building this.");
     if(!projects.length){
       wrap.innerHTML = '<div class="empty-state">No named climbs yet.</div>';
       return;
     }
-    var advanced = state.settings.mode==="advanced";
     wrap.innerHTML = projects.map(function(p){
       var expanded = openProjectKey===p.id;
       var n = p.attempts.length;
@@ -5918,6 +6006,159 @@
     outcome.newlyUnlocked.forEach(function(b){ showToast("Badge unlocked: "+b.name); popBadge(b.id); });
   }
 
+  /* ---------------- heart rate (Bluetooth LE Heart Rate Service 0x180D, through Web Bluetooth) ---------------- */
+  // Any standard heart rate sensor works: chest straps, arm bands, Powerbeats Pro 2 (which show up as "Powerbeats HR"
+  // once their heart rate sharing is on). Web Bluetooth is in Chrome / Edge on Android, Windows, Mac and ChromeOS; no
+  // iPhone or iPad browser has it. Readings stay on this device: kept in the active session as session.hr =
+  // { samples:[[seconds since start, bpm], ...] (one every 5 s at most), avg, max }, and written into the .FIT export.
+  // Nothing is sent anywhere. The test hook window.__cruxHrEnv (a fake navigator.bluetooth) is read only under __cruxTest.
+  var HR_SAMPLE_MS = 5000, HR_MAX_SAMPLES = 5000, HR_STALE_MS = 10000;
+  var hr = { dev:null, chr:null, bpm:null, lastAt:0, status:"off", lastSaveAt:0, tries:0 };
+  function hrBt(){
+    if(window.__cruxTest && window.__cruxHrEnv!==undefined) return window.__cruxHrEnv || null; // tests: a fake, or false for "no Bluetooth"
+    return navigator.bluetooth && navigator.bluetooth.requestDevice ? navigator.bluetooth : null;
+  }
+  function hrParse(dv){ // Heart Rate Measurement: flags byte; bit 0 set = the value is uint16, else uint8
+    if(!dv || dv.byteLength<2) return 0;
+    var f = dv.getUint8(0);
+    return (f&1) ? (dv.byteLength>=3 ? dv.getUint16(1, true) : 0) : dv.getUint8(1);
+  }
+  function hrStats(samples){
+    var sum = 0, max = 0;
+    samples.forEach(function(p){ sum += p[1]; if(p[1]>max) max = p[1]; });
+    return { avg: samples.length ? Math.round(sum/samples.length) : 0, max:max };
+  }
+  // Clean copy of a saved or imported session.hr, or undefined when nothing usable is in it.
+  function normHr(v){
+    if(!v || typeof v!=="object" || !Array.isArray(v.samples)) return undefined;
+    var out = [], last = -1;
+    v.samples.forEach(function(p){
+      if(out.length>=HR_MAX_SAMPLES || !Array.isArray(p)) return;
+      var t = Number(p[0]), b = Number(p[1]);
+      if(!isFinite(t) || !isFinite(b)) return;
+      t = Math.max(0, Math.round(t)); b = Math.round(b);
+      if(b<25 || b>250 || t<last) return;
+      last = t; out.push([t, b]);
+    });
+    if(!out.length) return undefined;
+    var st = hrStats(out);
+    return { samples:out, avg:st.avg, max:st.max };
+  }
+  function hrRecord(bpm, now){
+    var s = getActiveSession();
+    if(!s || s.endedAt || !(bpm>=25 && bpm<=250)) return;
+    if(!s.hr || !Array.isArray(s.hr.samples)) s.hr = { samples:[], avg:0, max:0 };
+    var sm = s.hr.samples, t = Math.max(0, Math.round((now-s.startedAt)/1000)), lastP = sm[sm.length-1];
+    if(lastP && (t-lastP[0])*1000<HR_SAMPLE_MS) return;
+    if(sm.length>=HR_MAX_SAMPLES) return;
+    sm.push([t, bpm]);
+    var st = hrStats(sm); s.hr.avg = st.avg; s.hr.max = st.max;
+    if(now-hr.lastSaveAt>=60000){ hr.lastSaveAt = now; saveState(); } // finishSession saves the rest
+  }
+  function hrOnValue(e){
+    var bpm = hrParse(e && e.target && e.target.value);
+    if(!(bpm>=25 && bpm<=250)) return; // 0 = sensor not on skin yet
+    hr.bpm = bpm; hr.lastAt = Date.now();
+    hrRecord(bpm, hr.lastAt);
+    hrRender();
+  }
+  function hrSetStatus(st){ hr.status = st; hrRender(); hrRenderSettings(); }
+  function hrAttach(dev){
+    return dev.gatt.connect().then(function(server){ return server.getPrimaryService("heart_rate"); })
+      .then(function(svc){ return svc.getCharacteristic("heart_rate_measurement"); })
+      .then(function(chr){
+        hr.chr = chr; hr.tries = 0;
+        chr.addEventListener("characteristicvaluechanged", hrOnValue);
+        return chr.startNotifications();
+      }).then(function(){ hrSetStatus("on"); });
+  }
+  function hrOnDisconnect(){
+    hr.chr = null; hr.bpm = null;
+    if(hr.status==="off" || !hr.dev) return;
+    hrSetStatus("reconnecting");
+    (function again(){
+      if(hr.status!=="reconnecting" || !hr.dev) return;
+      hr.tries++;
+      hrAttach(hr.dev).catch(function(){
+        if(hr.tries<5) setTimeout(again, 2000*hr.tries);
+        else { hr.tries = 0; hrSetStatus("lost"); }
+      });
+    })();
+  }
+  function hrConnect(){
+    var bt = hrBt();
+    if(!bt){ showToast("This browser can't connect to Bluetooth sensors"); return; }
+    if(hr.status==="connecting") return;
+    hrSetStatus("connecting");
+    bt.requestDevice({ filters:[{ services:["heart_rate"] }] }).then(function(dev){
+      if(hr.dev && hr.dev!==dev) hrDisconnect(true);
+      hr.dev = dev;
+      dev.addEventListener("gattserverdisconnected", hrOnDisconnect);
+      return hrAttach(dev).then(function(){ showToast("Heart rate connected"); });
+    }).catch(function(err){
+      if(hr.status!=="on") hrSetStatus(hr.dev ? "lost" : "off");
+      if(err && err.name==="NotFoundError") return; // the person closed the device list
+      showToast("Couldn't connect to the heart rate sensor. Check it's on and sharing, then try again.");
+    });
+  }
+  function hrDisconnect(quiet){
+    var d = hr.dev;
+    hr.dev = null; hr.chr = null; hr.bpm = null; hr.tries = 0;
+    hr.status = "off";
+    if(d){ try{ d.removeEventListener("gattserverdisconnected", hrOnDisconnect); if(d.gatt && d.gatt.connected) d.gatt.disconnect(); }catch(e){} }
+    hrRender(); hrRenderSettings();
+    if(d && !quiet) showToast("Heart rate disconnected");
+  }
+  function hrLiveBpm(){ return hr.status==="on" && hr.bpm && Date.now()-hr.lastAt<HR_STALE_MS ? hr.bpm : null; }
+  function hrRender(){
+    var pill = document.getElementById("hrPill");
+    if(!pill) return;
+    var show = !!state.settings.hrShow && !!hrBt();
+    pill.hidden = !show;
+    if(!show) return;
+    var live = hrLiveBpm(), txt;
+    if(live) txt = String(live);
+    else if(hr.status==="on") txt = "--";
+    else if(hr.status==="connecting" || hr.status==="reconnecting") txt = "…";
+    else if(hr.status==="lost") txt = "Reconnect";
+    else txt = "Connect";
+    document.getElementById("hrPillText").textContent = txt;
+    pill.classList.toggle("hr-live", !!live);
+    pill.classList.toggle("hr-wait", !live && hr.status!=="off" && hr.status!=="lost");
+    pill.setAttribute("aria-label", live ? "Heart rate "+live+" beats per minute" : "Heart rate: "+txt);
+  }
+  function hrRenderSettings(){
+    var hint = document.getElementById("hrHint");
+    if(!hint) return;
+    var ok = !!hrBt();
+    document.getElementById("hrControls").hidden = !ok;
+    hint.textContent = ok
+      ? "Connect a Bluetooth heart rate sensor (a chest strap, an arm band, or earbuds such as Powerbeats Pro 2) to see your heart rate during a session. It's saved with the session on this device only, and goes into the session's workout file."
+      : "This browser can't connect to Bluetooth heart rate sensors. It works in Chrome or Edge on Android, Windows, Mac and ChromeOS. iPhone and iPad browsers don't allow it.";
+    if(!ok) return;
+    var on = hr.status==="on", name = hr.dev && hr.dev.name ? hr.dev.name : "your sensor";
+    document.getElementById("hrConnectBtn").textContent = on ? "Change sensor" : (hr.status==="connecting" ? "Connecting…" : "Connect sensor");
+    document.getElementById("hrDisconnectBtn").hidden = !hr.dev;
+    var st = { on:"Connected to "+name+(hrLiveBpm() ? " · "+hrLiveBpm()+" bpm" : ""), connecting:"Pick your sensor in the list that opens.",
+      reconnecting:"Lost "+name+", trying again…", lost:"Lost "+name+". Tap Connect sensor to try again.",
+      off:"Powerbeats Pro 2: wear both earbuds, turn on heart rate sharing in the Beats app (Android) or Bluetooth settings (iPhone), then double-press and hold the b button until you hear a tone. Choose \"Powerbeats HR\"." }[hr.status] || "";
+    document.getElementById("hrStatus").textContent = st;
+  }
+  function hrSummaryLine(el, s){
+    if(!el) return;
+    var h = s && s.hr && Array.isArray(s.hr.samples) && s.hr.samples.length ? s.hr : null;
+    el.hidden = !h;
+    el.textContent = h ? "Heart rate: average "+h.avg+" · max "+h.max+" bpm" : "";
+  }
+  document.getElementById("hrPill").addEventListener("click", function(){
+    if(hr.status==="on"){ showToast(hrLiveBpm() ? "Heart rate "+hrLiveBpm()+" bpm" : "Connected. Waiting for a reading; make sure the sensor touches skin."); return; }
+    hrConnect();
+  });
+  document.getElementById("hrConnectBtn").addEventListener("click", hrConnect);
+  document.getElementById("hrDisconnectBtn").addEventListener("click", function(){ hrDisconnect(false); });
+  setInterval(hrRender, 3000);
+  if(window.__cruxTest) window.__cruxHr = { parse:hrParse, norm:normHr, record:hrRecord, onValue:hrOnValue, connect:hrConnect, disconnect:hrDisconnect, state:hr, render:hrRender };
+
   /* ---------------- session lifecycle ---------------- */
   function startSession(opts){
     opts = opts || {};
@@ -5986,6 +6227,7 @@
       '<div class="stat-tile"><div class="n">'+xpEarned+'</div><div class="l">XP earned</div></div>';
     var endRatingRow = document.getElementById("endRatingRow");
     var endRatingLabel = document.getElementById("endRatingLabel");
+    hrSummaryLine(document.getElementById("endHr"), s);
     endRatingRow.innerHTML = ratingRowHTML(s.satisfaction);
     wireRatingRow(endRatingRow, s, endRatingLabel);
     endRatingLabel.textContent = s.satisfaction ? SATISFACTION_LABELS[s.satisfaction-1] : "Tap to rate how it felt";
@@ -6975,7 +7217,8 @@
     var grid = document.getElementById("badgeGrid");
     grid.innerHTML = BADGES.map(function(b){
       var unlocked = !!state.badges[b.id];
-      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'">'+
+      var tip = escapeHtml(b.name+": "+(unlocked?b.desc:"Locked — "+b.desc));
+      return '<div class="badge'+(unlocked?" unlocked":"")+'" id="badge-'+b.id+'" title="'+tip+'" role="img" aria-label="'+tip+'">'+
         '<span class="b-icon">'+b.icon+'</span>'+
         '<span class="b-name">'+b.name+'</span>'+
         '<span class="b-desc">'+(unlocked?b.desc:"Locked — "+b.desc)+'</span>'+
@@ -7078,6 +7321,7 @@
       (durMin!==null ? durMin+" min · " : "") + s.timerConfig.workSec+"s work / "+s.timerConfig.restSec+"s rest";
     var detailRatingRow = document.getElementById("detailRatingRow");
     var detailRatingLabel = document.getElementById("detailRatingLabel");
+    hrSummaryLine(document.getElementById("detailHr"), s);
     detailRatingRow.innerHTML = ratingRowHTML(s.satisfaction);
     wireRatingRow(detailRatingRow, s, detailRatingLabel);
     detailRatingLabel.textContent = s.satisfaction ? SATISFACTION_LABELS[s.satisfaction-1] : "Tap to rate how it felt";
@@ -7758,8 +8002,8 @@
       if(!it || it.slot!==slot || !outfitUnlocked(it, level, holds)) return;
       if(it.skip.indexOf(key)>-1 || (it.frames && it.frames.indexOf(key)<0)) return;
       if(vs && vs[slot] && (vs[slot]===true || vs[slot].indexOf(key)>-1)) return; // this variant's body doesn't fit the layer on this frame
-      var art = it.art || id;
-      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+key+".png", OUTFIT_BLOB[art+"/"+key]) });
+      var art = it.art || id, own = vv && vv.outfitOwn && vv.outfitOwn[slot] && vv.outfitOwn[slot].indexOf(key)>-1 ? vm[1]+"/" : "";
+      out.push({ slot:slot, id:id, art:art, key:key, tint:it.tint||null, filter:outfitFilterCSS(it.tint), url:asset("outfit/"+art+"/"+own+key+".png", OUTFIT_BLOB[art+"/"+own+key]) });
     });
     return out;
   }
@@ -7805,7 +8049,7 @@
   outfitFollow(document.getElementById("czPreviewStage"), document.getElementById("czPreviewBody")); // Customize's live preview
   if(window.__cruxTest) window.__cruxCustomize = { swatch:outfitSwatch };
   // dev/tests.html only (it sets window.__cruxTest): lets the checks reach the pure outfit functions.
-  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
+  if(window.__cruxTest) window.__cruxOutfit = { items:OUTFIT_ITEMS, slots:OUTFIT_SLOTS, layersFor:outfitLayersFor, unlocked:outfitUnlocked, frameKey:outfitFrameKey, filterCSS:outfitFilterCSS, tintCanvas:outfitTintCanvas, tintMatrix:outfitTintMatrix, headKinds:OUTFIT_HEAD_KINDS, idle:IMG.mascot.idle, climbSrc:{ "climb/climb-reach-left":IMG.wall.cl_reach_l, "climb/climb-pull":IMG.wall.cl_pull }, variants:CLIMBER_VARIANTS, variantOrder:CLIMBER_VARIANT_ORDER, variantBlob:CLIMBER_VARIANT_BLOB, variantFrame:climberFrameFor, variantId:climberVariantId, variantUnlocked:climberVariantUnlocked, cheer:IMG.ui.cheer, blob:OUTFIT_BLOB, grey:OUTFIT_GREY, faceFor:mascotFaceFor };
 
   /* ---------------- the climber character ---------------- */
   // An idle-game layer on top of real data — no separate currency, no games (yet). Rank is
@@ -8286,6 +8530,8 @@
     var nextEnv = ENVIRONMENTS[unlockedEnvironments().length];
     envHint.hidden = !nextEnv;
     envHint.textContent = nextEnv ? "Level "+nextEnv.minLevel+": "+nextEnv.name+" unlocks" : "";
+    envHint.dataset.level = nextEnv ? nextEnv.minLevel : ""; envHint.dataset.what = nextEnv ? nextEnv.name : "";
+    mergeUnlockHints();
     // Arrange only makes sense once something's actually placed to drag; if the last
     // piece gets switched off from Customize while mid-arrange, drop out of the mode too
     // so its button isn't stuck hidden with no way to reach Done.
@@ -8294,6 +8540,16 @@
     syncArrangeEntry();
     if(!hasDecor && arrangeMode) setArrangeMode(false);
     perchSync(env); // room change or a removed target puts the climber back on the floor
+  }
+
+  // When the next gear and the next gym unlock at the same level, say it once on one line
+  // ("Level 8 unlocks wall holds for the Garage and the Home Wall") instead of two lines that repeat the level.
+  function mergeUnlockHints(){
+    var ch = document.getElementById("characterHint"), eh = document.getElementById("environmentHint");
+    if(!ch || !eh) return;
+    var same = ch.dataset.level && ch.dataset.level===eh.dataset.level;
+    if(same) ch.textContent = "Level "+ch.dataset.level+" unlocks "+ch.dataset.what+" and "+(/^the /i.test(eh.dataset.what) ? "" : "the ")+eh.dataset.what;
+    eh.hidden = same || !eh.dataset.level;
   }
 
   // ---- Arrange mode: drag any active decoration around the scene, position sticks ----
@@ -8362,9 +8618,12 @@
     document.getElementById("characterStageName").textContent = "Your climber";
     document.getElementById("characterSub").textContent = "Level "+state.level+(state.settings.devLevel>0 && state.level===state.settings.devLevel ? " (test)" : "")+" · "+mood.caption;
     var nextStage = CHARACTER_STAGES[unlockedChar.length];
-    document.getElementById("characterHint").textContent = nextStage
+    var charHint = document.getElementById("characterHint");
+    charHint.textContent = nextStage
       ? "Level "+nextStage.minLevel+" unlocks "+nextStage.gear+" for the Garage"
       : "Every piece of gear unlocked.";
+    charHint.dataset.level = nextStage ? nextStage.minLevel : ""; charHint.dataset.what = nextStage ? nextStage.gear+" for the Garage" : "";
+    mergeUnlockHints();
     if(lastUnlockedCharCount!==null && unlockedChar.length>lastUnlockedCharCount){
       celebrateGear(unlockedChar[unlockedChar.length-1]);
     }
@@ -13357,6 +13616,7 @@
       renderSettingsModal();
       if(key==="timerSetLog") renderTimer();
       if(key==="music") musicSync();
+      if(key==="hrShow"){ if(!state.settings.hrShow) hrDisconnect(); hrRender(); }
       if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
@@ -13922,7 +14182,121 @@
   }
   document.getElementById("exportCsvBtn").addEventListener("click", function(){ offerExport("crux-climbs-"+exportStamp()+".csv", buildCsv(), "text/csv", "Spreadsheet"); });
   document.getElementById("exportIcsBtn").addEventListener("click", function(){ offerExport("crux-sessions-"+exportStamp()+".ics", buildIcs(), "text/calendar", "Calendar file"); });
-  if(window.__cruxTest) window.__cruxExport = { csv:buildCsv, ics:buildIcs, csvCell:csvCell };
+
+  /* ---------------- export a workout file (.FIT) for Strava / Garmin Connect ---------------- */
+  // One finished session becomes a FIT activity file (Garmin's binary workout format), built here byte by byte. The person
+  // uploads it themselves; Crux never contacts Strava or Garmin. Read-only: never changes the save.
+  // Sport is rock climbing (31); sub-sport bouldering (69) unless most graded climbs were routes (indoor climbing, 68).
+  var FIT_EPOCH_S = 631065600; // 1989-12-31T00:00:00Z, the FIT time origin, in Unix seconds
+  var FIT_CRC_T = [0x0000,0xCC01,0xD801,0x1400,0xF001,0x3C00,0x2800,0xE401,0xA001,0x6C00,0x7800,0xB401,0x5000,0x9C01,0x8801,0x4400];
+  function fitCrc(bytes, from, to){
+    var crc = 0;
+    for(var i=from; i<to; i++){
+      var b = bytes[i], t = FIT_CRC_T[crc&0xF];
+      crc = ((crc>>4)&0x0FFF)^t^FIT_CRC_T[b&0xF];
+      t = FIT_CRC_T[crc&0xF];
+      crc = ((crc>>4)&0x0FFF)^t^FIT_CRC_T[(b>>4)&0xF];
+    }
+    return crc;
+  }
+  function fitTime(ms){ return Math.max(0, Math.floor(ms/1000)-FIT_EPOCH_S); }
+  function fitSessionEnd(se){ return se.endedAt>se.startedAt ? se.endedAt : se.startedAt+30*60000; }
+  function fitSubSport(se){
+    var b = 0, r = 0;
+    se.attempts.forEach(function(a){ if(a && a.grade){ if(a.gradeType==="route") r++; else b++; } });
+    return r>b ? 68 : 69;
+  }
+  function buildFit(se){
+    var out = [], defs = {}, nextLocal = 0;
+    function u8(v){ out.push(v&255); }
+    function u16(v){ u8(v); u8(v>>>8); }
+    function u32(v){ u16(v&0xFFFF); u16(v>>>16); }
+    // fields: [field number, base type, size, value], written little-endian. One local type per distinct layout.
+    function msg(global, fields){
+      var key = global+":"+fields.map(function(f){ return f[0]+"/"+f[1]+"/"+f[2]; }).join(",");
+      var local = defs[key];
+      if(local===undefined){
+        local = defs[key] = nextLocal++;
+        u8(0x40|local); u8(0); u8(0); u16(global); u8(fields.length);
+        fields.forEach(function(f){ u8(f[0]); u8(f[2]); u8(f[1]); });
+      }
+      u8(local);
+      fields.forEach(function(f){
+        var v = f[3];
+        if(f[1]===0x07){ for(var i=0; i<f[2]; i++) u8(i<f[2]-1 && i<v.length ? v.charCodeAt(i)&0x7F : 0); }
+        else if(f[2]===1) u8(v); else if(f[2]===2) u16(v); else u32(v>>>0);
+      });
+    }
+    var ENUM = 0x00, U8 = 0x02, U16 = 0x84, U32 = 0x86, STR = 0x07, U32Z = 0x8C;
+    var t0 = fitTime(se.startedAt), t1 = Math.max(t0+1, fitTime(fitSessionEnd(se))), durMs = (t1-t0)*1000;
+    var sub = fitSubSport(se), localT1 = t1-new Date(fitSessionEnd(se)).getTimezoneOffset()*60;
+    var serial = 0, sid = String(se.id||se.startedAt);
+    for(var i=0; i<sid.length; i++) serial = (serial*31+sid.charCodeAt(i))>>>0;
+    if(!serial) serial = 1;
+    msg(0, [[0,ENUM,1,4],[1,U16,2,255],[2,U16,2,0],[3,U32Z,4,serial],[4,U32,4,t0]]);       // file_id: activity, development manufacturer
+    msg(12, [[0,ENUM,1,31],[1,ENUM,1,sub],[3,STR,16,sub===69 ? "Bouldering" : "Climbing"]]); // sport
+    msg(21, [[253,U32,4,t0],[0,ENUM,1,0],[1,ENUM,1,0]]);                                  // event: timer start
+    var hrS = se.hr && Array.isArray(se.hr.samples) ? se.hr.samples.filter(function(p){ return t0+p[0]>t0 && t0+p[0]<t1; }) : [];
+    msg(20, [[253,U32,4,t0]]);                                                             // record at start
+    hrS.forEach(function(p){ msg(20, [[253,U32,4,t0+p[0]],[3,U8,1,p[1]]]); });             // heart rate records
+    msg(20, [[253,U32,4,t1]]);                                                             // record at end
+    var hrSt = hrS.length ? hrStats(hrS) : null, hrF = function(a, m){ return hrSt ? [[a,U8,1,hrSt.avg],[m,U8,1,hrSt.max]] : []; };
+    msg(21, [[253,U32,4,t1],[0,ENUM,1,0],[1,ENUM,1,4]]);                                  // event: timer stop all
+    msg(19, [[253,U32,4,t1],[2,U32,4,t0],[7,U32,4,durMs],[8,U32,4,durMs],[0,ENUM,1,9],[1,ENUM,1,1],[25,ENUM,1,31],[39,ENUM,1,sub]].concat(hrF(15,16))); // lap
+    msg(18, [[253,U32,4,t1],[2,U32,4,t0],[7,U32,4,durMs],[8,U32,4,durMs],[0,ENUM,1,8],[1,ENUM,1,1],[5,ENUM,1,31],[6,ENUM,1,sub],
+      [25,U16,2,0],[26,U16,2,1],[28,ENUM,1,0]].concat(hrF(16,17)));                        // session
+    msg(34, [[253,U32,4,t1],[0,U32,4,durMs],[1,U16,2,1],[2,ENUM,1,0],[3,ENUM,1,26],[4,ENUM,1,1],[5,U32,4,localT1]]); // activity
+    var dataLen = out.length, bytes = new Uint8Array(14+dataLen+2);
+    // 14-byte header: size, protocol 2.0, profile 21.40, data size, ".FIT", header CRC
+    bytes.set([14, 0x20, 2140&255, 2140>>>8, dataLen&255, (dataLen>>>8)&255, (dataLen>>>16)&255, (dataLen>>>24)&255, 46, 70, 73, 84], 0);
+    var hc = fitCrc(bytes, 0, 12); bytes[12] = hc&255; bytes[13] = hc>>>8;
+    bytes.set(out, 14);
+    var fc = fitCrc(bytes, 0, 14+dataLen); bytes[14+dataLen] = fc&255; bytes[15+dataLen] = fc>>>8;
+    return bytes;
+  }
+  function fitSessionLabel(se){
+    var mins = Math.max(1, Math.round((fitSessionEnd(se)-se.startedAt)/60000)), n = se.attempts.length;
+    var when = new Date(se.startedAt).toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" });
+    return when+" · "+n+" climb"+(n===1?"":"s")+" · "+mins+" min"+(se.location ? " · "+se.location : "");
+  }
+  function fillFitPick(){
+    var sel = document.getElementById("exportFitPick"), keep = sel.value, list = finishedSessions().slice(-30).reverse();
+    sel.innerHTML = list.length ? list.map(function(se){ return '<option value="'+escapeHtml(String(se.id))+'">'+escapeHtml(fitSessionLabel(se))+'</option>'; }).join("")
+      : '<option value="">No finished sessions yet</option>';
+    if(keep && list.some(function(se){ return String(se.id)===keep; })) sel.value = keep;
+  }
+  function exportFit(){
+    flushPendingSaves();
+    document.getElementById("exportFallback").hidden = true;
+    var id = document.getElementById("exportFitPick").value, all = finishedSessions();
+    var se = all.filter(function(s){ return String(s.id)===id; })[0] || all[all.length-1];
+    if(!se){ showToast("Finish a session first, then there's something to export"); return; }
+    function p(n){ return (n<10?"0":"")+n; }
+    var d = new Date(se.startedAt);
+    var filename = "crux-climb-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"-"+p(d.getHours())+p(d.getMinutes())+".fit";
+    var blob = new Blob([buildFit(se)], { type:"application/octet-stream" });
+    var noSave = "Saving files isn't available here, so the workout file can't be made on this screen";
+    if(!downloadsNS){
+      if(STANDALONE){
+        saveFileLocal(filename, blob).then(function(){ showToast("Workout file ready"); })
+          .catch(function(err){ if(!(err && err.name==="AbortError")) showToast(noSave); });
+        return;
+      }
+      showToast(noSave); return;
+    }
+    downloadsNS.save({ filename:filename, data:blob }).then(function(res){
+      if(res && res.status==="saved") showToast("Workout file saved");
+    }).catch(function(err){
+      var code = err && err.code;
+      if(code==="declined") return;
+      if(code==="rate_limited"){ showToast("A save prompt is already open"); return; }
+      showToast(noSave);
+    });
+  }
+  document.getElementById("exportFitBtn").addEventListener("click", exportFit);
+  ["focus","pointerdown"].forEach(function(ev){ document.getElementById("exportFitPick").addEventListener(ev, fillFitPick); });
+  fillFitPick();
+  if(window.__cruxTest) window.__cruxExport = { csv:buildCsv, ics:buildIcs, csvCell:csvCell, fit:buildFit, fitCrc:fitCrc, fillFitPick:fillFitPick };
   document.getElementById("importBackupBtn").addEventListener("click", function(){ document.getElementById("importBackupInput").click(); });
   document.getElementById("importBackupInput").addEventListener("change", function(e){
     var f = e.target.files && e.target.files[0];
