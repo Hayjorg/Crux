@@ -1065,6 +1065,17 @@ and the project rules. It runs on its own private copy of the data, never your r
   function roomHref(){ var im = q("#sceneEnv image"); return im ? im.getAttribute("href") : ""; }
   function pickItems(){ return qa("#environmentPickerGrid .picker-item"); }
   async function openCustomize(){ await goHome(); await click("openCustomizeBtn", 300); }
+  // Customize (2026-12-19): Climber | Room tabs; the Climber tab shows one part at a time (Character, Head, Shirt, Shorts, Bag, Shoes)
+  async function czTab(tab){ await click(q('#customizeOverlay [data-cz-tab="'+tab+'"]'), 150); }
+  async function czPart(part){ await click(q('#czParts [data-cz-part="'+part+'"]'), 150); }
+  async function wear(id){ // open the item's part (and head type), then tap its swatch
+    var it = W.__cruxOutfit.items[id];
+    await czPart(it.slot);
+    if(it.slot==="headband") await click(q('#outfitPickerGrid [data-outfit-kind="'+(it.kind||"headband")+'"]'), 150);
+    var sw = q('#outfitPickerGrid [data-outfit-item="'+id+'"]');
+    if(!sw) throw new Error("no swatch for "+id);
+    await click(sw, 200);
+  }
 
   test("Rooms: all five gyms show a picture and each one paints its own background on the floor line", async function(){
     var s = clone(TEMPLATE); s.settings.devPreviewGyms = true;
@@ -1396,11 +1407,18 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!O.unlocked(head, 2, 0) && O.unlocked(head, 3, 0), "headband should unlock at level 3");
     expect(!O.unlocked(bag, 4, 9) && O.unlocked(bag, 5, 0) && O.unlocked(bag, 1, 10), "chalk bag: level 5 or 10 holds");
     expect(!O.unlocked(shoes, 7, 99) && O.unlocked(shoes, 8, 0), "shoes should unlock at level 8");
-    // the Customize picker shows locked items disabled, with a hint
-    await openCustomize();
-    var locked = qa("#outfitPickerGrid .picker-item.locked");
-    var wantLocked = Object.keys(O.items).filter(function(id){ return (O.items[id].kind||"headband")==="headband" && !O.unlocked(O.items[id], 1, 0); }).length; // the picker shows one head type at a time (Headbands first)
-    expect(wantLocked>3 && locked.length===wantLocked && locked.every(function(b){ return b.disabled && b.querySelector(".picker-lock").textContent.length>0; }), "locked items: "+locked.length+" of "+wantLocked);
+    // Customize hides locked items (owner-approved redesign 2026-12-19): one dashed lock, "Next: <name> at level N", "K more after that"
+    await openCustomize(); await czPart("headband");
+    var headIds = Object.keys(O.items).filter(function(id){ return O.items[id].slot==="headband"; });
+    expect(qa("#outfitPickerGrid [data-outfit-item]").length===0, "level 1 shows a head swatch: "+qa("#outfitPickerGrid [data-outfit-item]").length);
+    expect(qa("#outfitPickerGrid [data-outfit-kind]").map(function(c){ return c.textContent; }).join()==="None", "level 1 head types: "+qa("#outfitPickerGrid [data-outfit-kind]").map(function(c){ return c.textContent; }).join());
+    var next = q("#czNext");
+    expect(next && /Next: Red knit headband at level 2/.test(next.textContent) && next.textContent.indexOf((headIds.length-1)+" more after that")>-1, "head next: "+(next && next.textContent));
+    await czPart("shoes");
+    expect(qa("#outfitPickerGrid [data-outfit-item]").length===1 && q('#outfitPickerGrid [data-outfit-item=""]'), "level 1 shoes: Plain only");
+    expect(qa("#outfitPickerGrid .cz-lock-swatch").length===1, "one lock swatch");
+    next = q("#czNext");
+    expect(next && /Next: Red shoes at level 4/.test(next.textContent) && /7 more after that/.test(next.textContent), "shoes next: "+(next && next.textContent));
   });
   test("Outfit: colourways tint the shared art (table valid, unlocks, layer address, saved id round trip, unknown id, canvas matches CSS)", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 30; s.character.outfit = { headband:"red-knit", chalkbag:"white-bag", shoes:"teal-shoes" };
@@ -1463,9 +1481,10 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Outfit: equipping from Customize saves, and the layers sit over the Home climber in order", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 10;
     await boot(s); await openCustomize();
-    for(var id of ["teal-knit", "teal", "blue"]){ await click(q('#outfitPickerGrid [data-outfit-item="'+id+'"]'), 200); }
+    for(var id of ["teal-knit", "teal", "blue"]){ await wear(id); }
     var o = saved().character.outfit;
     expect(o.headband==="teal-knit" && o.chalkbag==="teal" && o.shoes==="blue", "saved outfit: "+JSON.stringify(o));
+    expect(qa("#czPreviewBody img.outfit-layer").filter(function(i){ return !i.hidden; }).length===3, "the Customize preview doesn't wear the outfit");
     var kids = qa("#characterBody > img").map(function(i){ return i.className+"|"+(i.getAttribute("src")||""); });
     // (the layer art may not be exported/uploaded yet, in which case each one hides itself; order is what matters here)
     var O = W.__cruxOutfit, layers = qa("#characterBody img.outfit-layer");
@@ -1473,8 +1492,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(layers[0].previousElementSibling.id==="characterStage", "layers aren't directly over the sprite");
     var ids = layers.map(function(i){ var u = i.getAttribute("src"); var m = u.match(/outfit\/([^\/]+)\//); if(m) return m[1]; var k = Object.keys(O.blob).filter(function(k){ return u.indexOf(O.blob[k])>=0; })[0]; return k ? k.split("/")[0] : u; });
     expect(ids.join()==="blue,teal,teal-knit", "order: "+ids.join(" ")+" / "+layers.map(function(i){ return i.getAttribute("src"); }).join(" "));
-    await click(q('#outfitPickerGrid [data-outfit-slot="headband"][data-outfit-item=""]'), 200);
-    expect(saved().character.outfit.headband===null, "Plain didn't clear the headband");
+    await czPart("headband"); await click(q('#outfitPickerGrid [data-outfit-kind="none"]'), 200);
+    expect(saved().character.outfit.headband===null, "None didn't clear the headband");
   });
 
   // ---- Head items: the painted beanie (kind "hats") + headlamps (neutral-grey art, colourised at run time; cap/bandana/bucket/beret are parked, see AGENTS.md) ----
@@ -1571,31 +1590,34 @@ and the project rules. It runs on its own private copy of the data, never your r
     });
     expect(!HAT_FRAMES.some(function(k){ return !O.blob["painted-beanie/"+k]; }), "painted beanie blob ids miss a frame");
   });
-  test("Hats: the Headwear picker groups by type with chips, sorted by unlock level, locked ones disabled; one head item at a time; choice persists", async function(){
+  test("Hats: Customize > Head has type chips (None + unlocked types), colour swatches sorted by unlock level, locked ones hidden; one head item at a time; choice persists", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 12;
-    await boot(s); await openCustomize();
-    var grid = q("#outfitPickerGrid"), chips = qa("#outfitPickerGrid .picker-chips [data-outfit-kind]");
-    expect(chips.map(function(c){ return c.textContent; }).join()==="Headbands,Hats,Headlamps", "chips: "+chips.map(function(c){ return c.textContent; }).join());
-    expect(qa("#outfitPickerGrid [data-outfit-item^='headlamp']").length===0 && qa("#outfitPickerGrid [data-outfit-item]").length>0, "the default group should be Headbands only");
+    await boot(s); await openCustomize(); await czPart("headband");
+    var O = W.__cruxOutfit, grid = q("#outfitPickerGrid"), chips = qa("#outfitPickerGrid .cz-chips [data-outfit-kind]");
+    expect(chips.map(function(c){ return c.textContent; }).join()==="None,Headband,Beanie,Headlamp", "chips: "+chips.map(function(c){ return c.textContent; }).join());
+    expect(q('#outfitPickerGrid [data-outfit-kind="none"]').classList.contains("selected") && qa("#outfitPickerGrid [data-outfit-item]").length===0, "nothing worn: None is picked and no colours show");
     await click(q('#outfitPickerGrid [data-outfit-kind="headlamp"]'), 200);
-    var items = qa("#outfitPickerGrid .picker-item").filter(function(b){ return /^Headlamp/.test((b.querySelector(".picker-name")||{}).textContent||""); });
-    expect(items.length===6, "headlamps shown: "+items.length);
-    var lv = items.map(function(b){ var m = (b.querySelector(".picker-lock")||{}).textContent||""; return b.classList.contains("locked") ? +(/Level (\d+)/.exec(m)||[0, 99])[1] : 0; });
-    expect(items.filter(function(b){ return b.classList.contains("locked"); }).every(function(b){ return b.disabled && /Level \d+/.test(b.querySelector(".picker-lock").textContent); }), "locked headlamps need a disabled button and level hint");
+    var items = qa("#outfitPickerGrid [data-outfit-item]");
+    var want = Object.keys(O.items).filter(function(id){ return O.items[id].kind==="headlamp" && O.unlocked(O.items[id], 12, 0); });
+    expect(items.length===want.length && want.length===2 && items.every(function(b){ return /^headlamp-/.test(b.getAttribute("data-outfit-item")); }), "headlamps shown: "+items.length+" (want "+want.length+")");
+    expect(items.every(function(b){ return b.getAttribute("aria-label")===O.items[b.getAttribute("data-outfit-item")].name; }), "swatch aria-labels aren't the item names");
+    var lv = items.map(function(b){ return O.items[b.getAttribute("data-outfit-item")].unlock.level; });
     expect(lv.every(function(v, i){ return i===0 || v>=lv[i-1]; }), "headlamps aren't sorted by unlock level: "+lv.join());
+    expect(qa("#outfitPickerGrid .cz-lock-swatch").length===1 && /Next: Headlamp · Orange at level 15/.test(q("#czNext").textContent) && /3 more after that/.test(q("#czNext").textContent), "lock: "+(q("#czNext")||{}).textContent);
     expect(grid.scrollWidth<=grid.clientWidth+1, "picker overflows horizontally");
     // equip a headlamp, then a knit headband: one head item at a time, saved
     await click(q('#outfitPickerGrid [data-outfit-item="headlamp-red"]'), 200);
     expect(saved().character.outfit.headband==="headlamp-red", "headlamp not saved: "+saved().character.outfit.headband);
+    expect(/Headlamp · Red/.test(q("#czPicked").textContent), "picked name: "+q("#czPicked").textContent);
     await click(q('#outfitPickerGrid [data-outfit-kind="headband"]'), 200);
     expect(q('#outfitPickerGrid [data-outfit-item="headlamp-red"]')===null, "other types stay hidden");
     await click(q('#outfitPickerGrid [data-outfit-item="yellow-knit"]'), 200);
     expect(saved().character.outfit.headband==="yellow-knit", "headband not saved");
-    expect(qa("#outfitPickerGrid .picker-item.selected").filter(function(b){ return b.getAttribute("data-outfit-slot")==="headband"; }).length===1, "exactly one head item selected");
+    expect(qa("#outfitPickerGrid .cz-swatch.selected").length===1 && q('#outfitPickerGrid [data-outfit-item="yellow-knit"]').getAttribute("aria-pressed")==="true", "exactly one head item selected");
     var layers = qa("#characterBody img.outfit-layer");
     expect(layers.length===1, "Home layer count: "+layers.length);
     // reopening Customize starts on the worn item's type; the saved choice survives a reload
-    await boot(JSON.parse(STORE[KEY])); await openCustomize();
+    await boot(JSON.parse(STORE[KEY])); await openCustomize(); await czPart("headband");
     expect(q('#outfitPickerGrid [data-outfit-kind="headband"]').classList.contains("selected"), "picker should open on the worn type");
     expect(q('#outfitPickerGrid [data-outfit-item="yellow-knit"]').classList.contains("selected"), "equipped headband not selected after reload");
     expect(saved().character.outfit.headband==="yellow-knit", "equip didn't persist");
@@ -1701,25 +1723,26 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Accessories: Customize > Outfit has Shirt and Shorts sections; equip persists; headlamp chip; no horizontal overflow", async function(){
     var s = clone(TEMPLATE); s.settings.devLevel = 12;
     await boot(s); await openCustomize();
-    var titles = qa("#outfitPickerGrid .picker-group").map(function(p){ return p.textContent; });
-    expect(titles.join()==="Headwear,Shirt,Shorts,Chalk bag,Shoes", "sections: "+titles.join());
-    var named = function(re){ return qa("#outfitPickerGrid .picker-item").filter(function(b){ return re.test((b.querySelector(".picker-name")||{}).textContent||""); }).length; };
-    expect(named(/^Tee /)===10 && named(/^Shorts /)===8, "item buttons per section: "+named(/^Tee /)+"/"+named(/^Shorts /));
-    await click(q('#outfitPickerGrid [data-outfit-item="tee-red"]'), 200);
-    await click(q('#outfitPickerGrid [data-outfit-item="shorts-navy"]'), 200);
+    var parts = qa("#czParts [data-cz-part]").map(function(p){ return p.textContent; });
+    expect(parts.join()==="Character,Head,Shirt,Shorts,Bag,Shoes", "parts: "+parts.join());
+    var O = W.__cruxOutfit, open = function(slot){ return Object.keys(O.items).filter(function(id){ return O.items[id].slot===slot && O.unlocked(O.items[id], 12, 0); }).length; };
+    await czPart("shirt");
+    expect(qa("#outfitPickerGrid [data-outfit-item]").length===open("shirt")+1 && q('#outfitPickerGrid .cz-swatch.plain[data-outfit-item=""]'), "shirt swatches: "+qa("#outfitPickerGrid [data-outfit-item]").length);
+    await czPart("shorts");
+    expect(qa("#outfitPickerGrid [data-outfit-item]").length===open("shorts")+1, "shorts swatches: "+qa("#outfitPickerGrid [data-outfit-item]").length);
+    await wear("tee-red"); await wear("shorts-navy");
     var o = saved().character.outfit; expect(o.shirt==="tee-red" && o.shorts==="shorts-navy", "equip not saved: "+JSON.stringify(o));
+    await czPart("shirt");
     expect(q('#outfitPickerGrid [data-outfit-item="tee-red"]').classList.contains("selected"), "tee not shown selected");
     var layers = qa("#characterBody img.outfit-layer");
     expect(layers.length===2 && layers.every(function(i){ return /otint-/.test(i.style.filter); }), "Home layers: "+layers.length);
-    await click(q('#outfitPickerGrid [data-outfit-kind="headlamp"]'), 200);
-    expect(qa("#outfitPickerGrid .picker-item").filter(function(b){ return /^Headlamp/.test((b.querySelector(".picker-name")||{}).textContent||""); }).length===6, "headlamp count");
-    await click(q('#outfitPickerGrid [data-outfit-item="headlamp-black"]'), 200);
+    await wear("headlamp-black");
     expect(saved().character.outfit.headband==="headlamp-black", "headlamp not saved");
     var root = W.document.documentElement, grid = q("#outfitPickerGrid");
     expect(root.scrollWidth<=root.clientWidth+1 && grid.scrollWidth<=grid.clientWidth+1, "page or picker overflows horizontally");
-    await click(q('#outfitPickerGrid [data-outfit-slot="shirt"][data-outfit-item=""]'), 200);
+    await czPart("shirt"); await click(q('#outfitPickerGrid [data-outfit-slot="shirt"][data-outfit-item=""]'), 200);
     expect(saved().character.outfit.shirt===null, "Plain didn't clear the shirt");
-    await boot(JSON.parse(STORE[KEY])); await openCustomize();
+    await boot(JSON.parse(STORE[KEY])); await openCustomize(); await czPart("shorts");
     expect(q('#outfitPickerGrid [data-outfit-item="shorts-navy"]').classList.contains("selected"), "shorts not selected after reload");
   });
 
@@ -1800,14 +1823,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(O.variantUnlocked("sandstone", 10) && !O.variantUnlocked("sandstone", 9), "sandstone unlocks at level 10");
     expect(O.variantUnlocked("moss", 18) && !O.variantUnlocked("moss", 17), "moss unlocks at level 18");
     await openCustomize();
-    var grid = $("characterPickerGrid"), items = grid.querySelectorAll(".picker-item");
-    expect(items.length===5, "picker items: "+items.length);
-    expect(grid.closest(".settings-section").nextElementSibling.id==="arrangeSection", "Character isn't the first section");
-    var locked = grid.querySelectorAll(".picker-item.locked");
-    expect(locked.length===3 && Array.from(locked).every(function(b){ return b.disabled; }), "locked: "+locked.length);
-    expect(/Level 5/.test(locked[0].textContent) && /Level 10/.test(locked[1].textContent) && /Level 18/.test(locked[2].textContent), "hints: "+Array.from(locked).map(function(b){ return b.textContent; }).join(" | "));
-    await click(locked[0], 150);
-    expect(saved().character.variant==="default", "a locked variant was equipped");
+    // Customize opens on Climber > Character; locked characters are hidden behind one lock tile and a "Next:" line (owner-approved redesign 2026-12-19)
+    var grid = $("characterPickerGrid"), items = grid.querySelectorAll("[data-character-variant]");
+    expect(visible("characterPickerGrid") && !visible("czRoomPane"), "Customize didn't open on Climber > Character");
+    expect(items.length===2 && items[0].getAttribute("data-character-variant")==="default" && items[1].getAttribute("data-character-variant")==="nopack", "level 1 characters: "+items.length);
+    expect(grid.querySelectorAll(".cz-lock-tile").length===1, "one lock tile");
+    var nx = (q("#czCharNext #czNext")||{}).textContent||"";
+    expect(/Next: Slate at level 5/.test(nx) && /2 more after that/.test(nx), "next: "+nx);
+    expect(!q('#characterPickerGrid [data-character-variant="slate"]'), "a locked character is pickable");
     // a saved-but-locked choice (e.g. a restored backup at a lower level) draws as default, nothing is rewritten
     var s = clone(TEMPLATE); s.character.variant = "moss";
     await boot(s); await goHome();
@@ -1816,16 +1839,20 @@ and the project rules. It runs on its own private copy of the data, never your r
     // level 10: slate and sandstone open, moss still locked
     var s2 = clone(TEMPLATE); s2.settings.devLevel = 10;
     await boot(s2); await openCustomize();
-    expect(qa("#characterPickerGrid .picker-item.locked").length===1, "level 10 locked count: "+qa("#characterPickerGrid .picker-item.locked").length);
+    expect(qa("#characterPickerGrid [data-character-variant]").length===4, "level 10 characters: "+qa("#characterPickerGrid [data-character-variant]").length);
+    nx = (q("#czCharNext #czNext")||{}).textContent||"";
+    expect(/Next: Moss at level 18/.test(nx) && !/more after that/.test(nx), "level 10 next: "+nx);
     await click(q('#characterPickerGrid [data-character-variant="sandstone"]'), 250);
     expect(saved().character.variant==="sandstone", "choice not saved: "+saved().character.variant);
     expect(artIs($("characterStage").getAttribute("src")||"", /variants\/sandstone\/idle\//), "Home climber: "+$("characterStage").getAttribute("src"));
     expect(artIs($("heroAvatarImg").getAttribute("src"), /variants\/sandstone\//), "level-chip avatar: "+$("heroAvatarImg").getAttribute("src"));
     expect(q('#characterPickerGrid .picker-item.selected').getAttribute("data-character-variant")==="sandstone", "selected state");
     // outfit layers stack over the variant on Home
-    for(var id of ["teal-knit", "teal", "blue"]){ await click(q('#outfitPickerGrid [data-outfit-item="'+id+'"]'), 200); }
+    expect(artIs($("czPreviewStage").getAttribute("src")||"", /variants\/sandstone\/idle\/idle-01/), "Customize preview: "+$("czPreviewStage").getAttribute("src"));
+    for(var id of ["teal-knit", "teal", "blue"]){ await wear(id); }
     var layers = qa("#characterBody img.outfit-layer");
     expect(layers.length===3 && layers[0].previousElementSibling.id==="characterStage", "outfit over the variant: "+layers.length);
+    await czPart("character");
     await click(q('#characterPickerGrid [data-character-variant="default"]'), 250);
     expect(saved().character.variant==="default" && !artIs($("characterStage").getAttribute("src"), /variants\//), "back to default");
   });
@@ -1879,9 +1906,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     ["climb/climb-hang-two", "climb/climb-reach-right", "climb/climb-chalk-up"].forEach(function(k){ expect(O.variants.nopack.outfitSkip.shorts.indexOf(k)>-1, "shorts must skip "+k+" on nopack"); });
     // Home: equip nopack from the picker at level 1, wear a shirt + shorts
     var s = clone(TEMPLATE); s.settings.devLevel = 8; s.character.outfit = { shirt:"tee-red", shorts:"shorts-navy" };
-    await boot(s); await openCustomize();
+    await boot(s); await openCustomize(); await czPart("shirt");
     expect(!q('#outfitPickerGrid .picker-group-note'), "a note shows on the default climber");
-    expect(!q('#characterPickerGrid [data-character-variant="nopack"]').disabled, "nopack is locked in the picker");
+    await czPart("character");
+    expect(q('#characterPickerGrid [data-character-variant="nopack"]') && !q('#characterPickerGrid [data-character-variant="nopack"]').disabled, "nopack is locked in the picker");
     await click(q('#characterPickerGrid [data-character-variant="nopack"]'), 250);
     expect(saved().character.variant==="nopack", "choice not saved: "+saved().character.variant);
     expect(saved().character.outfit.shirt==="tee-red", "the worn shirt was dropped from the save");
@@ -1889,11 +1917,67 @@ and the project rules. It runs on its own private copy of the data, never your r
     var layers = qa("#characterBody img.outfit-layer");
     expect(layers.filter(function(l){ return /^shirt\//.test(layerKey(l)); }).every(function(l){ return l.hidden; }), "a shirt layer shows on nopack: "+layers.map(layerKey).join());
     expect(layers.some(function(l){ return /^shorts\//.test(layerKey(l)); }), "no shorts layer on nopack: "+layers.map(layerKey).join());
+    // the preview drops the shirt too, and Customize > Shirt says why (the pick stays selected, it's kept in the save)
+    expect(qa("#czPreviewBody img.outfit-layer").filter(function(l){ return /^shirt\//.test(layerKey(l)); }).every(function(l){ return l.hidden; }), "the preview shows a shirt on nopack");
+    await czPart("shorts");
+    expect(!q('#outfitPickerGrid .picker-group-note'), "a 'not shown' note under Shorts");
+    await czPart("shirt");
     var note = q('#outfitPickerGrid .picker-group-note');
-    expect(note && /No backpack/.test(note.textContent) && /Shirt/.test(note.previousElementSibling.textContent), "no 'not shown' note under Shirt: "+(note && note.textContent));
+    expect(note && /Not shown on No backpack/.test(note.textContent) && q('#czParts [data-cz-part="shirt"]').getAttribute("aria-pressed")==="true", "no 'not shown' note under Shirt: "+(note && note.textContent));
     expect(qa("#outfitPickerGrid .picker-group-note").length===1, "notes: "+qa("#outfitPickerGrid .picker-group-note").length);
-    var tee = q('#outfitPickerGrid [data-outfit-item="tee-red"] img');
-    expect(!artIs(tee.getAttribute("src"), /variants\/nopack\//), "shirt thumbnail drawn on nopack: "+tee.getAttribute("src"));
+    expect(q('#outfitPickerGrid [data-outfit-item="tee-red"]').classList.contains("selected"), "the kept shirt isn't shown as picked");
+  });
+  test("Customize: Climber | Room tabs, a live preview, Shuffle and Reset, swatch colours and names, 44px targets", async function(){
+    var s = clone(TEMPLATE); s.settings.devLevel = 40;
+    await boot(s); await openCustomize();
+    var O = W.__cruxOutfit, C = W.__cruxCustomize;
+    expect(C, "customize test hook missing");
+    // tabs
+    expect(q('[data-cz-tab="climber"]').getAttribute("aria-pressed")==="true" && visible("czClimberPane") && !visible("czRoomPane"), "Customize didn't open on Climber");
+    await czTab("room");
+    expect(visible("czRoomPane") && !visible("czClimberPane") && visible("environmentPickerGrid") && visible("decoratePickerGrid") && visible("arrangeFromCustomizeBtn"), "Room tab: gym, decorate, arrange");
+    expect(!visible("roomLabSection"), "Room Lab shows with the dev switch off");
+    await czTab("climber");
+    // every colour has a swatch colour, and the hue-tinted ones aren't the grey fallback
+    Object.keys(O.items).forEach(function(id){
+      var c = C.swatch(id);
+      expect(/^#[0-9a-f]{6}$/i.test(c) && (id==="beanie-grey" || c.toLowerCase()!=="#949494"), id+": swatch colour "+c);
+    });
+    // every swatch shown has its item name for screen readers, and the picked name shows as text
+    for(var part of ["shirt", "shorts", "chalkbag", "shoes"]){
+      await czPart(part);
+      var sw = qa("#outfitPickerGrid [data-outfit-item]").filter(function(b){ return b.getAttribute("data-outfit-item"); });
+      expect(sw.length && sw.every(function(b){ return b.getAttribute("aria-label")===O.items[b.getAttribute("data-outfit-item")].name; }), part+": swatch labels");
+      expect(q("#outfitPickerGrid .cz-swatch.plain").getAttribute("aria-label")==="Plain (original)" && /Plain/.test(q("#czPicked").textContent), part+": Plain first and named");
+    }
+    // the preview updates on every pick
+    await wear("beanie-red");
+    var shown = qa("#czPreviewBody img.outfit-layer").filter(function(l){ return !l.hidden; }).map(layerKey);
+    expect(shown.length===1 && /^painted-beanie\/idle\/idle-01$/.test(shown[0]), "preview layers: "+shown.join());
+    await czPart("character"); await click(q('#characterPickerGrid [data-character-variant="moss"]'), 250);
+    expect(artIs($("czPreviewStage").getAttribute("src")||"", /variants\/moss\/idle\/idle-01/), "preview didn't change character");
+    // Shuffle: only unlocked picks, saved, and the preview follows
+    var sv;
+    for(var n = 0; n<4; n++){
+      await click("czShuffleBtn", 200);
+      sv = saved().character;
+      expect(O.variantUnlocked(sv.variant, 40), "shuffled to a locked character: "+sv.variant);
+      O.slots.forEach(function(slot){ var id = sv.outfit[slot]; expect(id===null || (O.items[id] && O.items[id].slot===slot && O.unlocked(O.items[id], 40, 0)), "shuffle picked "+id+" for "+slot); });
+    }
+    expect(artIs($("czPreviewStage").getAttribute("src")||"", sv.variant==="default" ? /mascot\/climber\/default\/idle\/idle-01/ : new RegExp("variants\\/"+sv.variant+"\\/idle\\/idle-01")), "preview after shuffle: "+$("czPreviewStage").getAttribute("src"));
+    // Reset: Default character, no outfit
+    await click("czResetBtn", 250);
+    sv = saved().character;
+    expect(sv.variant==="default" && O.slots.every(function(slot){ return sv.outfit[slot]===null; }), "reset: "+JSON.stringify(sv.outfit)+" "+sv.variant);
+    expect(!qa("#czPreviewBody img.outfit-layer").some(function(l){ return !l.hidden; }) && !qa("#characterBody img.outfit-layer").some(function(l){ return !l.hidden; }), "layers left after Reset");
+    // touch targets are at least 44px
+    await czPart("headband"); await click(q('#outfitPickerGrid [data-outfit-kind="hats"]'), 150);
+    var small = qa("#customizeOverlay .cz-seg-btn, #customizeOverlay .cz-part, #customizeOverlay .cz-act, #outfitPickerGrid .cz-chip, #outfitPickerGrid .cz-swatch").filter(function(b){ var r = b.getBoundingClientRect(); return r.width<44 || r.height<44; });
+    expect(!small.length, "targets under 44px: "+small.map(function(b){ return b.textContent||b.getAttribute("aria-label"); }).join());
+    // Room Lab shows in the Room tab when the dev switch is on
+    var s2 = clone(TEMPLATE); s2.settings.devRoomLab = true;
+    await boot(s2); await openCustomize(); await czTab("room");
+    expect(visible("roomLabSection"), "Room Lab missing from the Room tab");
   });
   test("Character variant: the Wall climber and the share card use the equipped variant", async function(){
     var s = wallSave([{ daysAgo:2 }, { daysAgo:1 }]); s.character.variant = "slate"; s.settings.devLevel = 10;
@@ -1967,12 +2051,12 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Home: Arrange room is inside Customize and still drags, resets and finishes", async function(){
     var seed = clone(TEMPLATE); seed.character = seed.character || {}; seed.character.decorations = [];
     await boot(seed); await goHome();
-    await click("openCustomizeBtn");
+    await click("openCustomizeBtn"); await czTab("room"); // Arrange room is on Customize > Room (2026-12-19)
     expect(visible("arrangeFromCustomizeBtn") && $("arrangeFromCustomizeBtn").disabled, "Arrange room should wait for a decoration");
     await click("closeCustomizeBtn");
     seed.character.decorations = ["haybail", "chalkbag"];
     await boot(seed); await goHome();
-    await click("openCustomizeBtn");
+    await click("openCustomizeBtn"); await czTab("room");
     expect(visible("arrangeFromCustomizeBtn") && !$("arrangeFromCustomizeBtn").disabled, "Arrange room isn't available in Customize");
     await click("arrangeFromCustomizeBtn", 250);
     expect(!visible("customizeOverlay"), "Customize stayed open");

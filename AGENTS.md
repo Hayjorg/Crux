@@ -130,9 +130,21 @@ generated `sw.js` (service worker: page network-first, pictures and fonts cached
   - `midFrames:true` (default and nopack): Home climb's in-between frames play for this variant (`climbMidOn`), resolved to its own copy.
   - `outfitSkip:{ slot: [frame keys] | true }`, checked in `outfitLayersFor`: nopack never draws the **shirt** (its masks were cut where the pack
     covers the back and straps, so cream tee strips show on every frame) and skips **shorts** on `climb-hang-two`, `climb-reach-right`, `climb-chalk-up`
-    (brown patch where the pack hung). A worn shirt stays in the save; Customize shows "Not shown on No backpack" under Shirt and draws its thumbnails
-    on the default climber; a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
+    (brown patch where the pack hung). A worn shirt stays in the save; Customize > Shirt shows "Not shown on No backpack" (the pick stays selected); a never-drawn slot doesn't count as an outfit for the mid frames. Headwear, chalk bag and shoes fit as they are.
     Review sheets: `art-source/generated/no-pack/review/outfits-*.png`. Tests: "No backpack:" and "Home climb: the no-backpack climber ...".
+
+## Customize sheet layout (2026-12-19, owner-approved: less scrolling, fewer choices on screen)
+
+- **Two tabs:** Climber | Room (`customizeTab`, view state only). Room holds the Gym picker, Arrange room, Decorate and (dev switch) Room Lab, unchanged.
+- **Climber tab:** a live preview (`#czPreviewStage`, the variant's idle-01 with outfit layers via `outfitFollow`), Shuffle (random unlocked
+  character + Plain or an unlocked item per part; parts the character never shows are left alone) and Reset (Default, no outfit).
+  Then part tabs Character / Head / Shirt / Shorts / Bag / Shoes (`customizePart`); only the open part's options are on screen.
+- **Character:** every unlocked variant in `CLIMBER_VARIANT_ORDER` as a picture tile. **Head:** type chips (None + each `OUTFIT_HEAD_KINDS` type with
+  an unlocked item; labels in `CZ_HEAD_LABEL`), then colour swatches. **Other parts:** "Plain (original)" swatch, then unlocked colours.
+  Swatch colour = `tint.color`, else `OUTFIT_SWATCH[id]` (hue-tinted and untinted rows; a new such row needs an entry there).
+- **Locked items are hidden:** one dashed lock plus "Next: <name> at level N (or X Wall holds)" and "K more after that" (`czNextHTML`).
+- Same items, unlock rules and save fields (`state.character.variant`, `state.character.outfit.*`). Tests: "Customize:" and the Outfit/Hats/Accessories/
+  Character variant/No backpack blocks in `dev/tests.html` (helpers `czTab`, `czPart`, `wear`).
 
 ## Parked hats (2026-10-11)
 
@@ -173,7 +185,7 @@ They live in the existing `headband` slot (one head item at a time), as 24 rows 
   DOM layers use an inline SVG `feColorMatrix` filter (`outfitFilterCSS()`), the share card the same numbers in `outfitTintCanvas()`.
   Hue-rotate alone cannot colour a grey, so never use `{hue,sat,bri}` on this art.
 - **Two tint kinds, one path** (`outfitFilterCSS` / `outfitTintMatrix` / `outfitTintCanvas`, merged 2026-10-10 with the colourways): `{hue,sat,bri}` re-hues coloured art (the 23 knit/bag/shoe colourways); `{color}` colourises grey art (hats).
-- **Picker**: Customize > Outfit > Headwear shows chips by `kind` (Headbands / Beanies / Caps / Bandanas), earliest unlock first.
+- **Picker**: Customize > Climber > Head shows type chips by `kind`, earliest unlock first (see "Customize sheet layout").
 - **Blob ids** (`OUTFIT_BLOB["beanie/idle/idle-01"]` etc.) are empty until Claude uploads the three folders (rule 2).
 
 ## Accessories: buckets, headlamps, berets, shirts, shorts (2026-10-11; buckets and berets PARKED, headlamps/shirts/shorts live)
