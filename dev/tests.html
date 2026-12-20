@@ -141,7 +141,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await ackSafety();
     expect(!visible("legalOverlay"), "notice didn't close after 'I understand'");
     expect(saved() && saved().settings.ackSafety, "acknowledgement wasn't saved");
-    TEMPLATE = saved();
+    TEMPLATE = saved(); TEMPLATE.settings.pets = false; // pets sit over Home; only the "Pets:" tests turn them on
     await boot();
     expect(!visible("legalOverlay"), "notice came back after reload");
   });
@@ -4618,10 +4618,12 @@ and the project rules. It runs on its own private copy of the data, never your r
     return e ? e[0] : "";
   }
 
-  test("Pets: off by default; taps, double taps, a long press and a stroke each play their own clip; a bird lands and leaves", async function(){
+  test("Pets: on by default with the two dogs, off by the switch; taps, double taps, a long press and a stroke each play their own clip; a bird lands and leaves", async function(){
     await boot(clone(TEMPLATE));
-    expect(!D.getElementById("petsLayer"), "pets showed without the switch");
-    var seed = clone(TEMPLATE); seed.settings.devPets = true; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
+    expect(!D.getElementById("petsLayer"), "pets showed with the switch off");
+    var fresh = clone(TEMPLATE); delete fresh.settings.pets; delete fresh.settings.petsHidden; await boot(fresh);
+    expect(W.__cruxPets.list().map(function(p){ return p.id; }).join()==="maggie,pablo", "a save without the setting should get the two dogs");
+    var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = []; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
     await boot(seed);
     var P = W.__cruxPets;
     expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
@@ -4648,7 +4650,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
-    var seed = clone(TEMPLATE); seed.settings.devPets = true;
+    var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = [];
     await boot(seed);
     var P = W.__cruxPets, ball = D.getElementById("petBall");
     expect(ball, "no ball in the gym");

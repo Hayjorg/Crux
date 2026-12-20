@@ -1846,7 +1846,7 @@
     *{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;}
   }
 
-  /* ==== PETS (dev switch; see AGENTS.md "Pets") ==== */
+  /* ==== PETS (see AGENTS.md "Pets") ==== */
   .pets-layer{ position:absolute; inset:0; pointer-events:none; }
   .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
     transform:translate(-50%,-100%) scale(var(--s,1)); transform-origin:50% 100%; display:flex; align-items:flex-end; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
@@ -2750,6 +2750,13 @@
       </div>
     </div>
 
+    <div class="settings-section" id="petsSection">
+      <p class="settings-section-title">Pets</p>
+      <div class="switch-row">
+        <div><div class="switch-label">Gym pets</div><div class="switch-desc">Pets on Home. Pick who's out under Customize, Room.</div></div>
+        <button type="button" class="switch" data-setting="pets" aria-pressed="false" aria-label="Gym pets"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
     <div class="settings-section" id="soundsSection">
       <p class="settings-section-title">Sounds</p>
       <div class="switch-row">
@@ -2927,10 +2934,6 @@
       <div class="switch-row">
         <div><div class="switch-label">Preview every gym</div><div class="switch-desc">See all four new rooms and their decorations now, before you reach their levels</div></div>
         <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false" aria-label="Preview every gym"><span class="switch-thumb"></span></button>
-      </div>
-      <div class="switch-row">
-        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">Maggie, Pablo, a cat, two parrots, a flying squirrel and a parked van on Home</div></div>
-        <button type="button" class="switch" data-setting="devPets" aria-pressed="false" aria-label="Gym pets"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
         <div><div class="switch-label">Room Lab</div><div class="switch-desc">Placement-testing squares in Customize and the Garage</div></div>
@@ -3902,7 +3905,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, devPets:false, petsHidden:[], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, pets:true, petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -4593,8 +4596,8 @@
     document.querySelectorAll("#customizeOverlay [data-cz-tab]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-cz-tab")===customizeTab)); });
     document.getElementById("czClimberPane").hidden = room;
     document.getElementById("czRoomPane").hidden = !room;
-    document.getElementById("petPickerSection").hidden = !state.settings.devPets; // PETS hook
-    document.getElementById("petPicker").innerHTML = state.settings.devPets ? petPickerHTML() : ""; // PETS hook
+    document.getElementById("petPickerSection").hidden = !state.settings.pets; // PETS hook
+    document.getElementById("petPicker").innerHTML = state.settings.pets ? petPickerHTML() : ""; // PETS hook
     document.querySelectorAll("#czParts [data-cz-part]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-cz-part")===customizePart)); });
     var charPart = customizePart==="character";
     document.getElementById("characterPickerSection").hidden = !charPart;
@@ -9776,7 +9779,7 @@
     frameAddr:perchFrameAddr, idleFrame:perchIdleFrame, sceneBox:perchSceneBox, accessories:ACCESSORIES, gearHolds:PERCH_GEAR_HOLDS, autoHop:autoHopOnce, levelUp:celebrateLevelUp, offsetX:function(){ return wanderOffsetX; }, vis:sceneVisible };
   /* ==== END HOME PERCH ==== */
 
-  /* ==== PETS (dev switch `settings.devPets`, off by default; Maggie and Pablo are the owner's two dogs) ==== */
+  /* ==== PETS (`settings.pets`, on by default with the two dogs out; Maggie and Pablo are the owner's two dogs) ==== */
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
@@ -9808,7 +9811,8 @@
   function petIdle(p){ p.mode = "idle"; p.el.classList.remove("walking"); petPlay(p, "idle", true); }
   function petFrames(now){
     petRaf = requestAnimationFrame(petFrames);
-    if(prefersReducedMotion) return;
+    var games = document.getElementById("gamesOverlay");
+    if(prefersReducedMotion || document.hidden || (games && !games.hidden)) return; // a game or a hidden page gets the whole frame budget
     petList.forEach(function(p){
       var f = Math.floor((now - p.t0)*p.fps/1000);
       if(p.loop) return petDraw(p, ((f%48)+48)%48);
@@ -9967,7 +9971,7 @@
     el.addEventListener("click", function(e){ e.stopPropagation(); if(e.detail===0) petThrow((Math.random()-0.5)*0.8, -1.2); }); // keyboard
   }
   function petTick(){
-    if(!state.settings.devPets || document.getElementById("view-home").hidden){ petsStop(); return; }
+    if(!state.settings.pets || document.getElementById("view-home").hidden){ petsStop(); return; }
     var layer = document.getElementById("petsLayer"), b = petBox(); petClock++;
     layer.hidden = !!arrangeMode; var van = document.getElementById("petVanBg"); if(van) van.hidden = !!arrangeMode;
     if(arrangeMode || !b.w) return;
@@ -9993,7 +9997,7 @@
   }
   // Called whenever the Home scene is drawn (and when the switch changes): creates the pets once, then re-seats them.
   function petsSync(){
-    if(!state.settings.devPets){ petsStop(); return; }
+    if(!state.settings.pets){ petsStop(); return; }
     var b = petBox(); if(!b.w) return;
     var layer = document.getElementById("petsLayer");
     if(!layer){
@@ -14097,7 +14101,7 @@
       if(key==="hrShow"){ if(!state.settings.hrShow) hrDisconnect(); hrRender(); }
       if(key==="appSound" && !state.settings.appSound) sfxAppMute();
       if(key==="devRoomLab") renderRoomLab();
-      if(key==="devPets") petsSync(); // PETS hook
+      if(key==="pets") petsSync(); // PETS hook
       if(key==="devPreviewGyms"){ lastUnlockedEnvCount = null; renderCharacterCard(); } // a preview isn't an unlock: no toast
     });
   });

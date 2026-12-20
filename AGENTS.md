@@ -465,14 +465,14 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 - **Honest looks:** a hold far to the side of him is reached by zigzag stances with the body turned up to 55 (rarely 80) degrees; the mid-move swing is the old one (near horizontal at the end of some moves); a small distance (5 to 20 px) is an excursion of two moves away and back because the fist spacing is fixed; the old holds above / below him disappear when he is re-routed. At the grab the jump frame swaps to the hang frame in one step (position and size continuous, the pose changes); the hang pose is larger than the jump frame at that moment. Not verified on a real phone.
 - **To remove:** replace `climbPlan` / `climbSplice` use in `climbGoTo` with the old nearest-stance goal, delete `climbJumpTarget` / `climbAct` / `c.pend`, and the `direct` / `fromWall` lines in `perchTravel`.
 
-## Pets (dev switch, 2026-12-20)
+## Pets (2026-12-20; on for everyone, owner asked)
 
-`settings.devPets` (Developer settings -> Gym pets, default off) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
+`settings.pets` (Settings -> Pets, default on; a new save shows only the two dogs and the van) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
 darker), a cat, two parrots and a flying squirrel to Home, with an old Previa-style van parked behind the climber (a background
 picture, not a toy: the owner does not want it to move). All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`).
 Gestures (`petTouch`): tap = a turn of its reaction clips (a bird or the squirrel flies somewhere else), double tap = its tricks,
 long press = curls up asleep (a tap wakes it), swipe = petting with a heart. The red ball can be flicked to the back of the gym
-(`petThrow`); a dog or the cat walks to it, picks it up and carries it home. Customize > Room > "Pets out" (only with the switch
+(`petThrow`); a dog or the cat walks to it, picks it up and carries it home. Customize > Room > "Pets out" (only with pets
 on) picks which pets and the van show; saved as `settings.petsHidden` (normalised in `normalizeState()`). Walk time follows the
 distance, so feet don't skate.
 **Art:** each clip is a sprite sheet `assets/pets/<art>-<clip>.sheet.webp` (8 x 6 = 48 frames), played by `petPlay`/`petFrames`
@@ -480,8 +480,7 @@ so a tap always starts at frame 0; reduced motion shows frame 0. Cell sizes are 
 image-to-video (`art-source/generated/local-ai-test/pets/night.py`, `night2.py`), cut out by `export_sheets.py`, wired in by
 `wire_sheets.py` with `pet-anim.json`. Some picks are frame subsets (`SPEC`): the dogs' petting takes drew a human hand and the
 birds fell over instead of sleeping.
-Blob ids are filled in when uploaded (rule 2). Keep the switch off by default until the owner approves showing pets to everyone.
-Tests: "Pets:" via `window.__cruxPets`.
+Blob ids are filled in when uploaded (rule 2).
 
 ## Smooth motion (2026-12-16)
 
