@@ -472,6 +472,9 @@ darker), a cat and two parrots to Home. All in the `PETS` blocks in `crux.html` 
 the cat makes it hop, then wag; tapping a parrot makes it fly. One parrot at a time may land on the climber's head and leaves when
 he steps, jumps, perches or climbs. Nothing about them is saved. Art in `assets/pets/` was painted locally (ComfyUI + Z-Image
 Turbo, climber grain added; masters and scripts in `art-source/generated/local-ai-test/pets/`), one picture per pose, moved in code.
+Animations (all code plus `*-blink.png` frames): breathing, blinking, waddling walks, hops, wags, naps, flapping flights.
+A toy 1993 Previa-style van (`van.png`) can be dragged along the floor (rolls a little, pets hop aside; arrow keys move it);
+its place is not saved. Reduced motion keeps only taps and dragging.
 Blob ids are empty until Claude uploads them (rule 2). Keep the switch off by default until the owner approves
 (a push to `main` updates the public app). Tests: "Pets:" via `window.__cruxPets`.
 

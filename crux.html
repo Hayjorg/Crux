@@ -1850,6 +1850,20 @@
   .pets-layer{ position:absolute; inset:0; pointer-events:none; }
   .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
     transform:translate(-50%,-100%); display:flex; align-items:flex-end; justify-content:center; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .pet-body{ display:block; width:100%; transform-origin:50% 100%; animation:pet-breathe 3.2s ease-in-out infinite; }
+  .pet-bird .pet-body{ animation-duration:2.1s; }
+  .pet.walking{ transition:left 2.4s linear; }
+  .pet.walking .pet-body{ animation:pet-waddle .4s ease-in-out infinite; }
+  .pet.napping .pet-body{ animation-duration:5s; }
+  .pet.napping::after{ content:"z z"; position:absolute; top:-6px; right:0; color:#fff3dc; font:700 14px/1 sans-serif; text-shadow:0 1px 2px #2a1c12; animation:pet-z 2s ease-in-out infinite; }
+  .pet-van{ width:25%; touch-action:none; cursor:grab; }
+  .pet-van .pet-body{ animation:none; }
+  .pet-van.driving{ cursor:grabbing; } .pet-van.driving .pet-body{ animation:pet-rumble .18s linear infinite; }
+  .pet-van.rolling{ transition:left .6s cubic-bezier(.2,.7,.4,1); } .pet-van.rolling .pet-body{ animation:pet-rumble .18s linear 3; }
+  @keyframes pet-breathe{ 0%,100%{ scale:1 1; } 50%{ scale:1.015 1.035; } }
+  @keyframes pet-waddle{ 0%,100%{ rotate:-5deg; translate:0 0; } 25%,75%{ translate:0 -5px; } 50%{ rotate:5deg; translate:0 0; } }
+  @keyframes pet-rumble{ 0%,100%{ translate:0 0; rotate:-.8deg; } 50%{ translate:0 -2px; rotate:.8deg; } }
+  @keyframes pet-z{ 0%{ opacity:0; translate:0 4px; } 50%{ opacity:1; } 100%{ opacity:0; translate:6px -10px; } }
   .pet img{ width:100%; height:auto; display:block; pointer-events:none; transform-origin:50% 100%; filter:drop-shadow(0 2px 2px rgba(20,14,8,.45)); }
   .pet-dog{ width:17%; } .pet-cat{ width:14%; } .pet-bird{ width:10%; }
   .pet-bird{ transition:left .9s cubic-bezier(.4,0,.6,1), top .9s cubic-bezier(.3,-.6,.6,1); }
@@ -1860,7 +1874,7 @@
   @keyframes pet-flap{ from{ transform:scaleY(1); } to{ transform:scaleY(.82) translateY(-4px); } }
   @keyframes pet-jump{ 0%,100%{ transform:translateY(0); } 15%{ transform:scaleY(.88); } 55%{ transform:translateY(-45%); } 88%{ transform:scaleY(.92); } }
   @keyframes pet-wag{ 0%,100%{ transform:rotate(0); } 20%,60%{ transform:rotate(-7deg); } 40%,80%{ transform:rotate(7deg); } }
-  @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet img{ animation:none !important; } }
+  @media (prefers-reduced-motion: reduce){ .pet-bird, .pet.walking, .pet-van.rolling{ transition:none; } .pet img, .pet .pet-body, .pet::after{ animation:none !important; } }
   /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
   #view-wall, .wl-sheet, .wl-card{--wl-purple:#8A6FD1;--wl-gold:#E0A83A;--wl-gold-hi:#FBE7B0;--wl-rope:#C2562F;--wl-rope-hi:#F08A5D;}
@@ -2926,7 +2940,7 @@
         <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false" aria-label="Preview every gym"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
-        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">Maggie, Pablo, a cat and two parrots on Home</div></div>
+        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">Maggie, Pablo, a cat, two parrots and a toy van on Home</div></div>
         <button type="button" class="switch" data-setting="devPets" aria-pressed="false" aria-label="Gym pets"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
@@ -7675,7 +7689,11 @@
       green: asset("pets/bird-green.png", ""),
       blue: asset("pets/bird-blue.png", ""),
       greenFly: asset("pets/bird-green-fly.png", ""),
-      blueFly: asset("pets/bird-blue-fly.png", "")
+      blueFly: asset("pets/bird-blue-fly.png", ""),
+      maggieBlink: asset("pets/maggie-blink.png", ""),
+      pabloBlink: asset("pets/pablo-blink.png", ""),
+      catBlink: asset("pets/cat-blink.png", ""),
+      van: asset("pets/van.png", "")
     },
     garage: {
       background: asset("garage/background.png", "065027a2c9a922d690e45df4c3877299"),
@@ -9713,7 +9731,33 @@
   // In memory only: nothing about the pets is saved. A 200 ms tick runs only while the switch is on and Home is showing.
   var petList = [], petTimer = 0, petClock = 0;
   var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene
-  function petArt(p, flying){ var img = p.el.firstChild, src = IMG.pets[p.art + (flying ? "Fly" : "")]; if(img.getAttribute("src")!==src) img.src = src; }
+  function petArt(p, flying){ var img = p.el.querySelector("img"), src = IMG.pets[p.art + (flying ? "Fly" : "")]; if(img.getAttribute("src")!==src) img.src = src; }
+  function petBlink(p, shut){ var src = IMG.pets[p.art + (shut ? "Blink" : "")], img = p.el.querySelector("img"); if(src && img.getAttribute("src")!==src) img.src = src; }
+  function petWake(p){ p.napUntil = 0; p.el.classList.remove("napping"); petBlink(p, false); }
+  function petWalk(p){ // a waddle along the floor to a new spot
+    var b = petBox(), at = 0.08 + Math.random()*0.84; if(Math.abs(at - p.at[0])<0.15) return false;
+    p.at = [at, p.at[1]]; p.el.classList.add("walking"); p.walkUntil = petClock + 12; var h = petHome(p, b); petPlace(p, h[0], h[1]); return true;
+  }
+  // The toy van: dragged along the floor, rolls a little when let go; pets it passes hop out of the way. Its place is not saved.
+  function petVan(p){
+    var from = null, el = p.el;
+    function move(x, y){ var b = petBox(); p.at = [Math.max(0.1, Math.min(0.9, (x - b.x)/b.w)), Math.max(0.8, Math.min(0.99, y/b.h))]; var h = petHome(p, b); petFace(p, h[0]); p.x = h[0]; p.y = h[1]; el.style.left = h[0]+"px"; el.style.top = h[1]+"px"; el.style.zIndex = Math.round(h[1]); petNear(p); }
+    el.addEventListener("pointerdown", function(e){ e.preventDefault(); from = { x:e.clientX, y:e.clientY, px:p.x, py:p.y, last:e.clientX, v:0 }; try{ el.setPointerCapture(e.pointerId); }catch(err){} el.classList.remove("rolling"); });
+    el.addEventListener("pointermove", function(e){ if(!from) return; if(Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y)>4) el.classList.add("driving"); from.v = e.clientX - from.last; from.last = e.clientX; move(from.px + e.clientX - from.x, from.py + e.clientY - from.y); });
+    function end(){ if(!from) return; var v = from.v, drove = el.classList.contains("driving"); from = null; el.classList.remove("driving");
+      if(!drove){ if(!prefersReducedMotion) petDo(p, "jumping"); sfx("decor"); return; }
+      if(!prefersReducedMotion && Math.abs(v)>3){ el.classList.add("rolling"); move(p.x + v*8, p.y); }
+    }
+    el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+    el.addEventListener("keydown", function(e){ var d = { ArrowLeft:[-20,0], ArrowRight:[20,0], ArrowUp:[0,-10], ArrowDown:[0,10] }[e.key]; if(d){ e.preventDefault(); move(p.x + d[0], p.y + d[1]); } });
+  }
+  function petFace(p, x){ // the van picture faces left, the others face right when unmirrored
+    if(Math.abs(x - p.x)<1) return;
+    p.el.classList.toggle("left", p.kind==="van" ? x>p.x : x<p.x);
+  }
+  function petNear(van){
+    petList.forEach(function(p){ if((p.kind==="dog" || p.kind==="cat") && Math.abs(p.x - van.x)<45 && petClock>(p.hopAt || 0)){ p.hopAt = petClock + 8; petWake(p); if(!prefersReducedMotion) petDo(p, "jumping"); } });
+  }
   function petFlying(p, on){ p.el.classList.toggle("flying", on); petArt(p, on); }
   function petDo(p, move){ p.el.classList.remove("jumping", "wagging"); void p.el.offsetWidth; p.el.classList.add(move); }
   function petBox(){ // the visible part of the scene, in scene px (it can be cropped left and right)
@@ -9721,13 +9765,12 @@
     return { sc:sc, x:(W-vw)/2, w:vw, h:sc.clientHeight };
   }
   function petPlace(p, x, y){
-    if(x<p.x) p.el.classList.add("left"); else if(x>p.x) p.el.classList.remove("left");
+    petFace(p, x); if(p.kind!=="bird") p.el.style.zIndex = Math.round(y);
     p.x = x; p.y = y; p.el.style.left = x+"px"; p.el.style.top = y+"px";
   }
   function petHome(p, b){ // where it belongs when it is not on the climber
     if(p.kind==="bird"){ var s = PET_SPOTS[p.spot]; return [b.x + b.w*s[0], b.h*s[1]]; }
-    var at = p.id==="maggie" ? [0.11, 0.91] : p.id==="pablo" ? [0.27, 0.955] : [0.87, 0.92];
-    return [b.x + b.w*at[0], b.h*at[1]];
+    return [b.x + b.w*p.at[0], b.h*p.at[1]];
   }
   function petClimberBusy(){ return !!(homeClimb || homePerch || perchRun || motionPlaying); } // jumping, stepping, hanging or on the wall
   function petHead(){ // the top of the climber's head on the floor, scene px
@@ -9750,7 +9793,7 @@
   }
   function petTap(p){
     if(p.kind==="bird"){ petLeaveClimber(p); sfx("decor"); return; }
-    p.taps++; // a dog or the cat hops, then wags, in turn (reduced motion: nothing moves)
+    petWake(p); p.taps++; // a dog or the cat hops, then wags, in turn (reduced motion: nothing moves)
     if(!prefersReducedMotion) petDo(p, p.taps%2 ? "jumping" : "wagging");
     sfx("decor");
   }
@@ -9767,8 +9810,20 @@
         if(p.onClimber && petClock>p.rest) petLeaveClimber(p);
         return;
       }
-      if(prefersReducedMotion || petClock<p.rest) return;
-      if(Math.random()<0.012){ if(p.kind==="bird"){ if(Math.random()<0.4) petLand(p); else petLeaveClimber(p); } else { petDo(p, "wagging"); p.rest = petClock + 30; } }
+      if(p.kind==="van" || prefersReducedMotion) return;
+      if(p.walkUntil && petClock>=p.walkUntil){ p.walkUntil = 0; p.el.classList.remove("walking"); }
+      if(p.napUntil && petClock>=p.napUntil) petWake(p);
+      if(p.kind!=="bird" && !p.napUntil){ // blink now and then
+        if(petClock>=p.blinkAt){ petBlink(p, true); p.blinkAt = petClock + 12 + Math.floor(Math.random()*20); } else petBlink(p, false);
+      }
+      if(petClock<p.rest || p.napUntil) return;
+      if(Math.random()>0.025) return;
+      var roll = Math.random();
+      if(p.kind==="bird"){ if(roll<0.3) petLand(p); else if(roll<0.65) petLeaveClimber(p); else { petDo(p, "jumping"); p.rest = petClock + 8; } return; }
+      if(roll<0.5){ if(petWalk(p)) p.rest = petClock + 25; }
+      else if(roll<0.68){ petDo(p, "wagging"); p.rest = petClock + 15; }
+      else if(roll<0.82){ petDo(p, "jumping"); p.rest = petClock + 15; }
+      else { p.napUntil = petClock + 35; p.el.classList.add("napping"); petBlink(p, true); p.rest = petClock + 50; }
     });
   }
   function petsStop(){
@@ -9782,14 +9837,16 @@
     var layer = document.getElementById("petsLayer");
     if(!layer){
       layer = document.createElement("div"); layer.id = "petsLayer"; layer.className = "pets-layer"; b.sc.appendChild(layer);
-      petList = [{ id:"maggie", kind:"dog", art:"maggie", name:"Maggie" }, { id:"pablo", kind:"dog", art:"pablo", name:"Pablo" }, { id:"cat", kind:"cat", art:"cat", name:"Gym cat" },
+      petList = [{ id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.11, 0.91] }, { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.27, 0.955] }, { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.87, 0.92] },
+        { id:"van", kind:"van", art:"van", name:"Toy van", at:[0.68, 0.97] },
         { id:"bird1", kind:"bird", art:"green", spot:0, name:"Green bird" }, { id:"bird2", kind:"bird", art:"blue", spot:1, name:"Blue bird" }];
       petList.forEach(function(p){
         var el = document.createElement("button"); el.type = "button"; el.className = "pet pet-"+p.kind; el.setAttribute("data-pet", p.id);
-        el.setAttribute("aria-label", p.name); var pic = document.createElement("img"); pic.alt = ""; pic.draggable = false; el.appendChild(pic);
+        el.setAttribute("aria-label", p.name); var body = document.createElement("span"); body.className = "pet-body"; body.style.animationDelay = (-Math.random()*3).toFixed(2)+"s"; var pic = document.createElement("img"); pic.alt = ""; pic.draggable = false; body.appendChild(pic); el.appendChild(body);
         el.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); // never a climber pick-up or a climb tap
-        el.addEventListener("click", function(e){ e.stopPropagation(); petTap(p); });
-        p.el = el; petArt(p, false); p.taps = 0; p.rest = petClock + 15; p.flyUntil = 0; p.onClimber = false; p.x = 0; layer.appendChild(el);
+        el.addEventListener("click", function(e){ e.stopPropagation(); if(p.kind!=="van") petTap(p); else if(e.detail===0){ sfx("decor"); } });
+        p.el = el; petArt(p, false); p.taps = 0; p.rest = petClock + 15; p.flyUntil = 0; p.onClimber = false; p.x = 0; p.blinkAt = petClock + 5 + Math.floor(Math.random()*20); p.napUntil = 0; p.walkUntil = 0; layer.appendChild(el);
+        if(p.kind==="van") petVan(p);
         if(p.kind==="cat"){ el.classList.add("left"); }
       });
     }
