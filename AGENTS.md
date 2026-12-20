@@ -465,12 +465,14 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 - **Honest looks:** a hold far to the side of him is reached by zigzag stances with the body turned up to 55 (rarely 80) degrees; the mid-move swing is the old one (near horizontal at the end of some moves); a small distance (5 to 20 px) is an excursion of two moves away and back because the fist spacing is fixed; the old holds above / below him disappear when he is re-routed. At the grab the jump frame swaps to the hang frame in one step (position and size continuous, the pose changes); the hang pose is larger than the jump frame at that moment. Not verified on a real phone.
 - **To remove:** replace `climbPlan` / `climbSplice` use in `climbGoTo` with the old nearest-stance goal, delete `climbJumpTarget` / `climbAct` / `c.pend`, and the `direct` / `fromWall` lines in `perchTravel`.
 
-## Pets (dev switch, placeholder art, 2026-12-19)
+## Pets (dev switch, 2026-12-19)
 
-`settings.devPets` (Developer settings -> Gym pets, default off) adds a dog, a cat and two birds to Home. All in the `PETS` blocks in
-`crux.html` (`// PETS hook` lines: settings switch, `renderSceneEnvironment`). Tap the dog to jump or sit, a bird to make it fly;
-one bird at a time may land on the climber's head and leaves when he steps, jumps, perches or climbs. Nothing about them is saved.
-The art is inline SVG placeholder; painted art waits for the owner's approval. Keep the switch off by default until then
+`settings.devPets` (Developer settings -> Gym pets, default off) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
+darker), a cat and two parrots to Home. All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`). Tapping a dog or
+the cat makes it hop, then wag; tapping a parrot makes it fly. One parrot at a time may land on the climber's head and leaves when
+he steps, jumps, perches or climbs. Nothing about them is saved. Art in `assets/pets/` was painted locally (ComfyUI + Z-Image
+Turbo, climber grain added; masters and scripts in `art-source/generated/local-ai-test/pets/`), one picture per pose, moved in code.
+Blob ids are empty until Claude uploads them (rule 2). Keep the switch off by default until the owner approves
 (a push to `main` updates the public app). Tests: "Pets:" via `window.__cruxPets`.
 
 ## Smooth motion (2026-12-16)

@@ -4624,10 +4624,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     var seed = clone(TEMPLATE); seed.settings.devPets = true; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
     await boot(seed);
     var P = W.__cruxPets;
-    expect(P.list().length===4 && D.querySelectorAll("#petsLayer .pet").length===4, "expected a dog, a cat and two birds");
-    var dog = D.querySelector('[data-pet="dog"]'); dog.click(); await wait(50);
+    expect(P.list().length===5 && D.querySelectorAll("#petsLayer .pet img").length===5, "expected Maggie, Pablo, a cat and two birds");
+    var dog = D.querySelector('[data-pet="maggie"]'); dog.click(); await wait(50);
     expect(dog.classList.contains("jumping"), "a tap didn't make the dog jump");
-    dog.click(); expect(dog.classList.contains("sitting"), "a second tap didn't make the dog sit");
+    dog.click(); expect(dog.classList.contains("wagging"), "a second tap didn't make the dog wag");
     for(var i=0; i<20 && !P.land("bird1"); i++) await wait(200);
     var bird = P.list().filter(function(p){ return p.id==="bird1"; })[0];
     expect(bird.onClimber, "the bird didn't land on the climber");

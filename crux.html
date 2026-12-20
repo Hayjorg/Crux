@@ -1846,21 +1846,21 @@
     *{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;}
   }
 
-  /* ==== PETS (dev switch, placeholder art; see AGENTS.md "Pets") ==== */
+  /* ==== PETS (dev switch; see AGENTS.md "Pets") ==== */
   .pets-layer{ position:absolute; inset:0; pointer-events:none; }
   .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
     transform:translate(-50%,-100%); display:flex; align-items:flex-end; justify-content:center; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  .pet svg{ width:100%; height:auto; display:block; overflow:visible; transform-origin:50% 100%; filter:drop-shadow(0 2px 2px rgba(20,14,8,.45)); }
-  .pet-dog{ width:17%; } .pet-cat{ width:13%; } .pet-bird{ width:9%; }
+  .pet img{ width:100%; height:auto; display:block; pointer-events:none; transform-origin:50% 100%; filter:drop-shadow(0 2px 2px rgba(20,14,8,.45)); }
+  .pet-dog{ width:17%; } .pet-cat{ width:14%; } .pet-bird{ width:10%; }
   .pet-bird{ transition:left .9s cubic-bezier(.4,0,.6,1), top .9s cubic-bezier(.3,-.6,.6,1); }
-  .pet.left svg{ scale:-1 1; }
-  .pet .sit, .pet.sitting .stand{ display:none; } .pet.sitting .sit{ display:inline; }
-  .pet .wing{ transform-box:fill-box; transform-origin:80% 50%; }
-  .pet.flying .wing{ animation:pet-flap .16s linear infinite alternate; }
-  .pet.jumping svg{ animation:pet-jump .6s ease-in-out; }
-  @keyframes pet-flap{ from{ transform:rotate(35deg); } to{ transform:rotate(-45deg); } }
-  @keyframes pet-jump{ 0%,100%{ transform:translateY(0); } 15%{ transform:scaleY(.85); } 55%{ transform:translateY(-55%); } 88%{ transform:scaleY(.9); } }
-  @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet svg, .pet .wing{ animation:none !important; } }
+  .pet.left img{ scale:-1 1; }
+  .pet.flying img{ width:150%; max-width:none; flex:none; animation:pet-flap .18s ease-in-out infinite alternate; }
+  .pet.jumping img{ animation:pet-jump .6s ease-in-out; }
+  .pet.wagging img{ animation:pet-wag .6s ease-in-out; }
+  @keyframes pet-flap{ from{ transform:scaleY(1); } to{ transform:scaleY(.82) translateY(-4px); } }
+  @keyframes pet-jump{ 0%,100%{ transform:translateY(0); } 15%{ transform:scaleY(.88); } 55%{ transform:translateY(-45%); } 88%{ transform:scaleY(.92); } }
+  @keyframes pet-wag{ 0%,100%{ transform:rotate(0); } 20%,60%{ transform:rotate(-7deg); } 40%,80%{ transform:rotate(7deg); } }
+  @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet img{ animation:none !important; } }
   /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
   #view-wall, .wl-sheet, .wl-card{--wl-purple:#8A6FD1;--wl-gold:#E0A83A;--wl-gold-hi:#FBE7B0;--wl-rope:#C2562F;--wl-rope-hi:#F08A5D;}
@@ -2926,7 +2926,7 @@
         <button type="button" class="switch" data-setting="devPreviewGyms" aria-pressed="false" aria-label="Preview every gym"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
-        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">A dog, a cat and two birds on Home, drawn as placeholders for now</div></div>
+        <div><div class="switch-label">Gym pets (preview)</div><div class="switch-desc">Maggie, Pablo, a cat and two parrots on Home</div></div>
         <button type="button" class="switch" data-setting="devPets" aria-pressed="false" aria-label="Gym pets"><span class="switch-thumb"></span></button>
       </div>
       <div class="switch-row">
@@ -7668,6 +7668,15 @@
     return u;
   }
   var IMG = {
+    pets: { // PETS: painted locally; blob ids are empty until Claude uploads them (rule 2)
+      maggie: asset("pets/maggie.png", ""),
+      pablo: asset("pets/pablo.png", ""),
+      cat: asset("pets/cat.png", ""),
+      green: asset("pets/bird-green.png", ""),
+      blue: asset("pets/bird-blue.png", ""),
+      greenFly: asset("pets/bird-green-fly.png", ""),
+      blueFly: asset("pets/bird-blue-fly.png", "")
+    },
     garage: {
       background: asset("garage/background.png", "065027a2c9a922d690e45df4c3877299"),
       wallTile:   asset("garage/wall-tile.png",  "1539353a54bfd43eb8d646acddd78e3f"),
@@ -9700,22 +9709,13 @@
     frameAddr:perchFrameAddr, idleFrame:perchIdleFrame, sceneBox:perchSceneBox, accessories:ACCESSORIES, gearHolds:PERCH_GEAR_HOLDS, autoHop:autoHopOnce, levelUp:celebrateLevelUp, offsetX:function(){ return wanderOffsetX; }, vis:sceneVisible };
   /* ==== END HOME PERCH ==== */
 
-  /* ==== PETS (dev switch `settings.devPets`, off by default; placeholder art until the painted pets are approved) ==== */
+  /* ==== PETS (dev switch `settings.devPets`, off by default; Maggie and Pablo are the owner's two dogs) ==== */
   // In memory only: nothing about the pets is saved. A 200 ms tick runs only while the switch is on and Home is showing.
   var petList = [], petTimer = 0, petClock = 0;
   var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene
-  function petSVG(kind, color){
-    var eye = function(x,y){ return '<ellipse cx="'+x+'" cy="'+y+'" rx="3" ry="4" fill="#2a1c12"/>'; };
-    if(kind==="bird") return '<svg viewBox="0 0 60 50" aria-hidden="true"><path d="M14 34 L2 44 L20 40Z" fill="'+color+'"/><ellipse cx="30" cy="30" rx="17" ry="14" fill="'+color+'"/><circle cx="41" cy="18" r="12" fill="'+color+'"/><path d="M51 16 L60 21 L50 24Z" fill="#e8a23a"/>'+eye(44,16)+'<path class="wing" d="M34 28 Q18 14 10 30 Q22 40 34 28Z" fill="'+color+'" stroke="#2a1c12" stroke-opacity=".35" stroke-width="2"/><path d="M26 43v6M35 43v6" stroke="#7a4a20" stroke-width="3"/></svg>';
-    var body = kind==="dog" ? "#c9a06a" : "#8b8580", dark = kind==="dog" ? "#6b4a2e" : "#5a5450";
-    var ears = kind==="dog" ? '<ellipse cx="57" cy="30" rx="8" ry="17" fill="'+dark+'"/><ellipse cx="91" cy="30" rx="8" ry="17" fill="'+dark+'"/>'
-      : '<path d="M58 24 L60 2 L72 16Z" fill="'+dark+'"/><path d="M90 24 L88 2 L76 16Z" fill="'+dark+'"/>';
-    var head = '<circle cx="74" cy="32" r="21" fill="'+body+'"/>'+ears+eye(68,31)+eye(82,31)+'<ellipse cx="75" cy="41" rx="4" ry="3" fill="#2a1c12"/>';
-    return '<svg viewBox="0 0 100 90" aria-hidden="true">'
-      +'<g class="stand"><path d="M20 52 Q4 40 10 24" stroke="'+dark+'" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="24" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><rect x="63" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><ellipse cx="46" cy="60" rx="32" ry="18" fill="'+body+'"/></g>'
-      +'<g class="sit"><path d="M28 84 Q4 88 10 66" stroke="'+dark+'" stroke-width="8" fill="none" stroke-linecap="round"/><ellipse cx="52" cy="66" rx="24" ry="22" fill="'+body+'"/><rect x="56" y="64" width="11" height="24" rx="5" fill="'+dark+'"/><rect x="72" y="64" width="11" height="24" rx="5" fill="'+dark+'"/></g>'
-      +head+'</svg>';
-  }
+  function petArt(p, flying){ var img = p.el.firstChild, src = IMG.pets[p.art + (flying ? "Fly" : "")]; if(img.getAttribute("src")!==src) img.src = src; }
+  function petFlying(p, on){ p.el.classList.toggle("flying", on); petArt(p, on); }
+  function petDo(p, move){ p.el.classList.remove("jumping", "wagging"); void p.el.offsetWidth; p.el.classList.add(move); }
   function petBox(){ // the visible part of the scene, in scene px (it can be cropped left and right)
     var sc = document.getElementById("characterScene"), W = sc.clientWidth, vw = Math.min(W, sc.parentNode.clientWidth);
     return { sc:sc, x:(W-vw)/2, w:vw, h:sc.clientHeight };
@@ -9726,7 +9726,8 @@
   }
   function petHome(p, b){ // where it belongs when it is not on the climber
     if(p.kind==="bird"){ var s = PET_SPOTS[p.spot]; return [b.x + b.w*s[0], b.h*s[1]]; }
-    return [b.x + b.w*(p.kind==="dog" ? 0.15 : 0.86), b.h*(p.kind==="dog" ? 0.93 : 0.91)];
+    var at = p.id==="maggie" ? [0.11, 0.91] : p.id==="pablo" ? [0.27, 0.955] : [0.87, 0.92];
+    return [b.x + b.w*at[0], b.h*at[1]];
   }
   function petClimberBusy(){ return !!(homeClimb || homePerch || perchRun || motionPlaying); } // jumping, stepping, hanging or on the wall
   function petHead(){ // the top of the climber's head on the floor, scene px
@@ -9734,7 +9735,7 @@
     return [img.left - sc.left + img.width*0.5, img.top - sc.top + img.height*0.27];
   }
   function petFly(p, x, y){
-    if(!prefersReducedMotion){ p.el.classList.add("flying"); p.flyUntil = petClock + 5; }
+    if(!prefersReducedMotion){ petFlying(p, true); p.flyUntil = petClock + 5; }
     petPlace(p, x, y);
   }
   function petLeaveClimber(p){ // off to a free resting place
@@ -9749,10 +9750,9 @@
   }
   function petTap(p){
     if(p.kind==="bird"){ petLeaveClimber(p); sfx("decor"); return; }
-    p.taps++;
-    if(p.kind==="dog" && p.taps%2===0){ p.el.classList.toggle("sitting"); }
-    else if(!prefersReducedMotion){ p.el.classList.remove("jumping"); void p.el.offsetWidth; p.el.classList.add("jumping"); }
-    else p.el.classList.toggle("sitting");
+    p.taps++; // a dog or the cat hops, then wags, in turn (reduced motion: nothing moves)
+    if(!prefersReducedMotion) petDo(p, p.taps%2 ? "jumping" : "wagging");
+    sfx("decor");
   }
   function petTick(){
     if(!state.settings.devPets || document.getElementById("view-home").hidden){ petsStop(); return; }
@@ -9760,7 +9760,7 @@
     layer.hidden = !!arrangeMode; if(arrangeMode || !b.w) return;
     var busy = petClimberBusy();
     petList.forEach(function(p){
-      if(p.flyUntil && petClock>=p.flyUntil){ p.flyUntil = 0; p.el.classList.remove("flying"); }
+      if(p.flyUntil && petClock>=p.flyUntil){ p.flyUntil = 0; petFlying(p, false); }
       if(p.onClimber){
         if(busy) petLeaveClimber(p);
         else if(!p.flyUntil){ var h = petHead(); if(Math.abs(h[0]-p.x)>1 || Math.abs(h[1]-p.y)>1) petPlace(p, h[0], h[1]); }
@@ -9768,7 +9768,7 @@
         return;
       }
       if(prefersReducedMotion || petClock<p.rest) return;
-      if(Math.random()<0.012){ if(p.kind==="bird"){ if(Math.random()<0.4) petLand(p); else petLeaveClimber(p); } else { p.el.classList.toggle("sitting"); p.rest = petClock + 30; } }
+      if(Math.random()<0.012){ if(p.kind==="bird"){ if(Math.random()<0.4) petLand(p); else petLeaveClimber(p); } else { petDo(p, "wagging"); p.rest = petClock + 30; } }
     });
   }
   function petsStop(){
@@ -9782,14 +9782,15 @@
     var layer = document.getElementById("petsLayer");
     if(!layer){
       layer = document.createElement("div"); layer.id = "petsLayer"; layer.className = "pets-layer"; b.sc.appendChild(layer);
-      petList = [{ id:"dog", kind:"dog" }, { id:"cat", kind:"cat" }, { id:"bird1", kind:"bird", color:"#3f9a5a", spot:0, name:"Green bird" }, { id:"bird2", kind:"bird", color:"#3c7fc4", spot:1, name:"Blue bird" }];
+      petList = [{ id:"maggie", kind:"dog", art:"maggie", name:"Maggie" }, { id:"pablo", kind:"dog", art:"pablo", name:"Pablo" }, { id:"cat", kind:"cat", art:"cat", name:"Gym cat" },
+        { id:"bird1", kind:"bird", art:"green", spot:0, name:"Green bird" }, { id:"bird2", kind:"bird", art:"blue", spot:1, name:"Blue bird" }];
       petList.forEach(function(p){
         var el = document.createElement("button"); el.type = "button"; el.className = "pet pet-"+p.kind; el.setAttribute("data-pet", p.id);
-        el.setAttribute("aria-label", p.name || (p.kind==="dog" ? "Gym dog" : "Gym cat")); el.innerHTML = petSVG(p.kind, p.color);
+        el.setAttribute("aria-label", p.name); var pic = document.createElement("img"); pic.alt = ""; pic.draggable = false; el.appendChild(pic);
         el.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); // never a climber pick-up or a climb tap
         el.addEventListener("click", function(e){ e.stopPropagation(); petTap(p); });
-        p.el = el; p.taps = 0; p.rest = petClock + 15; p.flyUntil = 0; p.onClimber = false; p.x = 0; layer.appendChild(el);
-        if(p.kind==="cat"){ el.classList.add("left", "sitting"); }
+        p.el = el; petArt(p, false); p.taps = 0; p.rest = petClock + 15; p.flyUntil = 0; p.onClimber = false; p.x = 0; layer.appendChild(el);
+        if(p.kind==="cat"){ el.classList.add("left"); }
       });
     }
     petList.forEach(function(p){ if(!p.onClimber){ var h = petHome(p, b), facing = p.el.classList.contains("left"); petPlace(p, h[0], h[1]); p.el.classList.toggle("left", facing); } });
