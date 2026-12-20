@@ -628,8 +628,7 @@ The Dream Gym (40). Home Wall also unlocks at Wall hold 21.
   **Angles:** `decorTransform` lays a hold in the climbing wall's plane (per room, per spot: `lean`, `tilt`). Back walls face the viewer, so pieces there stay square.
   A tap on a floor piece in Arrange mirrors it (`flip:true` next to x/y in `decorPositionsByEnv`; not the beanbag). These are angles made in code, not new pictures.
   A new room needs a `ROOM_ZONES` entry; a new hanging piece or hold needs a `DECOR_ZONE` entry. Don't reuse `climbBoard` for this: it switches on the Home climb.
-- **Still to upload before the next publish (rule 2):** the new `r2_hold_{red,grey,mint,sand,navy,yellow,wood}` and `r2_icon_{workout,unlocks,rest}` pictures
-  (local image generator, picked by the owner 2026-12-19). Their blob ids are empty on purpose in `IMG.wall` and `WR_HOLD_ART` (the old ids show the old pictures).
+- The `r2_hold_{red,grey,mint,sand,navy,yellow,wood}` and `r2_icon_{workout,unlocks,rest}` pictures (local image generator, picked by the owner 2026-12-19) are uploaded; the red and yellow ids are also in `WR_HOLD_ART`.
 - **The art** is made by `dev/build-room-art.ps1` from ChatGPT's sources in
   `../art-source/rooms/incoming/` (backgrounds and thumbnails are JPEGs, decorations are trimmed
   PNGs). Backgrounds load only when their room is on screen.
