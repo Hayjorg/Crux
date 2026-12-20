@@ -4618,18 +4618,24 @@ and the project rules. It runs on its own private copy of the data, never your r
     return e ? e[0] : "";
   }
 
-  test("Pets: off by default; with the switch on they react to taps, a bird lands on the climber and flies off when he leaves the floor", async function(){
+  test("Pets: off by default; taps, double taps, a long press and a stroke each play their own clip; a bird lands and leaves", async function(){
     await boot(clone(TEMPLATE));
     expect(!D.getElementById("petsLayer"), "pets showed without the switch");
     var seed = clone(TEMPLATE); seed.settings.devPets = true; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
     await boot(seed);
     var P = W.__cruxPets;
-    expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet img").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
+    expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
     var van = D.getElementById("petVanBg");
     expect(van && van.tagName==="IMG" && W.getComputedStyle(van).pointerEvents==="none", "the van should be a parked background picture");
-    var dog = D.querySelector('[data-pet="maggie"]'); dog.click(); await wait(50);
-    expect(dog.classList.contains("jumping") && /maggie-happy|^\/_blob\//.test(dog.querySelector("img").getAttribute("src")), "a tap didn't make the dog jump");
-    dog.click(); expect(dog.classList.contains("wagging"), "a second tap didn't make the dog wag");
+    var dog = D.querySelector('[data-pet="maggie"]'), seen = [];
+    function clip(){ return dog.getAttribute("data-clip"); }
+    var left = dog.style.left;
+    P.touch("maggie", "tap"); seen.push(clip()); P.touch("maggie", "tap"); seen.push(clip());
+    expect(seen[0]!=="idle" && seen[0]!==seen[1], "two taps should play two different clips, got "+seen);
+    expect(dog.style.left===left, "a tap moved the dog");
+    P.touch("maggie", "stroke"); expect(clip()==="pet" && dog.querySelector(".pet-heart"), "stroking didn't pet the dog");
+    P.touch("maggie", "hold"); expect(clip()==="curlup", "a long press didn't put the dog to bed");
+    P.touch("maggie", "tap"); expect(clip()==="surprise", "a tap didn't wake the dog");
     for(var i=0; i<20 && !P.land("bird1"); i++) await wait(200);
     var bird = P.list().filter(function(p){ return p.id==="bird1"; })[0];
     expect(bird.onClimber, "the bird didn't land on the climber");
@@ -4639,6 +4645,25 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(JSON.stringify(saved()).indexOf("onClimber")<0, "pet state was saved");
     await click("navTrainBtn", 400);
     expect(!D.getElementById("petsLayer"), "pets kept running away from Home");
+  });
+
+  test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
+    var seed = clone(TEMPLATE); seed.settings.devPets = true;
+    await boot(seed);
+    var P = W.__cruxPets, ball = D.getElementById("petBall");
+    expect(ball, "no ball in the gym");
+    expect(P.throwBall(0.2, -1.4), "the throw was refused");
+    expect(!P.throwBall(0.2, -1.4), "a second ball was thrown while the first was out");
+    var picked = false;
+    for(var i=0; i<140 && ball.busy; i++){ if(D.querySelector('.pet[data-clip="pickup"]')) picked = true; await wait(150); }
+    expect(picked && !ball.busy && !ball.hidden, "nobody fetched the ball and brought it back: "+[picked,ball.busy,ball.hidden,P.list().map(function(p){ return p.id+":"+p.mode+":"+p.clip+":"+p.frame; }).join(" ")]);
+    await click("openCustomizeBtn", 300);
+    D.querySelector('#customizeOverlay [data-cz-tab="room"]').click();
+    D.querySelector('[data-pet-out="pablo"]').click(); D.querySelector('[data-pet-out="van"]').click();
+    expect(!D.querySelector('[data-pet="pablo"]') && !D.getElementById("petVanBg") && D.querySelector('[data-pet="maggie"]'), "the picker didn't bring Pablo and the van in");
+    expect(saved().settings.petsHidden.join()==="pablo,van", "the choice wasn't saved: "+saved().settings.petsHidden);
+    await boot(saved());
+    expect(D.querySelector('[data-pet="maggie"]') && !D.querySelector('[data-pet="pablo"]'), "the choice was lost on reload");
   });
 
   test("Home perch: every perch id exists in ACCESSORIES, with a known kind; non-targets have none", async function(){

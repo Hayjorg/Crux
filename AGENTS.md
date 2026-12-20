@@ -470,11 +470,16 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 `settings.devPets` (Developer settings -> Gym pets, default off) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
 darker), a cat, two parrots and a flying squirrel to Home, with an old Previa-style van parked behind the climber (a background
 picture, not a toy: the owner does not want it to move). All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`).
-Tapping a pet on the floor plays its happy clip; tapping a bird or the squirrel makes it fly. One flyer at a time may land on the
-climber's head. Nothing about them is saved.
-**Art:** each pose is a 3 s animated WebP in `assets/pets/` (`<pet>-<idle|walk|happy|fly>.webp`), plus a still PNG used for reduced
-motion. Made on the owner's PC with Wan 2.2 image-to-video (`art-source/generated/local-ai-test/pets/night.py`), then cut out by
-`export_anim.py`; `night/best*.jpg` there holds many unused takes and extra pets and tricks.
+Gestures (`petTouch`): tap = a turn of its reaction clips (a bird or the squirrel flies somewhere else), double tap = its tricks,
+long press = curls up asleep (a tap wakes it), swipe = petting with a heart. The red ball can be flicked to the back of the gym
+(`petThrow`); a dog or the cat walks to it, picks it up and carries it home. Customize > Room > "Pets out" (only with the switch
+on) picks which pets and the van show; saved as `settings.petsHidden` (normalised in `normalizeState()`). Walk time follows the
+distance, so feet don't skate.
+**Art:** each clip is a sprite sheet `assets/pets/<art>-<clip>.sheet.webp` (8 x 6 = 48 frames), played by `petPlay`/`petFrames`
+so a tap always starts at frame 0; reduced motion shows frame 0. Cell sizes are `PET_ANIM`. Made on the owner's PC with Wan 2.2
+image-to-video (`art-source/generated/local-ai-test/pets/night.py`, `night2.py`), cut out by `export_sheets.py`, wired in by
+`wire_sheets.py` with `pet-anim.json`. Some picks are frame subsets (`SPEC`): the dogs' petting takes drew a human hand and the
+birds fell over instead of sleeping.
 Blob ids are filled in when uploaded (rule 2). Keep the switch off by default until the owner approves showing pets to everyone.
 Tests: "Pets:" via `window.__cruxPets`.
 
