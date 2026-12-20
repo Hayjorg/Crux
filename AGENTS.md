@@ -465,6 +465,19 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 - **Honest looks:** a hold far to the side of him is reached by zigzag stances with the body turned up to 55 (rarely 80) degrees; the mid-move swing is the old one (near horizontal at the end of some moves); a small distance (5 to 20 px) is an excursion of two moves away and back because the fist spacing is fixed; the old holds above / below him disappear when he is re-routed. At the grab the jump frame swaps to the hang frame in one step (position and size continuous, the pose changes); the hang pose is larger than the jump frame at that moment. Not verified on a real phone.
 - **To remove:** replace `climbPlan` / `climbSplice` use in `climbGoTo` with the old nearest-stance goal, delete `climbJumpTarget` / `climbAct` / `c.pend`, and the `direct` / `fromWall` lines in `perchTravel`.
 
+## Pets (dev switch, 2026-12-20)
+
+`settings.devPets` (Developer settings -> Gym pets, default off) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
+darker), a cat, two parrots and a flying squirrel to Home, with an old Previa-style van parked behind the climber (a background
+picture, not a toy: the owner does not want it to move). All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`).
+Tapping a pet on the floor plays its happy clip; tapping a bird or the squirrel makes it fly. One flyer at a time may land on the
+climber's head. Nothing about them is saved.
+**Art:** each pose is a 3 s animated WebP in `assets/pets/` (`<pet>-<idle|walk|happy|fly>.webp`), plus a still PNG used for reduced
+motion. Made on the owner's PC with Wan 2.2 image-to-video (`art-source/generated/local-ai-test/pets/night.py`), then cut out by
+`export_anim.py`; `night/best*.jpg` there holds many unused takes and extra pets and tricks.
+Blob ids are filled in when uploaded (rule 2). Keep the switch off by default until the owner approves showing pets to everyone.
+Tests: "Pets:" via `window.__cruxPets`.
+
 ## Smooth motion (2026-12-16)
 
 The Home climber's jump, tap / ambient step, in-place react and breathing move on every display frame, with no new art (branch `feat/smooth-motion`).
