@@ -1846,6 +1846,13 @@
     *{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;}
   }
 
+  /* ==== WELCOME ==== */
+  .welcome-tip{ position:absolute; left:12px; right:12px; top:84px; z-index:3000; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:16px; background:rgba(255,248,235,.96); color:#3a2a1a; box-shadow:0 8px 24px rgba(20,14,8,.45); font-size:14px; line-height:1.35; animation:welcome-in .5s ease-out both; }
+  .welcome-tip b{ font:400 20px/1 "Bebas Neue", sans-serif; letter-spacing:.04em; }
+  .welcome-tip .btn{ align-self:flex-end; min-height:44px; }
+  @keyframes welcome-in{ from{ opacity:0; transform:translateY(-10px); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .welcome-tip{ animation:none; } }
+  /* ==== END WELCOME ==== */
   /* ==== PETS (see AGENTS.md "Pets") ==== */
   .pets-layer{ position:absolute; inset:0; pointer-events:none; }
   .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
@@ -3905,7 +3912,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, pets:true, petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -4129,6 +4136,7 @@
     sanitizeImported(merged);
     backfillSeq(merged);
     linkProjects(merged);
+    if(!(migrated.settings && "welcomeSeen" in migrated.settings) && merged.sessions.length) merged.settings.welcomeSeen = true; // WELCOME hook: people who already train don't need the tour
     merged.settings.petsHidden = Array.isArray(merged.settings.petsHidden) ? merged.settings.petsHidden.filter(function(x){ return typeof x==="string" && /^[a-z0-9]{1,20}$/.test(x); }).slice(0,20) : []; // PETS hook
     return merged;
   }
@@ -8697,6 +8705,7 @@
     document.getElementById("sceneEffects").innerHTML = sceneEffectsHTML(env);
     renderRoomLab();
     petsSync(); // PETS hook
+    welcomeTip(); // WELCOME hook
     // Real modular room pieces (env.props, still empty until a room has its own) plus
     // whatever accessories are toggled on — same layering, same coordinate space. Only
     // accessories carry a data-decor-id, so Arrange mode's drag handler only picks those
@@ -9778,6 +9787,21 @@
     shade:function(){ var t = homePerch && perchFind(homePerch.id, perchEnvId); return t ? perchShadeSpec(t) : null; }, smoother:perchSmoother, shadeTable:PERCH_SHADE, soft:PERCH_SOFT_SEAT, shadowRgb:SHADOW_RGB,
     frameAddr:perchFrameAddr, idleFrame:perchIdleFrame, sceneBox:perchSceneBox, accessories:ACCESSORIES, gearHolds:PERCH_GEAR_HOLDS, autoHop:autoHopOnce, levelUp:celebrateLevelUp, offsetX:function(){ return wanderOffsetX; }, vis:sceneVisible };
   /* ==== END HOME PERCH ==== */
+
+  /* ==== WELCOME (a one-time hello on Home for new people; removable) ==== */
+  function welcomeTip(){
+    var old = document.getElementById("welcomeTip");
+    var show = !state.settings.welcomeSeen && state.settings.ackSafety && !document.getElementById("view-home").hidden;
+    if(!show){ if(old) old.remove(); return; }
+    if(old) return;
+    var sc = document.getElementById("characterScene"); if(!sc) return;
+    var t = document.createElement("div"); t.id = "welcomeTip"; t.className = "welcome-tip"; t.setAttribute("role", "note");
+    t.innerHTML = '<b>Welcome to Crux!</b><span>Tap your pets. Hold one to put it to sleep, swipe to pet it, or flick the red ball for a game of fetch. Press START SESSION when you are ready to climb.</span><button type="button" class="btn">Got it</button>';
+    t.querySelector("button").addEventListener("click", function(){ state.settings.welcomeSeen = true; saveState(); t.remove(); });
+    var b = petBox(); t.style.left = (b.x + 12)+"px"; t.style.width = (b.w - 24)+"px"; t.style.right = "auto"; // the scene is wider than the screen
+    sc.appendChild(t);
+  }
+  /* ==== END WELCOME ==== */
 
   /* ==== PETS (`settings.pets`, on by default with the two dogs out; Maggie and Pablo are the owner's two dogs) ==== */
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
@@ -14027,6 +14051,7 @@
     saveState();
     legalNeedsAck = false;
     closeLegal();
+    welcomeTip(); // WELCOME hook
   });
   if(!state.settings.ackSafety) openLegal(true);
 

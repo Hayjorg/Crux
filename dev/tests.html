@@ -141,7 +141,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await ackSafety();
     expect(!visible("legalOverlay"), "notice didn't close after 'I understand'");
     expect(saved() && saved().settings.ackSafety, "acknowledgement wasn't saved");
-    TEMPLATE = saved(); TEMPLATE.settings.pets = false; // pets sit over Home; only the "Pets:" tests turn them on
+    TEMPLATE = saved(); TEMPLATE.settings.pets = false; TEMPLATE.settings.welcomeSeen = true; // pets sit over Home; only the "Pets:" tests turn them on
     await boot();
     expect(!visible("legalOverlay"), "notice came back after reload");
   });
@@ -4647,6 +4647,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(JSON.stringify(saved()).indexOf("onClimber")<0, "pet state was saved");
     await click("navTrainBtn", 400);
     expect(!D.getElementById("petsLayer"), "pets kept running away from Home");
+  });
+
+  test("Welcome: a new person gets a one-time hello on Home; people with sessions never do; Got it keeps it away", async function(){
+    var s = clone(TEMPLATE); s.settings.welcomeSeen = false; await boot(s);
+    expect(D.getElementById("welcomeTip"), "a new person didn't get the hello");
+    D.querySelector("#welcomeTip button").click();
+    expect(!D.getElementById("welcomeTip") && saved().settings.welcomeSeen===true, "Got it didn't close and save");
+    await boot(saved()); expect(!D.getElementById("welcomeTip"), "the hello came back");
+    var old = clone(TEMPLATE); delete old.settings.welcomeSeen; old.sessions = [{ id:"s1", start:Date.now()-1e6, end:Date.now()-9e5, attempts:[] }]; await boot(old);
+    expect(!D.getElementById("welcomeTip") && saved().settings.welcomeSeen===true, "someone who already trains got the hello");
   });
 
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
