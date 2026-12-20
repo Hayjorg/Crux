@@ -7830,18 +7830,18 @@
       r2_shelf: asset("wall/r2_shelf.png", "3cc7fd197fcc8d8e7ffae48c1004a2fb"),
       r2_lights: asset("wall/r2_lights.png", "e6c8d59c3a355086192c99b7023c05ba"),
       r2_hold_purple: asset("wall/r2_hold_purple.png", "bb77f5bd6d7339eaedd93d1a00eb1abf"),
-      r2_hold_grey: asset("wall/r2_hold_grey.png", ""),
+      r2_hold_grey: asset("wall/r2_hold_grey.png", "0b5b1dca7a053c50c218954631928518"),
       r2_hold_blue: asset("wall/r2_hold_blue.png", "c2e06f2546af8797627898e655b6a0d5"),
-      r2_hold_mint: asset("wall/r2_hold_mint.png", ""),
-      r2_hold_navy: asset("wall/r2_hold_navy.png", ""),
-      r2_hold_red: asset("wall/r2_hold_red.png", ""),
-      r2_hold_sand: asset("wall/r2_hold_sand.png", ""),
-      r2_hold_wood: asset("wall/r2_hold_wood.png", ""),
-      r2_hold_yellow: asset("wall/r2_hold_yellow.png", ""),
+      r2_hold_mint: asset("wall/r2_hold_mint.png", "86870f2997b9ac3315a3d8617403498f"),
+      r2_hold_navy: asset("wall/r2_hold_navy.png", "3ad286127c65da8d205f3b3696e2d34f"),
+      r2_hold_red: asset("wall/r2_hold_red.png", "18f1facb7fb6176380447d6c7ec2a717"),
+      r2_hold_sand: asset("wall/r2_hold_sand.png", "c0b51574f482fcb30c5c6c1739066d43"),
+      r2_hold_wood: asset("wall/r2_hold_wood.png", "9534db2faf8ea64075efae4a706d36d4"),
+      r2_hold_yellow: asset("wall/r2_hold_yellow.png", "9bb385f788900a068bfa3313a36e7e8d"),
       r2_icon_climb: asset("wall/r2_icon_climb.png", "9773e136eaeea2af3189b884b29bb1a4"),
-      r2_icon_workout: asset("wall/r2_icon_workout.png", ""),
-      r2_icon_rest: asset("wall/r2_icon_rest.png", ""),
-      r2_icon_unlocks: asset("wall/r2_icon_unlocks.png", ""),
+      r2_icon_workout: asset("wall/r2_icon_workout.png", "86d9ba5adee9aa738b6663fc5b3eb2ea"),
+      r2_icon_rest: asset("wall/r2_icon_rest.png", "f5ba2aa1980e9ab6356a2221311a30f0"),
+      r2_icon_unlocks: asset("wall/r2_icon_unlocks.png", "9db6830d81b2acd3e5d584eb80a8b438"),
       r2_plinth: asset("wall/r2_plinth.png", "c79cc091017d191ce5ed09411352ecad"),
       r2_ceiling: asset("wall/r2_ceiling.jpg", "2b11a0ef7553adfc2ce70af65e526b90"),
       // the climber's Wall poses: generated, then head-locked to idle-01 by
@@ -12894,7 +12894,7 @@
   var WR_NAMES = { 3:"Easy", 4:"Normal", 5:"Hard" }, WR_KEYS = ["A", "S", "D", "F", "G"];
   // One painted hold per lane (existing Wall art, the blob ids are the ones already uploaded for IMG.wall): red jug, yellow, blue pyramid, green jug,
   // purple sloper. Each lane keeps its own colour and outline, so a lane reads from the hold alone. Registered into the GAME_ART slots wr.hold0..4.
-  var WR_HOLD_ART = [["r2_hold_red", ""], ["r2_hold_yellow", ""], ["r2_hold_blue", "c2e06f2546af8797627898e655b6a0d5"],
+  var WR_HOLD_ART = [["r2_hold_red", "18f1facb7fb6176380447d6c7ec2a717"], ["r2_hold_yellow", "9bb385f788900a068bfa3313a36e7e8d"], ["r2_hold_blue", "c2e06f2546af8797627898e655b6a0d5"],
     ["h2_jug", "c931623a66eff6b68d70ecdca8110fba"], ["h2_sloper", "41d3a41767d541d08d53887869fea9d5"]];
   WR_HOLD_ART.forEach(function(h, k){ gmArtRegister("wr.hold"+k, "wall/"+h[0]+".png", h[1]); });
   var WR_LEVEL_NOTE = ["", "Picking up", "Rolling", "Fast hands", "Final push"];
