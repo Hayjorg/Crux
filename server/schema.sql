@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  verifier TEXT NOT NULL,
+  blob TEXT,
+  rev INTEGER NOT NULL DEFAULT 0,
+  saved_at INTEGER,
+  fails INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0
+);

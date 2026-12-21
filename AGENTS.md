@@ -86,13 +86,30 @@ Crux must never collect or send anyone's data. Keep it that way:
   `innerHTML` goes through `escapeHtml()` (escapes `& < > " '`). Prefer `textContent`.
 - **Photos and videos load only via `safeMediaUrl()`** (`/_blob/`, `blob:`, `data:` pictures), never another site.
 - **Tests:** "Import safety:" in `dev/tests.html`.
-- **No accounts (decided 2026-12-19).** A Crux account or sync server would mean holding people's data (and costs money), so
-  there is none. Moving data between devices or into the person's own Google Drive / iCloud is the **locked backup**
-  (Settings -> Backup): the normal backup JSON encrypted on the device with Web Crypto, PBKDF2-SHA-256 600,000 rounds
+- **Optional account (2026-12-20, owner asked; replaces the 2026-12-19 "no accounts" decision).** See "Optional account" below.
+  The server must only ever hold data it can't read, and Crux must work fully without an account.
+- **Locked backup** (Settings -> Backup, no account needed): the normal backup JSON encrypted on the device with Web Crypto, PBKDF2-SHA-256 600,000 rounds
   (random 16-byte salt) -> AES-256-GCM (random 12-byte iv), file `{ kind:"crux-backup-locked", version:1, exportedAt,
   kdf:{name,hash,iterations,salt}, cipher:{name,iv}, data }` (base64). Passphrase 8+ characters, typed twice, never saved.
   Import backup detects the kind, asks for the passphrase (`#importUnlock`), then goes through `parseBackup()` like any
   backup. Unlock refuses other algorithms and iteration counts outside 100k..5M. Tests: "Locked backup:" via `window.__cruxLock`.
+
+## Optional account (2026-12-20)
+
+Settings -> Account: name + passphrase, to get your climbs back on another phone. Installed web app only (the Artifact may not
+call other sites). Hidden while `SYNC_URL` in `crux.html` is empty.
+- **Server:** `server/worker.js` + `server/schema.sql`, a Cloudflare Worker with a D1 database bound as `DB`, **free plan only**
+  (never add a paid feature or billing). Deploying: create the D1 database, run the schema, upload the Worker with the binding,
+  turn on its workers.dev address, put that address in `SYNC_URL`.
+- **Privacy:** PBKDF2 (600,000 rounds, salt from the name) gives an auth key (sent) and an AES-256-GCM key (never sent). The server
+  stores hashes of the name and auth key, the gzipped-then-encrypted backup JSON, a revision and a wrong-try counter. No emails,
+  IPs, logs or analytics. A forgotten passphrase can't be recovered; don't add a way that lets the server read saves.
+- **Never lose data:** restoring is always asked ("Replace my data"). A save names the revision it was based on; a newer copy is
+  only replaced by a second tap on "Save now". Automatic saves (after a session, on leaving the app) start only once this device
+  has saved or restored, and stop after a file import or Reset progress. Reset all data signs out.
+- **Limits:** 100 accounts, about 1.9 MB per scrambled save, 10 wrong tries locks a name for 15 minutes.
+- The signed-in keys live in `localStorage["crux-account-v1"]`, never in the save or a backup.
+- **Tests:** "Account" in `dev/tests.html` (they run the real `server/worker.js` against an in-memory store).
 
 ## The installable app (built 2026-10-06)
 
