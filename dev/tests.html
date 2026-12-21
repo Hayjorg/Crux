@@ -3672,11 +3672,24 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(saved().customTimers.length===30, "list cap: "+saved().customTimers.length);
   });
 
+  test("Timer presets: visible without opening settings; hang presets load reps, sets and 3 min rest; a plain preset replaces them", async function(){
+    await boot(ctSave("simple", [])); await startOrResume();
+    var chips = qa("#presets .chip");
+    expect(!$("timerSettings").open && chips.length===5 && chips[0].getBoundingClientRect().height>0, "presets are hidden behind Timer settings");
+    var C = W.__cruxTimer;
+    await click(chips[1], 300);
+    expect(JSON.stringify(C.get().program)===JSON.stringify(C.compile({ work:7, reps:6, repRest:3, sets:3, setRest:180, leadIn:10 })), "Repeaters program");
+    await click(chips[0], 300);
+    expect(JSON.stringify(C.get().program)===JSON.stringify(C.compile({ work:10, reps:1, repRest:0, sets:5, setRest:180, leadIn:10 })), "Max Hangs program");
+    await click(chips[3], 300);
+    expect(!C.get().program && saved().timerDefaults.workSec===120 && saved().timerDefaults.restSec===120, "2 On / 2 Off didn't replace the program");
+  });
+
   test("Saved timers: pinned chips come first, load the right program, obey the guards; fixed presets unchanged", async function(){
     var list = [ctEntry("t1", "Alpha", CFG_A, true), ctEntry("t2", "Beta", CFG_B, true), ctEntry("t3", "Gamma", CFG_A, false)];
     await boot(ctSave("advanced", list)); await startOrResume(); $("timerSettings").open = true;
     var chips = qa("#presets .chip");
-    expect(chips.length===7 && chips[0].textContent==="Alpha" && chips[1].textContent==="Beta" && chips[2].textContent==="Max Hangs 10/50", "order: "+chips.map(function(c){ return c.textContent; }).join("|"));
+    expect(chips.length===7 && chips[0].textContent==="Alpha" && chips[1].textContent==="Beta" && chips[2].textContent==="Max Hangs 10s", "order: "+chips.map(function(c){ return c.textContent; }).join("|"));
     expect(/in total/.test(chips[0].title) && /in total/.test(chips[0].getAttribute("aria-label")), "no total in title/aria");
     await click(chips[1], 300);
     var T_ = W.__cruxTimer.get(), want = W.__cruxTimer.compile(CFG_B);
@@ -3693,8 +3706,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("resetBtn", 200);
     // a fixed preset still works (after clearing the custom program)
     await click("tbClearBtn", 200);
-    await click(qa("#presets .chip").find(function(c){ return /Max Hangs/.test(c.textContent); }), 200);
-    expect(saved().timerDefaults.workSec===10 && saved().timerDefaults.restSec===50, "fixed preset broke");
+    await click(qa("#presets .chip").find(function(c){ return /Limit Boulder/.test(c.textContent); }), 200);
+    expect(saved().timerDefaults.workSec===60 && saved().timerDefaults.restSec===180, "fixed preset broke");
     // Load button in the list
     await click(rowBtn("Gamma", "data-load"), 300);
     expect(JSON.stringify(W.__cruxTimer.get().program)===JSON.stringify(W.__cruxTimer.compile(CFG_A)) && W.__cruxTimer.get().programMeta.timerId==="t3", "list Load");
