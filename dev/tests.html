@@ -4051,6 +4051,26 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(tops().join()===before.join(), "moved: "+before.join()+" -> "+tops().join()+" (% of the scene)");
   });
 
+  test("Rest buddy: naps in a rest, the parrot counts the last ten seconds, reacts to a send and a flash, can be changed or turned off", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.pets = true; seed.settings.petBuddy = "maggie";
+    await boot(seed); await startOrResume();
+    var B = W.__cruxBuddy, box = $("restBuddy");
+    function clip(){ return $("rbPet").getAttribute("data-clip"); }
+    expect(!box.hidden && clip()==="idle", "no buddy on the timer: "+clip());
+    var C = W.__cruxTimer; C.load([{ kind:"rest", label:"REST", ms:60000 }, { kind:"work", label:"WORK", ms:10000 }], { kind:"custom" });
+    await click("startBtn", 300);
+    expect(/curlup|asleep/.test(clip()) && box.hasAttribute("data-z") && $("rbBird").hidden, "not napping in the rest: "+clip());
+    C.get().phaseEndsAt = Date.now()+8000; await wait(700);
+    expect(!box.hasAttribute("data-z") && !$("rbBird").hidden && /^[0-9]+$/.test($("rbSay").textContent), "no countdown: "+$("rbSay").textContent);
+    await click("logSend", 200); expect(clip()==="spin", "send: "+clip());
+    await click("logFlash", 200); expect(!$("rbBird").hidden && $("rbSay").textContent==="!", "flash squawk");
+    await click("logFall", 200); expect(clip()==="tilt", "fall: "+clip());
+    var s = saved(); s.settings.petBuddy = ""; await boot(s); await startOrResume();
+    expect($("restBuddy").hidden, "None still shows a buddy");
+    s = saved(); s.settings.petBuddy = "<img>"; await boot(s); await startOrResume();
+    expect(!$("restBuddy").hidden && $("rbPet").getAttribute("aria-label").indexOf("Maggie")===0, "a bad saved value wasn't reset");
+  });
+
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = [];
     await boot(seed);

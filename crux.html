@@ -1658,6 +1658,32 @@
   .pet-chips{ display:flex; flex-wrap:wrap; gap:8px; }
   @keyframes pet-boing{ 0%{ transform:scale(1,1); } 30%{ transform:scale(1.08,.88); } 65%{ transform:scale(.94,1.08); } 100%{ transform:scale(1,1); } }
   @keyframes pet-rise{ from{ opacity:1; translate:-50% 0; } to{ opacity:0; translate:-50% -34px; } }
+  /* Pet rest buddy: one pet (and a countdown parrot) on the timer card. */
+  .rest-buddy{ position:relative; display:flex; justify-content:center; align-items:flex-end; gap:6px; height:76px; margin:10px auto 0; }
+  .rest-buddy[hidden]{ display:none; }
+  .rest-buddy .pet{ position:relative; transform:none !important; display:flex; align-items:flex-end; justify-content:center; }
+  .rest-buddy .rb-pet{ width:80px; }
+  .rest-buddy .rb-bird{ width:44px; min-width:0; }
+  .rest-buddy .rb-bird[hidden], .rb-say[hidden]{ display:none; }
+  .rest-buddy .pet-pic{ width:100%; }
+  .rb-say{ position:absolute; left:calc(50% + 62px); bottom:48px; min-width:22px; padding:1px 7px; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); font-weight:800; font-size:13px; text-align:center; }
+  .rb-z{ position:absolute; left:calc(50% + 24px); bottom:40px; display:none; color:var(--text-dim); font-weight:800; }
+  .rest-buddy[data-z] .rb-z{ display:block; }
+  .rb-z i{ position:absolute; left:0; bottom:0; font-style:normal; opacity:0; animation:rb-z 3s linear infinite; }
+  .rb-z i:nth-child(2){ animation-delay:1s; } .rb-z i:nth-child(3){ animation-delay:2s; }
+  @keyframes rb-z{ 0%{ opacity:0; font-size:17px; transform:none; } 20%{ opacity:1; } 100%{ opacity:0; font-size:8px; transform:translate(20px,-28px); } }
+  .timer-full.sl-open .rest-buddy{ display:none; }
+  .rest-buddy .pet-pic{ transform-origin:50% 100%; transition:transform .3s ease; }
+  .pet-pic[data-fx="wag"]{ animation:rb-wag .5s ease-in-out 2; }
+  .pet-pic[data-fx="sigh"]{ animation:rb-sigh 1.6s ease-in-out; }
+  .pet-pic[data-fx="tuck"]{ animation:rb-tuck .9s ease-in-out; }
+  .pet-pic[data-fx="bobs"]{ animation:rb-bobs .45s ease-in-out 2; }
+  .pet-pic[data-fx="tilt"]{ transform:rotate(30deg); }
+  @keyframes rb-wag{ 25%{ transform:rotate(-5deg); } 75%{ transform:rotate(5deg); } }
+  @keyframes rb-sigh{ 30%{ transform:scale(1.03,1.05); } 70%{ transform:scale(1.04,.92); } }
+  @keyframes rb-tuck{ 50%{ transform:scale(1.08,.9); } }
+  @keyframes rb-bobs{ 50%{ transform:translateY(-7px); } }
+  @media (prefers-reduced-motion: reduce){ .rb-z i{ animation:none; } .rb-z i:first-child{ opacity:1; font-size:14px; } }
   @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet-pic, .pet-heart{ animation:none !important; } }
   /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
@@ -2166,6 +2192,12 @@
       <div class="timer-next" id="timerNext" hidden></div>
       </div>
       <div class="timer-side">
+      <div class="rest-buddy" id="restBuddy" hidden>
+        <button type="button" class="pet rb-pet" id="rbPet"><span class="pet-pic"></span></button>
+        <span class="rb-z" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+        <span class="pet rb-bird" id="rbBird" aria-hidden="true" hidden><span class="pet-pic"></span></span>
+        <span class="rb-say" id="rbSay" aria-hidden="true" hidden></span>
+      </div>
       <button type="button" class="link-btn play-rest-btn" id="playRestBtn" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.2v7.6l6-3.8z" fill="currentColor"/></svg>
         <span>Play while you rest</span>
@@ -2889,6 +2921,8 @@
       <p class="settings-section-title">Pets out</p>
       <p class="settings-section-hint">Tap to send a pet out or bring it in.</p>
       <div class="pet-chips" id="petPicker"></div>
+      <p class="settings-section-hint">On the rest timer</p>
+      <div class="pet-chips" id="petBuddyPicker"></div>
     </div>
     <div class="settings-section" id="gymPickerSection">
       <p class="settings-section-title">Gym</p>
@@ -3723,7 +3757,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -3949,6 +3983,7 @@
     linkProjects(merged);
     if(!(migrated.settings && "welcomeSeen" in migrated.settings) && merged.sessions.length) merged.settings.welcomeSeen = true; // WELCOME hook: people who already train don't need the tour
     merged.settings.petsHidden = Array.isArray(merged.settings.petsHidden) ? merged.settings.petsHidden.filter(function(x){ return typeof x==="string" && /^[a-z0-9]{1,20}$/.test(x); }).slice(0,20) : []; // PETS hook
+    if(!/^([a-z0-9]{0,20})$/.test(typeof merged.settings.petBuddy==="string" ? merged.settings.petBuddy : "?")) merged.settings.petBuddy = "maggie";
     return merged;
   }
 
@@ -4417,6 +4452,7 @@
     document.getElementById("czRoomPane").hidden = !room;
     document.getElementById("petPickerSection").hidden = !state.settings.pets; // PETS hook
     document.getElementById("petPicker").innerHTML = state.settings.pets ? petPickerHTML() : ""; // PETS hook
+    document.getElementById("petBuddyPicker").innerHTML = state.settings.pets ? petBuddyPickerHTML() : ""; // PETS hook
     document.querySelectorAll("#czParts [data-cz-part]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-cz-part")===customizePart)); });
     var charPart = customizePart==="character";
     document.getElementById("characterPickerSection").hidden = !charPart;
@@ -5323,6 +5359,7 @@
     document.getElementById("startBtn").textContent = timer.running ? "Pause" : (timer.phase==="idle" ? "Start" : timer.phase==="done" ? "Done" : "Resume");
     document.getElementById("startBtn").disabled = timer.phase==="done";
     document.getElementById("playRestBtn").hidden = timer.phase!=="rest"; // GAMES hook
+    restBuddySync(); // PETS hook
     setLogSync();
     document.getElementById("timerSkipRow").hidden = !timerSkipOk();
     document.getElementById("timerAddBtn").hidden = !(timerSkipOk() && timer.phase==="rest");
@@ -5740,6 +5777,7 @@
     if(outcome.leveledUpTo || outcome.newlyUnlocked.length) saveState();
 
     buddyReact(result==="fall" ? "sheepish" : (outcome.leveledUpTo ? "surprised" : "stoked"));
+    restBuddyResult(result); // PETS hook
     buzz(outcome.leveledUpTo ? [30,70,30,70,60] : (result==="fall" ? 10 : 18));
     sfx(result==="flash" ? "flash" : result==="fall" ? "fall" : "send");
     if(outcome.leveledUpTo) sfx("level", 0, 450);
@@ -9865,11 +9903,96 @@
       return '<button type="button" class="chip" data-pet-out="'+x[0]+'" aria-pressed="'+!petHidden(x[0])+'">'+escapeHtml(x[1])+'</button>';
     }).join("");
   }
+  function petBuddyPickerHTML(){
+    return [{ id:"", name:"None" }].concat(PET_DEFS).map(function(d){
+      return '<button type="button" class="chip" data-pet-buddy="'+d.id+'" aria-pressed="'+((state.settings.petBuddy || "")===d.id)+'">'+escapeHtml(d.name)+'</button>';
+    }).join("");
+  }
   function petToggleOut(id){
     var off = (state.settings.petsHidden || []).slice(), i = off.indexOf(id);
     if(i>-1) off.splice(i, 1); else off.push(id);
     state.settings.petsHidden = off; saveState(); petsStop(); petsSync();
   }
+  // ---- rest buddy: the chosen pet sits on the session timer and reacts to the rest and to each climb ----
+  var rb = null, rbRaf = 0;
+  function rbDef(){ var id = state.settings.petBuddy; return PET_DEFS.find(function(d){ return d.id===id; }) || null; }
+  function rbPlay(p, clip, loop, then){ petPlay(p, clip, loop, then, clip==="curlup" ? 24 : 16); }
+  function rbMake(d, el){ var p = { art:d.art, el:el, pic:el.querySelector(".pet-pic") }; rbPlay(p, "idle", true); return p; }
+  function rbFrames(now){
+    rbRaf = 0; if(!rb) return;
+    if(!prefersReducedMotion && !document.hidden) [rb.pet, rb.bird].forEach(function(p){
+      if(!p) return;
+      var f = Math.floor((now - p.t0)*p.fps/1000);
+      if(p.loop) return petDraw(p, ((f%48)+48)%48);
+      petDraw(p, Math.max(0, Math.min(47, f)));
+      if(f>=48){ var next = p.then || "idle"; rbPlay(p, next, true); }
+    });
+    rbRaf = requestAnimationFrame(rbFrames);
+  }
+  function rbFx(p, name){ p.pic.removeAttribute("data-fx"); if(name){ void p.pic.offsetWidth; p.pic.setAttribute("data-fx", name); } }
+  function rbAct(clip, then){ if(rb){ rb.until = Date.now()+2500; rb.box.removeAttribute("data-z"); rbPlay(rb.pet, clip, false, then || "idle"); } }
+  function rbStop(){ cancelAnimationFrame(rbRaf); rbRaf = 0; rb = null; var box = document.getElementById("restBuddy"); if(box) box.hidden = true; }
+  // What the pet should be doing right now; renderTimer calls this on every tick.
+  function rbMood(){
+    var secs = Math.ceil(timerRemainingMs(Date.now())/1000), h = new Date().getHours();
+    if(timer.phase==="rest") return !timer.running ? "paused" : secs<=10 ? "wake" : "nap";
+    if(timer.phase==="work") return "up";
+    return (Date.now() - rb.quietSince > 90000 || h>=23 || h<5) ? "nap" : "sit";
+  }
+  function restBuddySync(){
+    var d = state.settings.pets ? rbDef() : null;
+    if(!d || document.getElementById("view-session").hidden){ rbStop(); return; }
+    var box = document.getElementById("restBuddy");
+    if(!rb || rb.id!==d.id){
+      rbStop(); box.hidden = false;
+      var el = document.getElementById("rbPet"); el.setAttribute("aria-label", d.name+", your rest buddy");
+      rb = { id:d.id, box:box, pet:rbMake(d, el), bird:null, mood:"", until:0, quietSince:Date.now() };
+      rbRaf = requestAnimationFrame(rbFrames);
+    }
+    var pp = programPhase(), phaseLenMs = pp ? pp.ms : phaseDurationMs(timer.phase);
+    var mood = rbMood(), secs = Math.ceil(timerRemainingMs(Date.now())/1000);
+    var bird = document.getElementById("rbBird"), say = document.getElementById("rbSay");
+    if(mood==="wake"){ // the parrot counts the last ten seconds down
+      if(!rb.bird){ bird.hidden = false; rb.bird = rbMake(PET_DEFS.find(function(x){ return x.id==="bird1"; }), bird); }
+      rbPlay2(rb.bird, secs<=3 ? "bob" : "idle");
+      say.hidden = false; say.textContent = secs;
+    } else if(rb.squawkUntil>Date.now()){ /* leave the squawk up */ }
+    else { bird.hidden = true; say.hidden = true; rb.bird = null; }
+    // half way through a rest a dog sighs and drops its chin, once
+    if(mood==="nap" && timer.phase==="rest" && !rb.sighed && timerRemainingMs(Date.now()) < phaseLenMs/2){ rb.sighed = true; if(rbIsDog(rb.pet)) rbFx(rb.pet, "sigh"); }
+    if(mood===rb.mood || Date.now()<rb.until) return;
+    var was = rb.mood; rb.mood = mood;
+    box.toggleAttribute("data-z", mood==="nap");
+    if(mood==="nap") rbPlay(rb.pet, "curlup", false, "asleep");
+    else if(mood==="wake") rbPlay(rb.pet, rb.pet.art==="cat" ? "stretch" : "surprise", false, "idle");
+    else if(mood==="paused") rbPlay(rb.pet, "tilt", false, "idle");
+    else if(mood==="up" && was) rbPlay(rb.pet, "happy", false, "idle"); // also when a rest is skipped
+    else rbPlay(rb.pet, "idle", true);
+    var bird = PET_DEFS.some(function(x){ return x.kind==="bird" && x.id===rb.id; });
+    if(mood==="nap" && timer.phase==="rest" && was==="up"){ rb.sighed = false; rbFx(rb.pet, bird ? "bobs" : rbIsDog(rb.pet) ? "wag" : "tuck"); } // a set is done
+    else if(mood==="paused" && bird) rbFx(rb.pet, "tilt");
+    else if(mood==="up" && was && rb.pet.art==="cat") rbFx(rb.pet, "wag");
+    else rbFx(rb.pet, "");
+  }
+  function rbIsDog(p){ return p.art==="maggie" || p.art==="pablo"; }
+  function rbPlay2(p, clip){ if(p.clip!==clip) rbPlay(p, clip, true); } // don't restart a looping clip every tick
+  function restBuddyResult(result){
+    if(!rb) return;
+    var art = rb.pet.art, dog = rbIsDog(rb.pet);
+    rbFx(rb.pet, "");
+    rb.quietSince = Date.now(); rb.mood = "";
+    if(result==="fall") rbAct(dog ? "tilt" : "surprise"); // sympathy
+    else rbAct(dog ? "spin" : art==="cat" ? "happy" : "flip");
+    if(result==="flash"){ // an extra squawk from the parrot
+      var bird = document.getElementById("rbBird"), say = document.getElementById("rbSay");
+      bird.hidden = false; rb.bird = rbMake(PET_DEFS.find(function(x){ return x.id==="bird2"; }), bird); rbPlay(rb.bird, "surprise", false, "idle");
+      say.hidden = false; say.textContent = "!"; rb.squawkUntil = Date.now()+2200;
+      setTimeout(restBuddySync, 2300);
+    }
+  }
+  document.getElementById("rbPet").addEventListener("click", function(){ if(rb){ rb.quietSince = Date.now(); rb.mood = ""; rbAct("happy"); } });
+  if(window.__cruxTest) window.__cruxBuddy = { get:function(){ return rb; }, sync:restBuddySync };
+
   if(window.__cruxTest) window.__cruxPets = { // dev/tests.html only
     list:function(){ return petList; }, tick:petTick, touch:function(id, what){ petList.forEach(function(p){ if(p.id===id) petTouch(p, what || "tap"); }); },
     land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync };
@@ -12900,6 +13023,8 @@
     customizeTab = b.getAttribute("data-cz-tab"); renderCustomizeModal();
   });
   document.getElementById("petPicker").addEventListener("click", function(e){ // PETS hook
+    var bd = e.target.closest("[data-pet-buddy]");
+    if(bd){ state.settings.petBuddy = bd.getAttribute("data-pet-buddy"); saveState(); renderCustomizeModal(); return; }
     var b = e.target.closest("[data-pet-out]"); if(!b) return;
     petToggleOut(b.getAttribute("data-pet-out")); renderCustomizeModal();
   });
