@@ -9607,7 +9607,7 @@
     if(old) return;
     var sc = document.getElementById("characterScene"); if(!sc) return;
     var t = document.createElement("div"); t.id = "welcomeTip"; t.className = "welcome-tip"; t.setAttribute("role", "note");
-    t.innerHTML = '<b>Welcome to Crux!</b><span>Tap your pets. Hold one to put it to sleep, swipe to pet it, or flick the red ball for a game of fetch. Press START SESSION when you are ready to climb.</span><button type="button" class="btn">Got it</button>';
+    t.innerHTML = '<b>Welcome to Crux!</b><span>Press Start Session, then tap Flash, Send or Fall after each climb. Your climber levels up as you go.' + (state.settings.pets ? ' Your pets like a tap too.' : '') + '</span><button type="button" class="btn">Got it</button>';
     t.querySelector("button").addEventListener("click", function(){ state.settings.welcomeSeen = true; saveState(); t.remove(); });
     var b = petBox(); t.style.left = (b.x + 12)+"px"; t.style.width = (b.w - 24)+"px"; t.style.right = "auto"; // the scene is wider than the screen
     sc.appendChild(t);
@@ -12863,6 +12863,8 @@
     }, 120);
   }
   window.addEventListener("resize", homeRelayout);
+  // Pets are placed in scene pixels, so re-seat them whenever the scene itself changes size (e.g. coming back to Home).
+  if(window.ResizeObserver) new ResizeObserver(function(){ if(document.getElementById("petsLayer")) petsSync(); }).observe(document.getElementById("characterScene"));
   if(window.ResizeObserver){ var homeRO = new ResizeObserver(homeRelayout); homeRO.observe(document.getElementById("homeHero")); homeRO.observe(document.getElementById("homeDock")); }
   document.getElementById("resetLayoutBtn").addEventListener("click", function(){
     // Only the gym on screen — other gyms keep their own arrangements.

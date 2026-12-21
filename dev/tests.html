@@ -4029,6 +4029,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!D.getElementById("welcomeTip") && saved().settings.welcomeSeen===true, "someone who already trains got the hello");
   });
 
+  test("Pets: back on Home after a session the pets and ball sit where they did, not down over the Start button", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true; seed.settings.pets = true;
+    await boot(seed); await goHome(); await wait(500);
+    function tops(){ return qa(".pet, #petBall").map(function(e){ return Math.round(parseFloat(e.style.top)/$("characterScene").clientHeight*100); }); }
+    var before = tops(); expect(before.length>=3, "no pets to check");
+    await click("startSessionBtn", 400); await goHome(); await wait(600);
+    expect(tops().join()===before.join(), "moved: "+before.join()+" -> "+tops().join()+" (% of the scene)");
+  });
+
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = [];
     await boot(seed);
