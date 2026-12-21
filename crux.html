@@ -7676,6 +7676,8 @@
   var ASSET_SOURCE = (function(){
     var forced = /[?&]assets=(local|blob)\b/.exec(location.search);
     if(forced) return forced[1];
+    // dev/tests.html on a server with no /_blob (its frame has no address of its own to detect a dev server by)
+    if(window.__cruxTest && window.__cruxAssets) return window.__cruxAssets;
     if(STANDALONE) return "local";
     var local = location.protocol==="file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     return local ? "local" : "blob";

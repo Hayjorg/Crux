@@ -723,6 +723,7 @@ project. It uses the published page's `sample` capability (see `/* ---- coach --
 
 Open http://localhost:8765/dev/tests.html (any static server pointed at this folder works). It
 loads the real `crux.html` with its own private, in-memory save, so it never touches real data.
+On a server with no `/_blob` route the tests make the app load `assets/` (`window.__cruxAssets`, test-only); `dev/serve.js` answers `/_blob`.
 It runs about 40 checks in roughly 2 minutes:
 - logging, Undo, sessions and reloads
 - the save key
