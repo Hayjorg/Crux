@@ -7537,7 +7537,31 @@
       squirrel_idle: asset("pets/squirrel-idle.sheet.webp", "8334a1c94e0ff998759550cbfa6ce4ad"),
       squirrel_pet: asset("pets/squirrel-pet.sheet.webp", "062f13ca027198ca5cb357fb0b49daa6"),
       squirrel_sniff: asset("pets/squirrel-sniff.sheet.webp", "a2cd5424b30a05d77ce58b482367892a"),
-      squirrel_surprise: asset("pets/squirrel-surprise.sheet.webp", "77e1fabd89ac69cf5bba714b52c5ffa5")
+      squirrel_surprise: asset("pets/squirrel-surprise.sheet.webp", "77e1fabd89ac69cf5bba714b52c5ffa5"),
+      blue_flap: asset("pets/blue-flap.sheet.webp", ""),
+      blue_preen: asset("pets/blue-preen.sheet.webp", ""),
+      blue_snack: asset("pets/blue-snack.sheet.webp", ""),
+      blue_wave: asset("pets/blue-wave.sheet.webp", ""),
+      cat_groom: asset("pets/cat-groom.sheet.webp", ""),
+      cat_knead: asset("pets/cat-knead.sheet.webp", ""),
+      cat_yawn: asset("pets/cat-yawn.sheet.webp", ""),
+      green_flap: asset("pets/green-flap.sheet.webp", ""),
+      green_preen: asset("pets/green-preen.sheet.webp", ""),
+      maggie_beg: asset("pets/maggie-beg.sheet.webp", ""),
+      maggie_chew: asset("pets/maggie-chew.sheet.webp", ""),
+      maggie_rollover: asset("pets/maggie-rollover.sheet.webp", ""),
+      maggie_scratch: asset("pets/maggie-scratch.sheet.webp", ""),
+      maggie_tailchase: asset("pets/maggie-tailchase.sheet.webp", ""),
+      maggie_wave: asset("pets/maggie-wave.sheet.webp", ""),
+      maggie_yawn: asset("pets/maggie-yawn.sheet.webp", ""),
+      pablo_chew: asset("pets/pablo-chew.sheet.webp", ""),
+      pablo_rollover: asset("pets/pablo-rollover.sheet.webp", ""),
+      pablo_scratch: asset("pets/pablo-scratch.sheet.webp", ""),
+      pablo_wave: asset("pets/pablo-wave.sheet.webp", ""),
+      pablo_yawn: asset("pets/pablo-yawn.sheet.webp", ""),
+      squirrel_acorn: asset("pets/squirrel-acorn.sheet.webp", ""),
+      squirrel_wave: asset("pets/squirrel-wave.sheet.webp", ""),
+      squirrel_yawn: asset("pets/squirrel-yawn.sheet.webp", "")
     },
     garage: {
       background: asset("garage/background.png", "065027a2c9a922d690e45df4c3877299"),
@@ -9591,12 +9615,12 @@
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
-    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.15, 0.91], w:17, taps:["happy","tilt","surprise"], tricks:["bow","spin"] },
-    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.33, 0.955], w:17, taps:["happy","tilt","surprise"], tricks:["spin","bow"] },
-    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.86, 0.92], w:14, taps:["happy","swat","surprise"], tricks:["stretch"] },
-    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:10, taps:["happy","bob","surprise"], tricks:["flip"] },
-    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:10, taps:["happy","bob","surprise"], tricks:["flip"] },
-    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:13, taps:["happy","sniff","surprise"], tricks:["hover"] }];
+    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.15, 0.91], w:17, taps:["happy","tilt","wave","surprise","beg"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase"] },
+    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.33, 0.955], w:17, taps:["happy","tilt","wave","surprise"], tricks:["spin","rollover","bow","yawn","scratch","chew"] },
+    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.86, 0.92], w:14, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead"] },
+    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:10, taps:["happy","bob","preen","surprise"], tricks:["flip","flap"] },
+    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:10, taps:["happy","bob","wave","surprise"], tricks:["flip","flap","preen","snack"] },
+    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:13, taps:["happy","sniff","wave","surprise"], tricks:["hover","acorn","yawn"] }];
   var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]}}; // sheet cell sizes (px), from export_sheets.py
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
   var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene

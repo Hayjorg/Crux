@@ -3955,6 +3955,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(dog.style.left===left, "a tap moved the dog");
     var pressRule = Array.prototype.some.call(D.styleSheets, function(sh){ try{ return Array.prototype.some.call(sh.cssRules, function(r){ return r.selectorText===".pet:active, .pet-ball:active" && r.style.getPropertyPriority("transform")==="important" && /^translate\(-50%, ?-100%\)/.test(r.style.transform); }); }catch(e){ return false; } });
     expect(pressRule, "pressing a pet would move its picture");
+    var missing = []; P.list().forEach(function(p){ p.tricks.forEach(function(){ p.mode = "idle"; P.touch(p.id, "double"); var c = D.querySelector('[data-pet="'+p.id+'"]').getAttribute("data-clip"); if(c==="idle") missing.push(p.id); }); p.mode = "idle"; });
+    expect(!missing.length, "a double-tap trick has no art: "+missing);
     P.touch("maggie", "stroke"); expect(clip()==="pet" && dog.querySelector(".pet-heart"), "stroking didn't pet the dog");
     P.touch("maggie", "hold"); expect(clip()==="curlup", "a long press didn't put the dog to bed");
     P.touch("maggie", "tap"); expect(clip()==="surprise", "a tap didn't wake the dog");
