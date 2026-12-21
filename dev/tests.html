@@ -17,7 +17,7 @@
   #results .name{font-weight:600;} #results .detail{color:#6d655a;font-size:12.5px;white-space:pre-wrap;margin-top:3px;}
   .pass .tag{color:#1f8a4c;} .fail .tag{color:#c0392b;} .warn .tag{color:#b7791f;} .run .tag{color:#6d655a;}
   .fail{border-color:#e8a59d !important;} .warn{border-color:#efd29a !important;}
-  iframe{width:390px;height:760px;border:1px solid #E3DAC5;border-radius:12px;background:#fff;}
+  iframe{width:390px;height:760px;border:1px solid #E3DAC5;border-radius:12px;background:#fff;flex:none;} /* never shrunk: the size tests set its width */
 </style></head><body>
 <h1>Crux tests</h1>
 <p>Checks the things that must never break: logging, sessions, saved data, old saves and backups,
@@ -35,7 +35,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   var results = [];
   window.cruxTestResults = results;
 
-  var SHIM = '<base href="/"><script>(function(){window.__cruxTest=true;var S=parent.__cruxStore;' +
+  var SHIM = '<base href="/"><script>(function(){window.__cruxTest=true;if(parent.__localAssets)window.__cruxAssets="local";var S=parent.__cruxStore;' +
     'var ls={getItem:function(k){if(parent.__fault&&parent.__fault.get)throw new Error("fault: read");return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){if(parent.__fault&&parent.__fault.set)throw new Error("QuotaExceededError");S[k]=String(v);},' +
     'removeItem:function(k){delete S[k];},clear:function(){Object.keys(S).forEach(function(k){delete S[k];});},' +
     'key:function(i){return Object.keys(S)[i]||null;},get length(){return Object.keys(S).length;}};' +
@@ -6415,6 +6415,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     try{ SRC = await (await fetch("../crux.html", { cache:"no-store" })).text(); }
     catch(e){ document.getElementById("summary").textContent = "Couldn't load ../crux.html: "+e.message; running = false; return; }
     var dup = SRC.toLowerCase().indexOf("<!doctype", 1); if(dup>0) SRC = SRC.slice(dup); // drop a dev server's wrapper
+    // The frame asks for uploaded copies (/_blob/<id>). dev/serve.js answers those; a plain static server does not,
+    // so there the app is told to load assets/ instead (otherwise outfit layers never load and their tests fail).
+    var blob = /asset\("[^"]+",\s*"([0-9a-f]{32})"/.exec(SRC);
+    try{ window.__localAssets = !!blob && !(await fetch("/_blob/"+blob[1], { cache:"no-store" })).ok; }catch(e){ window.__localAssets = true; }
     for(var i=0;i<TESTS.length;i++){
       var t = TESTS[i], li = document.createElement("li");
       if(ONLY && i>0 && t.name.indexOf(ONLY)<0) continue; // dev/tests.html?only=Home perch runs just those (the first test always runs: it makes the fresh-install save)
