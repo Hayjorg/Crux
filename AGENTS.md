@@ -467,13 +467,13 @@ After Hayden tried "climb to another hold" (Home perch polish 2) on a phone ("th
 
 ## Pets (2026-12-20; on for everyone, owner asked)
 
-`settings.pets` (Settings -> Pets, default on; a new save shows only the two dogs and the van) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
-darker), a cat, two parrots and a flying squirrel to Home, with an old Previa-style van parked behind the climber (a background
-picture, not a toy: the owner does not want it to move). All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`).
+`settings.pets` (Settings -> Pets, default on; a new save shows only the two dogs) adds the owner's two Shih Tzus (Maggie, pink bow; Pablo, red bow,
+darker), a cat, two parrots and a flying squirrel to Home. (A parked van was removed at the owner's request on 2026-12-20; don't bring it back.)
+All in the `PETS` blocks in `crux.html` (`// PETS hook` lines, `IMG.pets`).
 Gestures (`petTouch`): tap = a turn of its reaction clips (a bird or the squirrel flies somewhere else), double tap = its tricks,
 long press = curls up asleep (a tap wakes it), swipe = petting with a heart. The red ball can be flicked to the back of the gym
 (`petThrow`); a dog or the cat walks to it, picks it up and carries it home. Customize > Room > "Pets out" (only with pets
-on) picks which pets and the van show; saved as `settings.petsHidden` (normalised in `normalizeState()`). Walk time follows the
+on) picks which pets show; saved as `settings.petsHidden` (normalised in `normalizeState()`). Walk time follows the
 distance, so feet don't skate.
 **Art:** each clip is a sprite sheet `assets/pets/<art>-<clip>.sheet.webp` (8 x 6 = 48 frames), played by `petPlay`/`petFrames`
 so a tap always starts at frame 0; reduced motion shows frame 0. Cell sizes are `PET_ANIM`. Made on the owner's PC with Wan 2.2

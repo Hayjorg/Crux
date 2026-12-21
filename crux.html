@@ -1865,8 +1865,8 @@
   .pet-ball{ position:absolute; z-index:1500; width:44px; height:44px; padding:0; border:0; background:none; pointer-events:auto; touch-action:none; cursor:grab;
     transform:translate(-50%,-100%) scale(var(--s,1)); transform-origin:50% 100%; }
   .pet-ball::before{ content:""; position:absolute; left:9px; bottom:2px; width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 34% 30%, #ff9a86, #d8402f 55%, #8c1f16); box-shadow:0 3px 4px rgba(20,14,8,.5); }
+  .pet:active, .pet-ball:active{ transform:translate(-50%,-100%) scale(var(--s,1)) !important; } /* the app-wide button press would replace this transform and jerk the pet down */
   .pet-ball[hidden]{ display:none; }
-  .pet-van-bg{ position:absolute; width:46%; transform:translate(-50%,-100%); pointer-events:none; filter:brightness(.82) saturate(.9) drop-shadow(0 3px 3px rgba(20,14,8,.55)); }
   .pet-chips{ display:flex; flex-wrap:wrap; gap:8px; }
   @keyframes pet-boing{ 0%{ transform:scale(1,1); } 30%{ transform:scale(1.08,.88); } 65%{ transform:scale(.94,1.08); } 100%{ transform:scale(1,1); } }
   @keyframes pet-rise{ from{ opacity:1; translate:-50% 0; } to{ opacity:0; translate:-50% -34px; } }
@@ -7691,7 +7691,6 @@
   }
   var IMG = {
     pets: { // PETS: sprite sheets (8 x 6 frames) made locally
-      van: asset("pets/van.png", "e81c89f872ee956565f92b287960334d"),
       maggie_asleep: asset("pets/maggie-asleep.sheet.webp", "73023d09185937c65aedfcf5e2079101"),
       maggie_bow: asset("pets/maggie-bow.sheet.webp", "32889d456f2bc297a4781e4de3eb00cb"),
       maggie_carry: asset("pets/maggie-carry.sheet.webp", "a290f906f64d59ee11afdec9796eb4ac"),
@@ -9997,7 +9996,7 @@
   function petTick(){
     if(!state.settings.pets || document.getElementById("view-home").hidden){ petsStop(); return; }
     var layer = document.getElementById("petsLayer"), b = petBox(); petClock++;
-    layer.hidden = !!arrangeMode; var van = document.getElementById("petVanBg"); if(van) van.hidden = !!arrangeMode;
+    layer.hidden = !!arrangeMode;
     if(arrangeMode || !b.w) return;
     var busy = petClimberBusy();
     petList.forEach(function(p){
@@ -10017,7 +10016,7 @@
   }
   function petsStop(){
     clearInterval(petTimer); petTimer = 0; cancelAnimationFrame(petRaf); petRaf = 0; petLater.forEach(clearTimeout); petLater = []; petList = []; petBall = null;
-    ["petsLayer","petVanBg"].forEach(function(id){ var l = document.getElementById(id); if(l) l.remove(); });
+    ["petsLayer"].forEach(function(id){ var l = document.getElementById(id); if(l) l.remove(); });
   }
   // Called whenever the Home scene is drawn (and when the switch changes): creates the pets once, then re-seats them.
   function petsSync(){
@@ -10026,7 +10025,6 @@
     var layer = document.getElementById("petsLayer");
     if(!layer){
       layer = document.createElement("div"); layer.id = "petsLayer"; layer.className = "pets-layer"; b.sc.appendChild(layer);
-      if(!petHidden("van")){ var van = document.createElement("img"); van.id = "petVanBg"; van.className = "pet-van-bg"; van.alt = ""; van.src = IMG.pets.van; b.sc.insertBefore(van, document.getElementById("characterWander")); } // parked behind the climber
       petList = PET_DEFS.filter(function(d){ return !petHidden(d.id); }).map(function(d){
         var p = Object.assign({}, d, { at:d.at && d.at.slice(), x:0, rest:petClock + 15, onClimber:false });
         var el = document.createElement("button"); el.type = "button"; el.className = "pet pet-"+p.kind; el.setAttribute("data-pet", p.id); el.setAttribute("aria-label", p.name);
@@ -10045,13 +10043,12 @@
     }
     petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
     if(petBall && !petBall.busy) petBallReset();
-    var park = document.getElementById("petVanBg"); if(park){ park.style.left = (b.x + b.w*0.74)+"px"; park.style.top = (b.h*0.79)+"px"; }
     if(!petTimer) petTimer = setInterval(petTick, 200);
     if(!petRaf) petRaf = requestAnimationFrame(petFrames);
   }
   // Customize > Room: which pets are out.
   function petPickerHTML(){
-    return PET_DEFS.map(function(d){ return [d.id, d.name]; }).concat([["van","Parked van"]]).map(function(x){
+    return PET_DEFS.map(function(d){ return [d.id, d.name]; }).map(function(x){
       return '<button type="button" class="chip" data-pet-out="'+x[0]+'" aria-pressed="'+!petHidden(x[0])+'">'+escapeHtml(x[1])+'</button>';
     }).join("");
   }
