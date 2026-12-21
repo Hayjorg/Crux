@@ -2411,11 +2411,11 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!D.getElementById("gmHopBtn") && !D.getElementById("gmCard_holdHop"), "a Hold Hop card is on the menu");
     // art slots: every slot draws without a file, and a registered file swaps in
     var slots = Object.keys(G.art);
-    ["ss.ledge", "ss.block", "ss.flag", "rr.hold", "rr.ring", "dy.ledge", "dy.hold", "rt.hold", "rt.ghost", "ui.perfect", "ui.good", "ui.best", "ui.summit", "card.dyno", "card.routeRead", "card.summitStack", "card.reachTimer", "wr.hold", "card.wallRun"].forEach(function(sl){
+    ["rr.hold", "rr.ring", "dy.ledge", "dy.hold", "ui.perfect", "ui.good", "ui.best", "ui.summit", "card.dyno", "card.routeRead"].forEach(function(sl){
       expect(slots.indexOf(sl)>=0 && G.art[sl].src===null, "slot "+sl);
       var el = G.gmArt(sl); expect(el && el.tagName==="SPAN" && /gm-art/.test(el.className), "default art for "+sl);
     });
-    expect(G.gmArtRegister("ss.block", "games/ss-block.png", "") && G.art["ss.block"].src && G.gmArt("ss.block").tagName==="IMG", "path override hook");
+    expect(G.gmArtRegister("dy.hold", "games/dy-hold.png", "") && G.art["dy.hold"].src && G.gmArt("dy.hold").tagName==="IMG", "path override hook");
     expect(!G.gmArtRegister("no.such", "x.png"), "unknown slot accepted");
     // frames: the new keys resolve through the existing lookups
     var f = G.frames();
@@ -3148,69 +3148,6 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("startBtn", 150);                        // pause so it doesn't tick on
   });
 
-  // ---- reachTimer tests ----
-  test("Games: Reach Timer rules (phases, dwell floor, side sequence, hit and slip)", async function(){
-    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
-    await boot(seed); await goHome();
-    var G = W.__cruxGames;
-    expect(typeof G.reachPhase==="function" && typeof G.reachSeq==="function", "reach rule functions missing from the test hook");
-    [[0, 1800, 500, 1], [9999, 1800, 500, 1], [10000, 1400, 400, 1], [24999, 1400, 400, 1], [25000, 1000, 350, 2], [44999, 1000, 350, 2], [90000, 1000, 350, 2]].forEach(function(r){
-      expect(G.reachDwell(r[0])===r[1] && G.reachGap(r[0])===r[2] && G.reachGhosts(r[0])===r[3], "phase at "+r[0]+": "+JSON.stringify(G.reachPhase(r[0])));
-    });
-    expect(G.reachSeq(7, 30).join("")===G.reachSeq(7, 30).join("") && G.reachSeq(7, 30).join("")!==G.reachSeq(8, 30).join(""), "sequence isn't seeded");
-    var t = G.reachTimes(600);
-    expect(t.liveAt===600+G.RT_FADE_MS && t.deadline===t.liveAt+1800, "the dwell must start once the target is fully visible: "+JSON.stringify(t));
-    var s = G.reachApply({}, "hit"); s = G.reachApply(s, "hit"); s = G.reachApply(s, "hit");
-    expect(s.height===3 && s.peak===3 && s.streak===3 && s.bestStreak===3, "three hits: "+JSON.stringify(s));
-    s = G.reachApply(s, "slip");
-    expect(s.height===2 && s.peak===3 && s.streak===0 && s.bestStreak===3, "slip drops one, keeps the peak: "+JSON.stringify(s));
-    s = G.reachApply(G.reachApply(G.reachApply(s, "slip"), "slip"), "slip");
-    expect(s.height===0 && s.peak===3, "height floors at 0: "+JSON.stringify(s));
-    s = G.reachApply(s, "hit"); expect(s.height===1 && s.peak===3 && s.streak===1, "climbing again: "+JSON.stringify(s));
-  });
-
-  test("Games: Reach Timer property, 500 seeds always solvable with a reaction window of at least 400 ms at max difficulty", async function(){
-    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
-    await boot(seed); await goHome();
-    var G = W.__cruxGames, minWin = Infinity, maxRun = 0;
-    for(var t=0;t<=60000;t+=50) minWin = Math.min(minWin, G.reachDwell(t));
-    expect(minWin>=1000, "dwell dips below 1000 ms: "+minWin);
-    for(var sd=1;sd<=500;sd++){
-      var q = G.reachSeq(sd*7919, 90), run = 1;
-      expect(q.length===90 && q.every(function(x){ return x==="L" || x==="R"; }), "bad sides, seed "+sd);
-      for(var i=1;i<q.length;i++){ run = q[i]===q[i-1] ? run+1 : 1; if(run>maxRun) maxRun = run; }
-      // the slowest fair player (answers with 400 ms to spare before the dwell ends) and one that never answers
-      [0, 400, 100000].forEach(function(react){
-        var sch = G.reachSchedule(q, react), prevDone = 0;
-        expect(sch.length>=15, "round too short: "+sch.length);
-        sch.forEach(function(x, k){
-          expect(x.window>=400 && x.window>=1000, "window "+x.window+" seed "+sd+" target "+k);
-          expect(x.liveAt>=x.appearAt+G.RT_FADE_MS, "live before fully visible, seed "+sd);
-          expect(x.appearAt>=prevDone && x.doneAt<=x.deadline && x.doneAt>=x.liveAt, "targets overlap or unanswerable, seed "+sd+" target "+k);
-          prevDone = x.doneAt;
-        });
-      });
-    }
-    expect(maxRun<=3, "a side repeated "+maxRun+" times in a row");
-  });
-
-  // ---- end reachTimer tests ----
-  // ---- reachTimer polish tests ----
-  test("Games: Reach Timer polish rules (early-tap buffer, run tiers, pitch, rise)", async function(){
-    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
-    await boot(seed); await goHome();
-    var G = W.__cruxGames, E = G.RT_EARLY_MS;
-    expect(E>=100 && E<=250, "early window should be small: "+E);
-    expect(G.reachJudge("gap", "L", "L", 1000-E, 1000)==="hit" && G.reachJudge("gap", "L", "L", 1000-E-1, 1000)==="ignore", "early window edge");
-    expect(G.reachJudge("gap", "R", "L", 1000, 1000)==="ignore", "a wrong half in the gap is never judged");
-    expect(G.reachJudge("in", "L", "L", 0, 0)==="hit" && G.reachJudge("in", "R", "L", 0, 0)==="ignore" && G.reachJudge("live", "R", "L", 0, 0)==="slip" && G.reachJudge("live", "L", "L", 0, 0)==="hit", "in/live verdicts");
-    expect([0, 1, 2, 4, 5, 9, 10, 40].map(G.reachStreakTier).join()==="0,0,1,1,2,2,3,3", "tiers: "+[0, 1, 2, 4, 5, 9, 10, 40].map(G.reachStreakTier).join());
-    var prev = 0, ok = true; for(var n=0;n<=30;n++){ var f = G.reachPitch(n); if(f<prev || f<500 || f>700) ok = false; prev = f; }
-    expect(ok && G.reachPitch(0)===520, "pitch is soft and never falls as the run grows");
-    expect(G.reachRise(0)===0 && G.reachRise(3)===3*G.reachRise(1)&&G.reachRise(1)>=12 && G.reachRise(99)===G.reachRise(10) && G.reachRise(-4)===0, "rise caps at the ladder");
-  });
-
-  // ---- end reachTimer polish tests ----
   test("Games: Reach Timer is off the menu but its saved data survives normalisation and unknown ids are kept", async function(){
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
     seed.games = { reachTimer:{ best:12, plays:5, bestStreak:7 }, futureGame:{ best:3, plays:1, odd:"x" }, wallRun:{ best:"9", plays:2, longestRun:-1, lanes:9 } };

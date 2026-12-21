@@ -275,7 +275,7 @@ A small, optional play area for rest times, using the player's own climber. Remo
      Bot: `node dev/route-bot-run.js` (`dev/route-bot.js` is its model).
      The bot models twist rounds too (twist recall x1.35 down / x1.5 mirror / x1.45 flash, x2 points) and prints pass rate per twist and mean scores with and without twists.
   Cut: Summit Stack and Wall Run (and their music); their code is in git history before this change, and saved `summitStack` / `wallRun` scores are kept by `gamesNormalize`.
-  Retired earlier: Reach Timer (code still there, unregistered), Hold Hop, Chalk Rhythm; their saved data is kept.
+  Retired earlier: Reach Timer (code removed), Hold Hop, Chalk Rhythm; their saved data is kept.
   The `dev/*-bot.js` scripts are dev-only; `stack-bot.js` and `wallrun-bot.js` went with their games.
 - **Registry:** `GAMES` / `gmRegister(def)`; the menu (`renderGamesMenu`) is built from it, sorted by `order`. A def is
   `{ id, title, blurb, order, icon, intro:{title,text}, start(), stop?, pause?, resume?, state(), rest:{closeScore()}, hud0? }`.
