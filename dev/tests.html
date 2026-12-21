@@ -3955,6 +3955,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(dog.style.left===left, "a tap moved the dog");
     var pressRule = Array.prototype.some.call(D.styleSheets, function(sh){ try{ return Array.prototype.some.call(sh.cssRules, function(r){ return r.selectorText===".pet:active, .pet-ball:active" && r.style.getPropertyPriority("transform")==="important" && /^translate\(-50%, ?-100%\)/.test(r.style.transform); }); }catch(e){ return false; } });
     expect(pressRule, "pressing a pet would move its picture");
+    var missing = []; P.list().forEach(function(p){ p.tricks.forEach(function(){ p.mode = "idle"; P.touch(p.id, "double"); var c = D.querySelector('[data-pet="'+p.id+'"]').getAttribute("data-clip"); if(c==="idle") missing.push(p.id); }); p.mode = "idle"; });
+    expect(!missing.length, "a double-tap trick has no art: "+missing);
     P.touch("maggie", "stroke"); expect(clip()==="pet" && dog.querySelector(".pet-heart"), "stroking didn't pet the dog");
     P.touch("maggie", "hold"); expect(clip()==="curlup", "a long press didn't put the dog to bed");
     P.touch("maggie", "tap"); expect(clip()==="surprise", "a tap didn't wake the dog");
@@ -3977,6 +3979,26 @@ and the project rules. It runs on its own private copy of the data, never your r
     await boot(saved()); expect(!D.getElementById("welcomeTip"), "the hello came back");
     var old = clone(TEMPLATE); delete old.settings.welcomeSeen; old.sessions = [{ id:"s1", start:Date.now()-1e6, end:Date.now()-9e5, attempts:[] }]; await boot(old);
     expect(!D.getElementById("welcomeTip") && saved().settings.welcomeSeen===true, "someone who already trains got the hello");
+  });
+
+  test("Empty screens show your pet; pets off keeps the old picture", async function(){
+    var s = clone(TEMPLATE); s.settings.pets = true; await boot(s); await goHome(); await wait(300);
+    expect(D.querySelector("#historyList [data-pet-empty]"), "no pet on the empty history");
+    await boot(clone(TEMPLATE)); await goHome(); await wait(300);
+    expect(!D.querySelector("[data-pet-empty]") && D.querySelector("#historyList img.empty-pic"), "pets off should keep the painted picture");
+  });
+
+  test("Personal best: a harder graded send gets a card, the first graded send and an easier one don't", async function(){
+    var s = clone(TEMPLATE); s.settings.mode = "advanced"; s.settings.askGrade = true; await boot(s); await startOrResume();
+    async function send(grade){ await click("logSend", 300); D.querySelector('#gradeRow [data-val="'+grade+'"]').click(); await wait(200); }
+    await send("V2"); expect(!D.querySelector(".cel-sheet"), "the first graded send counted as a best");
+    await send("V1"); expect(!D.querySelector(".cel-sheet"), "an easier send counted as a best");
+    await send("V4"); var card = D.querySelector(".cel-card"); expect(card && /Personal best/.test(card.textContent) && /V4/.test(card.textContent), "no card for a harder send");
+  });
+
+  test("Shake: a refused passphrase shakes the box", async function(){
+    await boot(clone(TEMPLATE)); $("lockPass").value = "short"; $("exportLockedBtn").click();
+    expect($("lockPass").classList.contains("shake"), "no shake");
   });
 
   test("Pets: back on Home after a session the pets and ball sit where they did, not down over the Start button", async function(){

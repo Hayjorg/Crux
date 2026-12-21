@@ -465,6 +465,11 @@ image-to-video (`art-source/generated/local-ai-test/pets/night.py`, `night2.py`)
 birds fell over instead of sleeping.
 Blob ids are filled in when uploaded (rule 2).
 
+**Empty screens, bests, refused input (2026-12-21):** `emptyPetHTML()` puts your pet (rest buddy, else the first pet out) on the empty history, projects and
+workouts lists. Picking a grade harder than every earlier send of its kind shows a "Personal best" card (`celebrateBest()`; never on the first graded send,
+nothing saved). `shake(el)` marks a refused entry (passphrases, account form, workout editor). The second overnight batch added wave, rollover, yawn, preen,
+acorn and more to `PET_DEFS` taps/tricks; their blob ids are empty until uploaded to the Artifact (rule 2).
+
 ## Smooth motion (2026-12-16)
 
 The Home climber's jump, tap / ambient step, in-place react and breathing move on every display frame, with no new art (branch `feat/smooth-motion`).
