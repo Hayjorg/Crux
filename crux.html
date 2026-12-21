@@ -1593,6 +1593,11 @@
   .pet-ball::before{ content:""; position:absolute; left:9px; bottom:2px; width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 34% 30%, #ff9a86, #d8402f 55%, #8c1f16); box-shadow:0 3px 4px rgba(20,14,8,.5); }
   .pet:active, .pet-ball:active{ transform:translate(-50%,-100%) scale(var(--s,1)) !important; } /* the app-wide button press would replace this transform and jerk the pet down */
   .pet-ball[hidden]{ display:none; }
+  .empty-pet{ display:block; width:96px; margin:0 auto 6px; background-repeat:no-repeat; background-size:800% 600%; filter:drop-shadow(0 4px 4px rgba(60,30,0,.25));
+    animation:empty-pet-x .5s steps(8,jump-none) infinite, empty-pet-y 3s steps(6,jump-none) infinite; }
+  @keyframes empty-pet-x{ from{ background-position-x:0%; } to{ background-position-x:100%; } }
+  @keyframes empty-pet-y{ from{ background-position-y:0%; } to{ background-position-y:100%; } }
+  @media (prefers-reduced-motion: reduce){ .empty-pet{ animation:none; } }
   .pet-chips{ display:flex; flex-wrap:wrap; gap:8px; }
   @keyframes pet-boing{ 0%{ transform:scale(1,1); } 30%{ transform:scale(1.08,.88); } 65%{ transform:scale(.94,1.08); } 100%{ transform:scale(1,1); } }
   @keyframes pet-rise{ from{ opacity:1; translate:-50% 0; } to{ opacity:0; translate:-50% -34px; } }
@@ -1927,6 +1932,10 @@
     :where(button){transition:none;}
     :where(button:not(:disabled)):active, .session-card:hover, .btn:hover{transform:none !important;}
   }
+  /* a refused entry gives a short shake (`translate`, so it never fights a button's own transform) */
+  .shake{ animation:nudge .36s ease-in-out !important; outline:2px solid var(--fall); outline-offset:1px; }
+  @keyframes nudge{ 20%{ translate:-7px 0; } 40%{ translate:6px 0; } 60%{ translate:-4px 0; } 80%{ translate:2px 0; } }
+  @media (prefers-reduced-motion: reduce){ .shake{ animation:none !important; } }
   /* ==== END MOTION POLISH ==== */
 </style>
 
@@ -4502,7 +4511,7 @@
     if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+
       (projects.length ? "" : advanced ? " Turn on Climb name in Settings to start building this." : " Switch to Advanced in Settings and turn on Climb name to start building this.");
     if(!projects.length){
-      wrap.innerHTML = '<div class="empty-state">No named climbs yet.</div>';
+      wrap.innerHTML = '<div class="empty-state">'+emptyPetHTML()+'No named climbs yet.</div>';
       return;
     }
     wrap.innerHTML = projects.map(function(p){
@@ -5655,8 +5664,31 @@
         var v = btn.dataset.val;
         attempt.grade = (attempt.grade===v) ? null : v;
         saveState(); render(); syncComposerSelection(attempt); resetComposerTimeout();
+        celebrateBest(attempt);
       });
     });
+  }
+  // A send or flash graded harder than every earlier one of its kind gets a card. The first graded send is just a start.
+  var bestShown = {};
+  function celebrateBest(attempt){
+    if(!attempt.grade || attempt.result==="fall") return;
+    var scale = attempt.gradeType==="route" ? ROUTE_GRADES : BOULDER_GRADES, now = scale.indexOf(attempt.grade), top = -1;
+    state.sessions.forEach(function(s){ s.attempts.forEach(function(a){
+      if(a!==attempt && a.id!==attempt.id && a.gradeType===attempt.gradeType && a.result!=="fall" && a.grade) top = Math.max(top, scale.indexOf(a.grade));
+    }); });
+    var key = attempt.gradeType+" "+attempt.grade;
+    if(top<0 || now<=top || bestShown[key]) return;
+    bestShown[key] = true;
+    celebrate({ sound:"badge", kicker:"Personal best", title:attempt.grade, tag:attempt.gradeType==="route" ? "Hardest route yet" : "Hardest boulder yet", stand:false,
+      pic:'<span class="cel-cheerbox"><img data-cheer src="'+climberFrame(IMG.ui.cheer[0])+'" alt=""></span>'+emptyPetHTML(),
+      text:"Harder than anything you've sent before.", primary:"Keep climbing",
+      onShow:function(box){
+        var im = box.querySelector("img[data-cheer]"), seq = [0,1,2,1,0,2], i = 0;
+        outfitFollow(im, im.parentNode);
+        if(prefersReducedMotion) return null;
+        var t = setInterval(function(){ i++; im.src = climberFrame(IMG.ui.cheer[seq[i % seq.length]]); }, 260);
+        return function(){ clearInterval(t); };
+      } });
   }
   function syncComposerSelection(attempt){
     var box = document.getElementById("attemptComposer");
@@ -6836,7 +6868,7 @@
       : s ? "Starting one adds it to the session you're in." : "Starting one starts a session.";
     document.getElementById("workoutsMine").innerHTML = mine.length
       ? mine.map(function(x){ return workoutRowHTML("mine", x.id, displayDoc(x.workout), advanced); }).join("")
-      : '<div class="empty-state">'+(advanced ? "No workouts of your own yet. Tap New workout, or copy an example." : "No workouts of your own yet. Switch to Advanced in Settings to build your own.")+'</div>';
+      : '<div class="empty-state">'+emptyPetHTML()+(advanced ? "No workouts of your own yet. Tap New workout, or copy an example." : "No workouts of your own yet. Switch to Advanced in Settings to build your own.")+'</div>';
     document.getElementById("workoutsExamples").innerHTML = EXAMPLE_WORKOUTS.map(function(x){ return workoutRowHTML("example", x.id, displayDoc(x.workout), advanced); }).join("");
     document.getElementById("newWorkoutBtn").hidden = !advanced;
   }
@@ -6943,7 +6975,7 @@
   });
   function saveWorkoutDraft(){
     var clean = validateWorkout(woDraft.workout), err = document.getElementById("workoutEditorError");
-    if(clean.error){ err.textContent = clean.error; err.hidden = false; return; }
+    if(clean.error){ err.textContent = clean.error; err.hidden = false; shake(err); return; }
     state.workouts = state.workouts || [];
     var now = Date.now(), existing = woDraft.id && findWorkoutEntry("mine", woDraft.id);
     if(existing){ existing.workout = clean.workout; existing.updatedAt = now; }
@@ -7118,7 +7150,7 @@
     var cap = (!advanced && !historyExpanded) ? 3 : ended.length;
     var shown = ended.slice(0, cap);
     if(ended.length===0){
-      wrap.innerHTML = '<div class="empty-state"><img class="empty-pic" src="'+IMG.ui.empty+'" alt="">Your sessions will show up here once you finish one.</div>';
+      wrap.innerHTML = '<div class="empty-state">'+(emptyPetHTML() || '<img class="empty-pic" src="'+IMG.ui.empty+'" alt="">')+'Your sessions will show up here once you finish one.</div>';
     } else {
       wrap.innerHTML = shown.map(function(s){
         var d = new Date(s.startedAt);
@@ -9860,6 +9892,14 @@
     return PET_DEFS.map(function(d){ return [d.id, d.name]; }).map(function(x){
       return '<button type="button" class="chip" data-pet-out="'+x[0]+'" aria-pressed="'+!petHidden(x[0])+'">'+escapeHtml(x[1])+'</button>';
     }).join("");
+  }
+  // Your pet keeps you company on screens with nothing on them yet ("" when pets are off).
+  function emptyPetHTML(){
+    if(!state.settings.pets) return "";
+    var d = rbDef() || PET_DEFS.find(function(x){ return !petHidden(x.id); });
+    if(!d) return "";
+    var g = PET_ANIM[d.art].sit;
+    return '<span class="empty-pet" aria-hidden="true" data-pet-empty="'+d.id+'" style="aspect-ratio:'+g[0]+' / '+g[1]+';background-image:url(&quot;'+IMG.pets[d.art+"_idle"]+'&quot;)"></span>';
   }
   function petBuddyPickerHTML(){
     return [{ id:"", name:"None" }].concat(PET_DEFS).map(function(d){
@@ -13408,8 +13448,8 @@
   function exportLocked(){
     var a = document.getElementById("lockPass"), b = document.getElementById("lockPass2"), btn = document.getElementById("exportLockedBtn");
     if(!lockAvailable()){ showToast("Locking isn't available in this browser"); return; }
-    if(a.value.length<8){ showToast("Choose a passphrase of at least 8 characters"); a.focus(); return; }
-    if(a.value!==b.value){ showToast("The two passphrases don't match"); b.focus(); return; }
+    if(a.value.length<8){ showToast("Choose a passphrase of at least 8 characters"); a.focus(); shake(a); return; }
+    if(a.value!==b.value){ showToast("The two passphrases don't match"); b.focus(); shake(b); return; }
     flushPendingSaves();
     var plain = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:state });
     btn.disabled = true; btn.textContent = "Locking…";
@@ -13432,6 +13472,7 @@
       onImportText(text);
     }).catch(function(e){
       showToast(e && e.message==="format" ? "That locked backup is damaged or from a newer Crux" : "Wrong passphrase, or the file was changed");
+      shake(inp);
     }).then(function(){ btn.disabled = false; btn.textContent = "Open"; });
   }
   document.getElementById("exportLockedBtn").addEventListener("click", exportLocked);
@@ -13488,6 +13529,11 @@
   var ACCT_ERRORS = { taken:"That name is taken. Pick another, or sign in.", wrong:"Wrong name or passphrase.", locked:"Too many wrong tries. Wait 15 minutes.",
     full:"No room for new accounts right now.", too_big:"Your save is too big for an account. Use Export backup.",
     newer:"Your account has a newer save from another device. Restore it, or tap Save now again to replace it." };
+  function shake(el){
+    if(!el) return;
+    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+    clearTimeout(el._shake); el._shake = setTimeout(function(){ el.classList.remove("shake"); }, 900);
+  }
   function acctSay(msg){ document.getElementById("acctMsg").textContent = msg || ""; }
   function acctFail(e){ acctSay(ACCT_ERRORS[e && e.code] || "Couldn't reach the account server. Check your connection and try again."); }
   function renderAccount(){
@@ -13556,7 +13602,7 @@
   function acctEnter(creating){
     var nameEl = document.getElementById("acctName"), passEl = document.getElementById("acctPass"), again = document.getElementById("acctPass2");
     var name = acctName(nameEl.value), pass = passEl.value;
-    function no(msg, el){ acctSay(msg); el.focus(); return Promise.resolve(); }
+    function no(msg, el){ acctSay(msg); el.focus(); shake(el); return Promise.resolve(); }
     if(creating && again.hidden){ again.hidden = false; return no("Type the passphrase again, then tap Create account.", again); }
     if(!creating) again.hidden = true;
     if(name.length<3) return no("Choose a name of at least 3 characters.", nameEl);
