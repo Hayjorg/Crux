@@ -4627,14 +4627,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     await boot(seed);
     var P = W.__cruxPets;
     expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
-    var van = D.getElementById("petVanBg");
-    expect(van && van.tagName==="IMG" && W.getComputedStyle(van).pointerEvents==="none", "the van should be a parked background picture");
     var dog = D.querySelector('[data-pet="maggie"]'), seen = [];
     function clip(){ return dog.getAttribute("data-clip"); }
     var left = dog.style.left;
     P.touch("maggie", "tap"); seen.push(clip()); P.touch("maggie", "tap"); seen.push(clip());
     expect(seen[0]!=="idle" && seen[0]!==seen[1], "two taps should play two different clips, got "+seen);
     expect(dog.style.left===left, "a tap moved the dog");
+    var pressRule = Array.prototype.some.call(D.styleSheets, function(sh){ try{ return Array.prototype.some.call(sh.cssRules, function(r){ return r.selectorText===".pet:active, .pet-ball:active" && r.style.getPropertyPriority("transform")==="important" && /^translate\(-50%, ?-100%\)/.test(r.style.transform); }); }catch(e){ return false; } });
+    expect(pressRule, "pressing a pet would move its picture");
     P.touch("maggie", "stroke"); expect(clip()==="pet" && dog.querySelector(".pet-heart"), "stroking didn't pet the dog");
     P.touch("maggie", "hold"); expect(clip()==="curlup", "a long press didn't put the dog to bed");
     P.touch("maggie", "tap"); expect(clip()==="surprise", "a tap didn't wake the dog");
@@ -4671,9 +4671,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(picked && !ball.busy && !ball.hidden, "nobody fetched the ball and brought it back: "+[picked,ball.busy,ball.hidden,P.list().map(function(p){ return p.id+":"+p.mode+":"+p.clip+":"+p.frame; }).join(" ")]);
     await click("openCustomizeBtn", 300);
     D.querySelector('#customizeOverlay [data-cz-tab="room"]').click();
-    D.querySelector('[data-pet-out="pablo"]').click(); D.querySelector('[data-pet-out="van"]').click();
-    expect(!D.querySelector('[data-pet="pablo"]') && !D.getElementById("petVanBg") && D.querySelector('[data-pet="maggie"]'), "the picker didn't bring Pablo and the van in");
-    expect(saved().settings.petsHidden.join()==="pablo,van", "the choice wasn't saved: "+saved().settings.petsHidden);
+    D.querySelector('[data-pet-out="pablo"]').click();
+    expect(!D.querySelector('[data-pet="pablo"]') && D.querySelector('[data-pet="maggie"]'), "the picker didn't bring Pablo in");
+    expect(saved().settings.petsHidden.join()==="pablo", "the choice wasn't saved: "+saved().settings.petsHidden);
     await boot(saved());
     expect(D.querySelector('[data-pet="maggie"]') && !D.querySelector('[data-pet="pablo"]'), "the choice was lost on reload");
   });
