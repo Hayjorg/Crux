@@ -546,6 +546,10 @@ Built on the timestamp engine and `loadTimerProgram()`; free mode (no program) i
 - **Per-set log:** see the Workouts section above. Off by default, Advanced only.
 - **Tests:** `dev/tests.html`, sections "timer builder", "skip", "sound", "full screen", "saved custom timers", "Set log".
 
+## Pet rest buddy (2026-12-21)
+
+`settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
+
 ## Timer presets (2026-12-21)
 
 Quick-start chips sit under Start/Reset (one scrolling row, no need to open Timer settings). Max Hangs and Repeaters load a whole program; the others set the free work/rest timer. Times are practitioner guidance, not firm standards, and stay editable:
