@@ -546,6 +546,14 @@ Built on the timestamp engine and `loadTimerProgram()`; free mode (no program) i
 - **Per-set log:** see the Workouts section above. Off by default, Advanced only.
 - **Tests:** `dev/tests.html`, sections "timer builder", "skip", "sound", "full screen", "saved custom timers", "Set log".
 
+## Timer presets (2026-12-21)
+
+Quick-start chips sit under Start/Reset (one scrolling row, no need to open Timer settings). Max Hangs and Repeaters load a whole program; the others set the free work/rest timer. Times are practitioner guidance, not firm standards, and stay editable:
+- Max Hangs: 10 s hang, 3 min rest, 5 sets ([Performance Monastery](https://theperformancemonastery.substack.com/p/max-hangs-protocol); long rest for maximal efforts: [review](https://pubmed.ncbi.nlm.nih.gov/17194236/)).
+- Repeaters: 7:3 x 6, 3 sets, 3 min between sets ([forum summary](https://www.mountainproject.com/forum/message/109394192), which says 2 to 3 min).
+- 4x4s: about 4 min between sets ([Gripped](https://gripped.com/?p=46491)). Limit bouldering: 3 min or more between attempts. ARC: 20 min blocks (the ARC example workout).
+- No campus preset (injury risk). Hangboard protocols are never auto-suggested.
+
 ## The Wall (beta, removable)
 
 The Wall is a streak ladder, added 2026-10-04. Each day you log something, your climber moves

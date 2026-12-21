@@ -767,7 +767,8 @@
   .stepper{display:flex;align-items:center;gap:6px;}
   .stepper button{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
   .stepper input{width:56px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);padding:9px 4px;font-size:14px;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;}
-  .presets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px;}
+  .presets{display:flex;gap:8px;overflow-x:auto;margin-top:14px;padding-bottom:4px;scrollbar-width:none;}
+  .presets .chip{flex:0 0 auto;min-height:44px;}
   /* Still an inline-flex chip (from .link-btn) — .timer-card's own text-align:center is
      what actually centers it, no block/auto-margin hack needed. */
   .preset-guide-link{margin-top:14px;}
@@ -2180,6 +2181,14 @@
       </div>
       <div class="set-log" id="setLogStrip" role="group" aria-label="Note this set" hidden></div>
       </div>
+      <!-- Quick starts, one tap from the timer. Times and their sources: AGENTS.md "Timer presets". -->
+      <div class="presets" id="presets" role="group" aria-label="Quick-start timers">
+        <button class="chip" data-work="10" data-reps="1" data-represt="0" data-sets="5" data-setrest="180">Max Hangs 10s</button>
+        <button class="chip" data-work="7" data-reps="6" data-represt="3" data-sets="3" data-setrest="180">Repeaters 7/3</button>
+        <button class="chip" data-work="60" data-rest="180">Limit Boulder 60/180</button>
+        <button class="chip" data-work="120" data-rest="120">2 On / 2 Off</button>
+        <button class="chip" data-work="240" data-rest="240">4x4s 240/240</button>
+      </div>
       <details class="timer-settings" id="timerSettings">
       <summary class="timer-settings-summary">
         <span>Timer settings</span>
@@ -2203,13 +2212,6 @@
             <button type="button" id="restPlus" aria-label="Increase rest seconds">+</button>
           </div>
         </div>
-      </div>
-      <div class="presets" id="presets">
-        <button class="chip" data-work="10" data-rest="50">Max Hangs 10/50</button>
-        <button class="chip" data-work="7" data-rest="3">Repeaters 7/3</button>
-        <button class="chip" data-work="60" data-rest="180">Limit Boulder 60/180</button>
-        <button class="chip" data-work="120" data-rest="120">2 On / 2 Off</button>
-        <button class="chip" data-work="240" data-rest="240">4x4s 240/240</button>
       </div>
       <button type="button" class="link-btn preset-guide-link" id="openDrillsFromSessionBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
@@ -3020,14 +3022,14 @@
   // not invented numbers. No movement diagrams or form imagery: for something with real
   // finger/tendon injury stakes, an unverified illustration is worse than none.
   var DRILLS = [
-    { name:"Max Hangs", protocol:"10s / 50s",
+    { name:"Max Hangs", protocol:"10s / 3 min",
       trains:"Maximum finger strength — the raw ability to hold a hard grip, not endurance.",
-      how:"Hang from a moderately hard edge for 10 seconds at a load you can just barely complete with good form. Rest 50s–3min, repeat for 4–6 hangs.",
+      how:"Hang from a moderately hard edge for 10 seconds at a load you can just barely complete with good form. Rest a full 3 minutes, and do about 5 hangs.",
       bestFor:"Climbers with a solid injury-free base looking to build a stronger baseline grip.",
       caution:"The highest injury-risk protocol here. Not for beginners or anyone nursing a finger tweak — build pain-free mileage first, and stop at the first sign of a pulley twinge." },
     { name:"Repeaters", protocol:"7s / 3s",
       trains:"Finger and forearm strength-endurance — staying power under sustained load.",
-      how:"Hang 7 seconds, rest 3, for about 6 reps in a row (one set). Rest 2–3 minutes between sets.",
+      how:"Hang 7 seconds, rest 3, for about 6 reps in a row (one set). Do 3 sets, resting 3 minutes between them.",
       bestFor:"Building the grip stamina that carries you through a long boulder or a pumpy redpoint." },
     { name:"Limit Bouldering", protocol:"60s / 180s",
       trains:"Maximum power and hard-move execution at your absolute limit.",
@@ -5329,10 +5331,9 @@
     document.getElementById("workInput").disabled = !idle;
     document.getElementById("restInput").disabled = !idle;
     ["workMinus","workPlus","restMinus","restPlus"].forEach(function(id){ document.getElementById(id).disabled = !idle; });
-    document.querySelectorAll("#presets .chip").forEach(function(c){ c.disabled = !idle; });
     var custom = customProgramLoaded();
     var canLoad = !timer.running && (idle || custom); // same guard as the builder's Load button
-    document.querySelectorAll("#presets .preset-pinned").forEach(function(c){ c.disabled = !canLoad; });
+    document.querySelectorAll("#presets .chip").forEach(function(c){ c.disabled = !canLoad; });
     document.querySelectorAll("#tbSaved [data-load]").forEach(function(c){ c.disabled = !canLoad; });
     var advancedMode = state.settings.mode==="advanced";
     var builderEl = document.getElementById("timerBuilder");
@@ -13111,8 +13112,19 @@
     var chip = e.target.closest(".chip");
     if(!chip || chip.disabled) return;
     if(chip.dataset.timerId){ loadSavedTimer(chip.dataset.timerId); return; } // a pinned saved timer
-    setWork(parseInt(chip.dataset.work,10));
-    setRest(parseInt(chip.dataset.rest,10));
+    if(!timerLoadAllowed()) return;
+    var d = chip.dataset;
+    if(d.sets){ // hangs need reps, sets and a long set rest, so these load a whole program
+      var c = normTimerConfig({ work:+d.work, reps:+d.reps, repRest:+d.represt, sets:+d.sets, setRest:+d.setrest, leadIn:10 });
+      Object.keys(TB_IDS).forEach(function(bid){ document.getElementById(bid).value = c[TB_IDS[bid]]; });
+      renderTimerBuilderTotal();
+      loadTimerProgram(compileTimerConfig(c), { kind:"custom" });
+      showToast(chip.textContent+" loaded. Tap Start when you're ready.");
+      return;
+    }
+    if(customProgramLoaded()) resetTimer();
+    setWork(parseInt(d.work,10));
+    setRest(parseInt(d.rest,10));
   });
 
   // Timer builder: steppers and inputs re-total; the button loads the program, Clear unloads it.
