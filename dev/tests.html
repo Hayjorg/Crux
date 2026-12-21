@@ -6402,6 +6402,82 @@ and the project rules. It runs on its own private copy of the data, never your r
     }
   });
 
+  // ---- account tests ----
+  // The real server code (server/worker.js) behind a fake fetch and an in-memory store.
+  async function fakeSync(){
+    var srv = await import("../server/worker.js"), rows = {};
+    var store = {
+      get: async function(id){ return rows[id] ? Object.assign({}, rows[id]) : null; },
+      count: async function(){ return Object.keys(rows).length; },
+      create: async function(id, v){ if(rows[id]) return false; rows[id] = { verifier:v, blob:null, rev:0, saved_at:null, fails:0, locked_until:0 }; return true; },
+      save: async function(id, base, blob, now){ var r = rows[id]; if(!r || r.rev!==base) return false; r.blob = blob; r.rev++; r.saved_at = now; return true; },
+      tries: async function(id, f, u){ rows[id].fails = f; rows[id].locked_until = u; },
+      remove: async function(id){ delete rows[id]; }
+    };
+    function call(url, o){ return srv.handle(new Request(url, o), store); }
+    return { rows:rows, row:function(){ return rows[Object.keys(rows)[0]]; }, call:call, env:{ url:"https://sync.test", fetch:call } };
+  }
+  async function acctForm(name, pass){ await goHome(); await click("openSettingsBtn"); $("acctName").value = name; $("acctPass").value = pass; }
+  function acctMsg(){ return $("acctMsg").textContent; }
+
+  test("Account: hidden without a server; create uploads only scrambled data; a second device signs in and restores it", async function(){
+    var S = await fakeSync(), save = oldFormatSave();
+    await boot(save);
+    await click("openSettingsBtn"); expect(!visible("accountSection"), "account section shows with no server set up"); await click("closeSettingsBtn");
+    W.__cruxSyncEnv = S.env;
+    await acctForm("  Sam   Climber ", "correct horse battery");
+    await click("acctCreateBtn", 50);
+    expect(visible("acctPass2"), "creating should ask for the passphrase twice");
+    $("acctPass2").value = "correct horse battery"; await click("acctCreateBtn", 50);
+    expect(await lockUntil(function(){ return S.row() && S.row().blob && visible("acctIn"); }), "nothing was uploaded: "+acctMsg());
+    var up = JSON.stringify(S.rows);
+    ["Blue Arete", "heel hook", "Movement", "sam climber", "correct horse"].forEach(function(w){ expect(up.indexOf(w)<0, "'"+w+"' is readable on the server"); });
+    var key = JSON.parse(STORE["crux-account-v1"]).key;
+    expect(up.indexOf(key)<0, "the encryption key was sent");
+    expect((await exportJson()).indexOf(key)<0, "the account key is inside a backup");
+
+    await boot(TEMPLATE); delete STORE["crux-account-v1"]; W.__cruxSyncEnv = S.env;
+    await acctForm("sam climber", "wrong passphrase");
+    await click("acctSignInBtn", 50);
+    expect(await lockUntil(function(){ return /Wrong name/.test(acctMsg()); }), "wrong passphrase: "+acctMsg());
+    $("acctPass").value = "correct horse battery"; await click("acctSignInBtn", 50);
+    expect(await lockUntil(function(){ return visible("importConfirm"); }), "no restore question: "+acctMsg());
+    expect(saved().sessions.length===0, "restored without asking");
+    await click("importConfirmBtn", 300);
+    expect(saved().sessions.length===4 && allAttempts(saved()).some(function(a){ return a.note==="heel hook on the lip"; }), "data didn't come back");
+    expect(JSON.parse(STORE["crux-account-v1"]).rev===1, "restored device should continue from revision 1");
+  });
+
+  test("Account: a newer copy is never overwritten by itself; reset signs out; delete removes the server copy", async function(){
+    var S = await fakeSync();
+    await boot(oldFormatSave()); delete STORE["crux-account-v1"]; W.__cruxSyncEnv = S.env;
+    await acctForm("alex", "passphrase-123"); await click("acctCreateBtn", 50);
+    $("acctPass2").value = "passphrase-123"; await click("acctCreateBtn", 50);
+    expect(await lockUntil(function(){ return S.row() && S.row().rev===1; }), "first save: "+acctMsg());
+    S.row().rev = 5; var theirs = S.row().blob; // another device saved since
+    await click("acctSaveBtn", 50);
+    expect(await lockUntil(function(){ return /newer save/.test(acctMsg()); }), "no warning: "+acctMsg());
+    expect(S.row().blob===theirs && S.row().rev===5, "the newer copy was overwritten");
+    await wait(100); await click("acctSaveBtn", 50);
+    expect(await lockUntil(function(){ return S.row().rev===6; }), "a second tap should replace it: "+acctMsg());
+    await click("acctDeleteBtn", 50); expect(Object.keys(S.rows).length===1, "deleted on the first tap");
+    await click("acctDeleteBtn", 50);
+    expect(await lockUntil(function(){ return Object.keys(S.rows).length===0 && visible("acctOut"); }), "not deleted: "+acctMsg());
+    expect(!STORE["crux-account-v1"], "still signed in after delete");
+  });
+
+  test("Account server: names can't be taken twice, guessing locks, only Crux's addresses get CORS", async function(){
+    var S = await fakeSync(), auth = new Array(65).join("a"), bad = new Array(65).join("b");
+    async function post(path, a, origin){ var r = await S.call("https://sync.test"+path, { method:"POST", body:JSON.stringify({ name:"kim", auth:a, rev:0, blob:"x" }), headers:origin ? { Origin:origin } : {} }); return { status:r.status, cors:r.headers.get("Access-Control-Allow-Origin") }; }
+    expect((await post("/v1/create", auth)).status===201, "create");
+    expect((await post("/v1/create", bad)).status===409, "same name twice");
+    for(var i=0; i<10; i++) expect((await post("/v1/load", bad)).status===401, "wrong auth accepted");
+    expect((await post("/v1/load", auth)).status===429, "no lock after 10 wrong tries");
+    S.row().locked_until = 0;
+    expect((await post("/v1/load", auth)).status===200, "right auth after the lock");
+    expect((await post("/v1/load", auth, "https://evil.example")).cors===null, "CORS for another site");
+  });
+
   /* ---------- runner ---------- */
   var running = false;
   var ONLY = (new URLSearchParams(location.search)).get("only") || "";

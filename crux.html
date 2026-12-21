@@ -2827,6 +2827,32 @@
       </div>
     </div>
 
+    <div class="settings-section" id="accountSection" hidden>
+      <p class="settings-section-title">Account (optional)</p>
+      <div id="acctOut">
+        <p class="settings-section-hint">Save your climbs to get them back on another phone. They're scrambled on this device before they leave it, so nobody else can read them. No email needed. <strong>If you forget the passphrase, nobody can recover it.</strong></p>
+        <input type="text" class="note-input" id="acctName" autocomplete="username" autocapitalize="none" maxlength="40" placeholder="Name (3+ characters)" aria-label="Account name" style="width:100%;padding:10px 8px;margin-bottom:8px;">
+        <input type="password" class="note-input" id="acctPass" autocomplete="current-password" placeholder="Passphrase (8+ characters)" aria-label="Account passphrase" style="width:100%;padding:10px 8px;">
+        <input type="password" class="note-input" id="acctPass2" autocomplete="new-password" placeholder="Passphrase again" aria-label="Repeat the account passphrase" style="width:100%;padding:10px 8px;margin-top:8px;" hidden>
+        <div class="theme-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-primary" id="acctSignInBtn" style="flex:1;padding:10px 12px;">Sign in</button>
+          <button type="button" class="btn btn-ghost" id="acctCreateBtn" style="flex:1;padding:10px 12px;">Create account</button>
+        </div>
+      </div>
+      <div id="acctIn" hidden>
+        <p class="settings-section-hint" id="acctWho"></p>
+        <div class="theme-row">
+          <button type="button" class="btn btn-ghost" id="acctSaveBtn" style="flex:1;padding:10px 12px;">Save now</button>
+          <button type="button" class="btn btn-ghost" id="acctRestoreBtn" style="flex:1;padding:10px 12px;">Restore</button>
+        </div>
+        <div class="theme-row" style="margin-top:8px;">
+          <button type="button" class="link-btn" id="acctSignOutBtn">Sign out</button>
+          <button type="button" class="link-btn danger" id="acctDeleteBtn">Delete account</button>
+        </div>
+      </div>
+      <p class="settings-section-hint" id="acctMsg" role="status" style="margin-top:8px;"></p>
+    </div>
+
     <div class="settings-section" id="backupSection">
       <p class="settings-section-title">Backup</p>
       <p class="settings-section-hint">Your sessions are saved only in this browser. Export a backup now and then — importing one replaces everything here with the backup.<span id="backupPhotoNote"> Photos and videos stay stored with this Crux page; a backup keeps the links to them.</span></p>
@@ -2834,7 +2860,7 @@
         <button type="button" class="btn btn-ghost" id="exportBackupBtn" style="flex:1;padding:10px 12px;">Export backup</button>
         <button type="button" class="btn btn-ghost" id="importBackupBtn" style="flex:1;padding:10px 12px;">Import backup</button>
       </div>
-      <p class="settings-section-hint" style="margin:14px 0 8px;">Moving to another phone, or keeping a copy in your own Google Drive or iCloud? Export a locked backup: it's scrambled on this device with a passphrase you choose, so only someone with the passphrase can open it. Crux has no accounts and never sees your data. If you forget the passphrase, the file can't be opened.</p>
+      <p class="settings-section-hint" style="margin:14px 0 8px;">Moving to another phone, or keeping a copy in your own Google Drive or iCloud? Export a locked backup: it's scrambled on this device with a passphrase you choose, so only someone with the passphrase can open it. Crux never sees what's in it. If you forget the passphrase, the file can't be opened.</p>
       <div class="theme-row">
         <input type="password" class="note-input" id="lockPass" autocomplete="new-password" placeholder="Passphrase (8+ characters)" aria-label="Passphrase for the locked backup" style="flex:1;min-width:0;padding:10px 8px;">
         <input type="password" class="note-input" id="lockPass2" autocomplete="new-password" placeholder="Same again" aria-label="Repeat the passphrase" style="flex:1;min-width:0;padding:10px 8px;">
@@ -3184,7 +3210,7 @@
       <p>Anyone under 18 should use Crux, and climb or train, only with a parent or guardian's permission and appropriate supervision.</p>
 
       <h3>Your data</h3>
-      <p>There's no account, no ads, and no analytics. Your sessions, notes, and progress are saved only in this browser on this device, and nobody else, including the maker of Crux, can see them. Clearing your browser data or uninstalling deletes them, so use Export backup in Settings to keep a copy.</p>
+      <p>There are no ads and no analytics. Your sessions, notes, and progress are saved in this browser on this device, and nobody else, including the maker of Crux, can read them. An account is optional (web app only): if you make one, a copy is scrambled on your device with your passphrase and then stored on Cloudflare, where it can't be read without that passphrase. You can delete the account and its copy in Settings. Clearing your browser data or uninstalling deletes them, so use Export backup in Settings to keep a copy.</p>
       <p>The coach is optional. Only when you tap a coach button, the climbing log it needs (that session or project, plus a few recent sessions) is sent to Claude on your own Claude account to write the answer, and it uses your Claude usage. The coach's tips are general suggestions, not professional coaching or medical advice.</p>
       <p>Photos and videos you add are stored with the copy of Crux you're using, so treat them as you would anything you upload. The app loads its fonts from Google Fonts, which means Google receives your IP address when those fonts load.</p>
 
@@ -4405,7 +4431,7 @@
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
   }
-  function openSettings(){ renderSettingsModal(); document.getElementById("settingsOverlay").hidden = false; }
+  function openSettings(){ renderSettingsModal(); renderAccount(); acctSay(""); document.getElementById("settingsOverlay").hidden = false; }
   function closeSettings(){ document.getElementById("settingsOverlay").hidden = true; }
 
   function renderDrills(){
@@ -6244,6 +6270,7 @@
     saveState();
     updateWakeLock();
     showEndSummary(s);
+    acctSave(false); // optional account
   }
   // Read-only list of the sets noted with the timer; nothing at all unless Advanced and there are some.
   function renderSetLogList(container, s){
@@ -14278,6 +14305,7 @@
     fresh.customTimers = keep.customTimers; // so are saved timers
     state = fresh;
     recomputeProfile();
+    acctHold();
   }
   var resetBtn = document.getElementById("resetProgressBtn");
   var confirming = false;
@@ -14501,6 +14529,7 @@
     reader.readAsText(file);
   }
   function onImportText(text){
+    acctRestoreRev = null;
     {
       var backup;
       try{ backup = parseBackup(text); }
@@ -14525,6 +14554,9 @@
     allowSaveOverwrite();
     recomputeProfile();
     saveState();
+    var acct = acctGet();
+    if(acct && acctRestoreRev!=null){ acct.rev = acctRestoreRev; acct.sent = textHash(JSON.stringify(state)); acctSet(acct); } else acctHold();
+    acctRestoreRev = null;
     applyTheme();
     restoreTimer();
     renderSavedTimers();
@@ -14603,6 +14635,160 @@
   document.getElementById("importUnlockBtn").addEventListener("click", unlockImport);
   document.getElementById("importPass").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); unlockImport(); } });
   if(window.__cruxTest) window.__cruxLock = { lock:lockText, unlock:unlockText, kind:LOCKED_KIND };
+
+  /* ---------------- optional account: an end-to-end encrypted copy of the save (server/worker.js) ---------------- */
+  // Name + passphrase are turned into two keys here (PBKDF2-SHA-256, 600,000 rounds): an auth key, sent to the server, and
+  // an AES-256-GCM key that never leaves this device. What is uploaded is the normal backup JSON, gzipped and encrypted, so
+  // restoring goes through parseBackup() / normalizeState() and the usual "Replace my data" question. Nothing is ever
+  // restored by itself, and every save names the revision it was based on, so one device can't silently overwrite another's.
+  // Only in the installed web app: the Claude Artifact may not call other sites. Signed-in keys live in their own
+  // localStorage key (never part of the save or a backup).
+  var SYNC_URL = ""; // the deployed Worker's address; while empty the Account section stays hidden
+  var ACCT_KEY = "crux-account-v1", acctRestoreRev = null, acctReplaceRev = null, acctBusy = false, acctConfirmDelete = false;
+  function syncEnv(){ return (window.__cruxTest && window.__cruxSyncEnv) || null; }
+  function syncUrl(){ var e = syncEnv(); return e ? e.url : (STANDALONE ? SYNC_URL : ""); }
+  function syncOn(){ return !!syncUrl() && lockAvailable(); }
+  function acctGet(){ try{ var a = JSON.parse(localStorage.getItem(ACCT_KEY)); return a && a.name && a.auth && a.key ? a : null; }catch(e){ return null; } }
+  function acctSet(a){ try{ if(a) localStorage.setItem(ACCT_KEY, JSON.stringify(a)); else localStorage.removeItem(ACCT_KEY); }catch(e){} }
+  // After the save was replaced by hand (reset, file import) only a tap on "Save now" may overwrite the account's copy.
+  function acctHold(){ var a = acctGet(); if(a){ a.rev = null; a.sent = null; acctSet(a); } }
+  function acctName(v){ return String(v).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase(); }
+  function acctDerive(name, pass){
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(pass.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]).then(function(base){
+      return crypto.subtle.deriveBits({ name:"PBKDF2", hash:"SHA-256", salt:enc.encode("crux-account-v1:"+name), iterations:LOCK_ITER }, base, 512);
+    }).then(function(bits){
+      var b = new Uint8Array(bits);
+      return { auth:Array.prototype.map.call(b.subarray(0,32), function(x){ return (x<16?"0":"")+x.toString(16); }).join(""), key:b64(b.subarray(32)) };
+    });
+  }
+  function aesKey(raw){ return crypto.subtle.importKey("raw", unb64(raw), "AES-GCM", false, ["encrypt","decrypt"]); }
+  function pipeBytes(bytes, stream){ return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer(); }
+  function acctSeal(text, rawKey){
+    var iv = crypto.getRandomValues(new Uint8Array(12)), zip = !!window.CompressionStream, plain = new TextEncoder().encode(text);
+    return Promise.resolve(zip ? pipeBytes(plain, new CompressionStream("gzip")) : plain).then(function(bytes){
+      return aesKey(rawKey).then(function(k){ return crypto.subtle.encrypt({ name:"AES-GCM", iv:iv }, k, bytes); });
+    }).then(function(ct){ return JSON.stringify({ v:1, z:zip?1:0, iv:b64(iv), data:b64(ct) }); });
+  }
+  function acctOpen(blob, rawKey){
+    return Promise.resolve().then(function(){
+      var f = JSON.parse(blob);
+      return aesKey(rawKey).then(function(k){ return crypto.subtle.decrypt({ name:"AES-GCM", iv:unb64(f.iv) }, k, unb64(f.data)); })
+        .then(function(pt){ return f.z ? pipeBytes(pt, new DecompressionStream("gzip")) : pt; });
+    }).then(function(bytes){ return new TextDecoder().decode(bytes); });
+  }
+  function acctCall(path, body){
+    var e = syncEnv(), f = e ? e.fetch : window.fetch.bind(window);
+    return f(syncUrl()+path, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok){ var err = new Error(j.error||"server"); err.code = j.error; throw err; } return j; }); });
+  }
+  var ACCT_ERRORS = { taken:"That name is taken. Pick another, or sign in.", wrong:"Wrong name or passphrase.", locked:"Too many wrong tries. Wait 15 minutes.",
+    full:"No room for new accounts right now.", too_big:"Your save is too big for an account. Use Export backup.",
+    newer:"Your account has a newer save from another device. Restore it, or tap Save now again to replace it." };
+  function acctSay(msg){ document.getElementById("acctMsg").textContent = msg || ""; }
+  function acctFail(e){ acctSay(ACCT_ERRORS[e && e.code] || "Couldn't reach the account server. Check your connection and try again."); }
+  function renderAccount(){
+    var a = acctGet();
+    document.getElementById("accountSection").hidden = !syncOn();
+    document.getElementById("acctOut").hidden = !!a;
+    document.getElementById("acctIn").hidden = !a;
+    acctConfirmDelete = false; document.getElementById("acctDeleteBtn").textContent = "Delete account";
+    if(a) document.getElementById("acctWho").textContent = "Signed in as "+a.name+". "+(a.savedAt ? "Last saved "+new Date(a.savedAt).toLocaleString(undefined,{ month:"short", day:"numeric", hour:"numeric", minute:"2-digit" })+"." : "Nothing saved from this device yet.")+
+      (a.rev==null ? " Automatic saving starts once you tap Save now or Restore." : " Saves by itself after a session.");
+  }
+  function textHash(t){ var h = 5381; for(var i=0; i<t.length; i++) h = (h*33 ^ t.charCodeAt(i))>>>0; return t.length+"."+h; }
+  // byHand: the person tapped Save now. A second tap after "newer" replaces the account's copy.
+  function acctSave(byHand){
+    var a = acctGet();
+    if(!a || !syncOn() || acctBusy || saveGuard.blocked) return Promise.resolve(false);
+    flushPendingSaves();
+    var plain = JSON.stringify(state), hash = textHash(plain);
+    if(!byHand && (a.rev==null || a.sent===hash || (a.rev>0 && !state.sessions.length))) return Promise.resolve(false);
+    acctBusy = true;
+    return Promise.resolve().then(function(){
+      if(!byHand) return a.rev;
+      if(acctReplaceRev!=null) return acctReplaceRev;
+      if(a.rev!=null) return a.rev;
+      return acctCall("/v1/load", { name:a.name, auth:a.auth }).then(function(r){
+        if(!r.blob) return r.rev;
+        var err = new Error("newer"); err.code = "newer"; err.rev = r.rev; throw err;
+      });
+    }).then(function(rev){
+      var whole = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:JSON.parse(plain) });
+      return acctSeal(whole, a.key).then(function(blob){ return acctCall("/v1/save", { name:a.name, auth:a.auth, rev:rev, blob:blob }); })
+        .catch(function(e){
+          // find out which revision is up there now, so a second "Save now" can replace it
+          if(e.code!=="newer") throw e;
+          return acctCall("/v1/load", { name:a.name, auth:a.auth }).then(function(r){ e.rev = r.rev; throw e; });
+        });
+    }).then(function(r){
+      if(!acctGet()) return false; // signed out meanwhile
+      a.rev = r.rev; a.sent = hash; a.savedAt = r.savedAt; acctSet(a); acctReplaceRev = null;
+      renderAccount(); acctSay(byHand ? "Saved to your account." : "");
+      return true;
+    }).catch(function(e){
+      if(e && e.code==="newer"){
+        if(byHand && e.rev!=null) acctReplaceRev = e.rev;
+        acctSay(ACCT_ERRORS.newer);
+        if(!byHand) showToast("Account not saved: it has a newer copy");
+      } else if(byHand) acctFail(e);
+      return false;
+    }).then(function(ok){ acctBusy = false; return ok; });
+  }
+  function acctRestore(){
+    var a = acctGet();
+    if(!a || acctBusy) return Promise.resolve();
+    acctBusy = true; acctSay("Fetching…");
+    return acctCall("/v1/load", { name:a.name, auth:a.auth }).then(function(r){
+      if(!r.blob){ a.rev = r.rev; acctSet(a); renderAccount(); acctSay("Nothing saved in this account yet. Tap Save now."); return; }
+      return acctOpen(r.blob, a.key).then(function(text){
+        document.getElementById("importUnlock").hidden = true;
+        onImportText(text);
+        acctRestoreRev = r.rev;
+        acctSay("Check the question below to restore.");
+        document.getElementById("importConfirm").scrollIntoView({ block:"center" });
+      });
+    }).catch(acctFail).then(function(){ acctBusy = false; });
+  }
+  function acctEnter(creating){
+    var nameEl = document.getElementById("acctName"), passEl = document.getElementById("acctPass"), again = document.getElementById("acctPass2");
+    var name = acctName(nameEl.value), pass = passEl.value;
+    function no(msg, el){ acctSay(msg); el.focus(); return Promise.resolve(); }
+    if(creating && again.hidden){ again.hidden = false; return no("Type the passphrase again, then tap Create account.", again); }
+    if(!creating) again.hidden = true;
+    if(name.length<3) return no("Choose a name of at least 3 characters.", nameEl);
+    if(pass.length<8) return no("The passphrase needs at least 8 characters.", passEl);
+    if(creating && again.value!==pass) return no("The two passphrases don't match.", again);
+    if(acctBusy) return Promise.resolve();
+    acctBusy = true; acctSay(creating ? "Creating…" : "Signing in…");
+    var keys;
+    return acctDerive(name, pass).then(function(k){
+      keys = k;
+      return acctCall(creating ? "/v1/create" : "/v1/load", { name:name, auth:k.auth });
+    }).then(function(r){
+      acctSet({ name:name, auth:keys.auth, key:keys.key, rev:(creating || !r.blob) ? r.rev : null, sent:null, savedAt:null });
+      passEl.value = ""; again.value = ""; again.hidden = true; acctReplaceRev = null; acctBusy = false;
+      renderAccount(); acctSay("");
+      if(creating) return acctSave(true);
+      if(r.blob) return acctRestore();
+    }).catch(function(e){ acctBusy = false; acctFail(e); });
+  }
+  document.getElementById("acctSignInBtn").addEventListener("click", function(){ acctEnter(false); });
+  document.getElementById("acctCreateBtn").addEventListener("click", function(){ acctEnter(true); });
+  document.getElementById("acctSaveBtn").addEventListener("click", function(){ acctSave(true); });
+  document.getElementById("acctRestoreBtn").addEventListener("click", acctRestore);
+  document.getElementById("acctSignOutBtn").addEventListener("click", function(){
+    acctSet(null); acctReplaceRev = null; acctRestoreRev = null; renderAccount(); acctSay("Signed out. Your climbs are still on this device.");
+  });
+  document.getElementById("acctDeleteBtn").addEventListener("click", function(){
+    var a = acctGet();
+    if(!a || acctBusy) return;
+    if(!acctConfirmDelete){ acctConfirmDelete = true; this.textContent = "Tap again to delete"; return; }
+    acctBusy = true;
+    acctCall("/v1/delete", { name:a.name, auth:a.auth }).then(function(){ acctSet(null); renderAccount(); acctSay("Account deleted. Your climbs are still on this device."); })
+      .catch(acctFail).then(function(){ acctBusy = false; });
+  });
+  document.addEventListener("visibilitychange", function(){ acctSave(false); });
 
   /* ---------------- export to other apps: CSV and calendar (.ics) ---------------- */
   // Both files are built here from the saved climbs and handed to the person the same way a backup is. Nothing is
@@ -14844,6 +15030,7 @@
     renderSavedTimers();
     updateWakeLock();
     closeSettings();
+    acctSet(null); // signed out, so an emptied app is never saved over the account
     showToast("All data reset");
     switchView("home");
   });
