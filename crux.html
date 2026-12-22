@@ -3961,6 +3961,20 @@
       se.startedAt = num(se.startedAt, 0);
       if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
       if(se.satisfaction!==undefined && se.satisfaction!==null) se.satisfaction = num(se.satisfaction, null);
+      // A damaged session must not be able to break every screen: the session screens read timerConfig and workout.doc/steps directly.
+      var tc = se.timerConfig, td = st.timerDefaults || {};
+      if(!tc || typeof tc!=="object" || Array.isArray(tc)) tc = se.timerConfig = {};
+      tc.workSec = num(tc.workSec, td.workSec||45); tc.restSec = num(tc.restSec, td.restSec||90);
+      if(se.workout!==undefined && se.workout!==null){
+        var wk = se.workout;
+        if(typeof wk!=="object" || Array.isArray(wk) || !wk.doc || typeof wk.doc!=="object" || !Array.isArray(wk.doc.steps)) delete se.workout; // no steps to show: nothing to repair
+        else {
+          wk.doc.steps = wk.doc.steps.filter(function(x){ return x && typeof x==="object" && typeof x.id==="string"; });
+          if(!wk.result || typeof wk.result!=="object" || Array.isArray(wk.result)) wk.result = { rpe:null, note:"" };
+          if(!wk.steps || typeof wk.steps!=="object" || Array.isArray(wk.steps)) wk.steps = {};
+          Object.keys(wk.steps).forEach(function(k){ if(!wk.steps[k] || typeof wk.steps[k]!=="object") delete wk.steps[k]; });
+        }
+      } else if(se.workout===null) delete se.workout;
       if(se.photos!==undefined) se.photos = media(se.photos);
       if(se.hr!==undefined){ var hrv = normHr(se.hr); if(hrv) se.hr = hrv; else delete se.hr; }
       if(Array.isArray(se.attempts)){
