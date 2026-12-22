@@ -843,6 +843,7 @@
   .grade-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
   .chip-scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px;min-width:0;max-width:100%;}
   .chip-scroll .chip{flex-shrink:0;white-space:nowrap;}
+  .chip-scroll.effort-chips{flex-wrap:wrap;overflow:visible;} /* 1-10 all in view: a half-cut 5 looked broken on phones */
   .grade-type-row .chip{padding:6px 12px;font-size:11px;min-height:32px;}
   .note-input{width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);padding:8px 10px;font-size:13px;font-family:inherit;}
   .note-input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
@@ -1548,6 +1549,7 @@
   .end-highlights .hl svg{width:14px;height:14px;}
 
   .danger-row{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;}
+  .danger-row .link-btn{min-height:44px;} /* destructive buttons were ~30 px tall */
   .toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:14px;padding-right:8px;}
   .toast-action{background:color-mix(in srgb, var(--accent-contrast) 18%, transparent);color:inherit;border:0;
     font:inherit;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer;}
@@ -1599,6 +1601,7 @@
   .welcome-tip{ position:absolute; left:12px; right:12px; top:84px; z-index:3000; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:16px; background:rgba(255,248,235,.96); color:#3a2a1a; box-shadow:0 8px 24px rgba(20,14,8,.45); font-size:14px; line-height:1.35; animation:welcome-in .5s ease-out both; }
   .welcome-tip b{ font:400 20px/1 "Bebas Neue", sans-serif; letter-spacing:.04em; }
   .welcome-tip .btn{ align-self:flex-end; min-height:44px; }
+  body:has(#homeMenu:not([hidden])) .welcome-tip{ visibility:hidden; } /* the open Home menu must not sit under the tip */
   @keyframes welcome-in{ from{ opacity:0; transform:translateY(-10px); } to{ opacity:1; transform:none; } }
   @media (prefers-reduced-motion: reduce){ .welcome-tip{ animation:none; } }
   /* ==== END WELCOME ==== */
@@ -1780,9 +1783,9 @@
   #endSummaryWallBtn[hidden]{display:none;}
   #endSummaryWallBtn .ic{width:30px;height:30px;object-fit:contain;margin:-6px 0;filter:drop-shadow(0 2px 2px rgba(0,0,0,0.25));}
   /* Home: the streak rescue is a small glass banner above the dock; the Wall card is a dock button. */
-  .home-hero .wl-rescue{position:absolute;z-index:4;left:14px;right:14px;bottom:calc(var(--dock-h) + 8px);width:auto;margin:0;
+  .home-hero .wl-rescue{position:absolute;z-index:2500;left:14px;right:14px;bottom:calc(var(--dock-h) + 8px);width:auto;margin:0;
     min-height:44px;border-style:solid;border-color:rgba(255,255,255,0.28);background:rgba(22,16,10,0.72);color:#FBF6E8;
-    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:left;}
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:left;text-wrap:balance;}
   .home-dock .wl-card.dock-btn{width:auto;margin:0;gap:3px;padding:6px 4px;border-radius:var(--radius-md);border:1px solid rgba(255,255,255,0.22);
     background:rgba(255,255,255,0.12);color:#FBF6E8;box-shadow:none;text-align:center;}
   .home-hero.arranging .wl-rescue{display:none;}
@@ -2664,7 +2667,7 @@
       </div>
       <p class="settings-section-hint" style="margin:14px 0 8px;">Moving to another phone, or keeping a copy in your own Google Drive or iCloud? Export a locked backup: it's scrambled on this device with a passphrase you choose, so only someone with the passphrase can open it. Crux never sees what's in it. If you forget the passphrase, the file can't be opened.</p>
       <div class="theme-row">
-        <input type="password" class="note-input" id="lockPass" autocomplete="new-password" placeholder="Passphrase (8+ characters)" aria-label="Passphrase for the locked backup" style="flex:1;min-width:0;padding:10px 8px;">
+        <input type="password" class="note-input" id="lockPass" autocomplete="new-password" placeholder="Passphrase, 8+" aria-label="Passphrase for the locked backup" style="flex:1;min-width:0;padding:10px 8px;">
         <input type="password" class="note-input" id="lockPass2" autocomplete="new-password" placeholder="Same again" aria-label="Repeat the passphrase" style="flex:1;min-width:0;padding:10px 8px;">
       </div>
       <div class="theme-row" style="margin-top:8px;">
@@ -5611,7 +5614,7 @@
           '</div>'+
           '<div class="chip-row chip-scroll" id="gradeRow"></div>'+
         '</div></div>' : "") +
-        (showEffort ? '<div class="composer-row"><span class="c-label">Effort (RPE)</span><div class="grade-wrap"><div class="chip-row chip-scroll" id="effortRow">'+effortChips+'</div><span class="c-hint">1 felt easy · 10 all-out max</span></div></div>' : "") +
+        (showEffort ? '<div class="composer-row"><span class="c-label">Effort (RPE)</span><div class="grade-wrap"><div class="chip-row chip-scroll effort-chips" id="effortRow">'+effortChips+'</div><span class="c-hint">1 felt easy · 10 all-out max</span></div></div>' : "") +
         (showReason ? '<div class="composer-row"><span class="c-label">What happened?</span><div class="chip-row" id="reasonRow">'+reasonChips+'</div></div>' : "") +
         (showNote ? '<input type="text" id="composerNote" class="note-input" maxlength="80" placeholder="Add a note (optional)">' : "") +
         '<button type="button" class="btn btn-primary composer-log-btn" id="composerDone">Save</button>' +
@@ -6362,7 +6365,7 @@
         '<div class="chip-row"><button type="button" class="chip ae-gradetype" data-val="boulder">Boulder</button><button type="button" class="chip ae-gradetype" data-val="route">Route</button></div>'+
         '<div class="chip-row chip-scroll ae-graderow"></div>'+
       '</div></div>'+
-      '<div class="composer-row"><span class="c-label">Effort (RPE)</span><div class="grade-wrap"><div class="chip-row chip-scroll">'+effortChips+'</div><span class="c-hint">1 felt easy · 10 all-out max</span></div></div>'+
+      '<div class="composer-row"><span class="c-label">Effort (RPE)</span><div class="grade-wrap"><div class="chip-row chip-scroll effort-chips">'+effortChips+'</div><span class="c-hint">1 felt easy · 10 all-out max</span></div></div>'+
       '<div class="composer-row ae-reason-row"'+(a.result!=="fall"?" hidden":"")+'><span class="c-label">What happened?</span><div class="chip-row">'+reasonChips+'</div></div>'+
       '<input type="text" class="note-input ae-note" maxlength="80" placeholder="Add a note (optional)">'+
       '<div class="composer-row" data-media-block style="margin-top:10px;"><span class="c-label">Media</span><div class="grade-wrap">'+
