@@ -13487,7 +13487,7 @@
   // restored by itself, and every save names the revision it was based on, so one device can't silently overwrite another's.
   // Only in the installed web app: the Claude Artifact may not call other sites. Signed-in keys live in their own
   // localStorage key (never part of the save or a backup).
-  var SYNC_URL = ""; // the deployed Worker's address; while empty the Account section stays hidden
+  var SYNC_URL = "https://crux-sync.crux-hayjorg.workers.dev"; // the deployed Worker's address; while empty the Account section stays hidden
   var ACCT_KEY = "crux-account-v1", acctRestoreRev = null, acctReplaceRev = null, acctBusy = false, acctConfirmDelete = false;
   function syncEnv(){ return (window.__cruxTest && window.__cruxSyncEnv) || null; }
   function syncUrl(){ var e = syncEnv(); return e ? e.url : (STANDALONE ? SYNC_URL : ""); }
