@@ -470,6 +470,20 @@ workouts lists. Picking a grade harder than every earlier send of its kind shows
 nothing saved). `shake(el)` marks a refused entry (passphrases, account form, workout editor). The second overnight batch added wave, rollover, yawn, preen,
 acorn and more to `PET_DEFS` taps/tricks; their blob ids are empty until uploaded to the Artifact (rule 2).
 
+## Climber moves (2026-12-22)
+
+Four short moves for the Home climber and one rest buddy, painted locally (Wan 2.2 image-to-video from the app's own `idle-01`, free), in the `CLIMBER MOVES` block of `crux.html`.
+- **Moves:** `stretch`, `headshake`, `slump`, `chalkblow` are 8 x 6 sprite sheets (48 frames, 16 fps) in `assets/moves/`, played over the resting climber by `cmPlay(name)` in `#climberMove`
+  (same 640 x 960 canvas as the sprite; `CM_ANIM[name].box` is the sheet's place on it, in percent). The slow clap was left out (too subtle).
+- **Only the default look with no outfit** (`cmLookOK()`): another character or any worn outfit never plays them and keeps the old art (blink, step, hop). Also not while perched, climbing the board, in Arrange, with reduced motion or a hidden page; a tap ends one at once.
+- **Triggers:** after a session whose last climb was a fall = head-shake; a session of 90+ minutes = slump (`cmAfterSession` from `showEndSummary`, played when Home shows, `cmPlayPending`); now and then on Home when nothing else is going on (every 35-70 s) = stretch or chalk blow (`cmAmbient`). Memory only: no saved field.
+- **Crash pad rest buddy:** `settings.petBuddy = "climber"` ("Your climber" in Customize > Room > Pets out; the chip shows only for the default look with no outfit) puts the climber on a crash pad on the timer card, drawn from `IMG.pets.climber_idle` (`assets/moves/crashpad.sheet.webp`, 204 x 210 cells, `PET_ANIM.climber`).
+  Other looks and outfits show no buddy. It has only an idle loop, so the pet-specific reactions fall back to it.
+- **Fixed on the way:** the rest buddy chips (`#petBuddyPicker`) had no click handler, so picking a buddy in Customize did nothing; both pickers now listen.
+- **Pets (same pass):** nine new clips: Maggie cheer + jumpjoy, Pablo cheer + sneeze, cat pounce + loaf, green parrot, blue parrot and squirrel cheer (taps/tricks lists in `PET_DEFS`). Left out after watching them: cat cheer (a pink smudge on a paw), squirrel scratch (a human finger), Pablo beg / jumpjoy (clipped paws, teal patch), the parrots' hop/snack (pink smear under the feet), sneezes for Maggie, and the stretches and shake-offs (odd poses).
+- **Art made by** `art-source/generated/local-ai-test/pets/export_climber.py` (white backdrop cut by flood fill, so cream highlights stay) and `export_new.py` (pet clips into each pet's existing cell). Blob ids are empty until the sheets are uploaded to the Artifact (rule 2): 4 move sheets, the crash pad and the 9 pet clips (about 3 MB more download in total).
+- **Tests:** "Climber moves:" in `dev/tests.html` via `window.__cruxMoves` (only under `__cruxTest`). A background test tab skips the playing checks on purpose: run them in a visible tab. Not verified on a real phone.
+
 ## Smooth motion (2026-12-16)
 
 The Home climber's jump, tap / ambient step, in-place react and breathing move on every display frame, with no new art (branch `feat/smooth-motion`).
