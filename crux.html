@@ -792,6 +792,7 @@
   .stepper input{width:56px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);padding:9px 4px;font-size:14px;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;}
   .presets{display:flex;gap:8px;overflow-x:auto;margin-top:14px;padding-bottom:4px;scrollbar-width:none;}
   .presets .chip{flex:0 0 auto;min-height:44px;}
+  .presets.more-right{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);} /* hint: more chips to scroll to */
   /* Still an inline-flex chip (from .link-btn) — .timer-card's own text-align:center is
      what actually centers it, no block/auto-margin hack needed. */
   .preset-guide-link{margin-top:14px;}
@@ -1803,6 +1804,7 @@
   .wl-jump button{width:44px;height:44px;border-radius:50%;border:1px solid var(--wl-gold);background:linear-gradient(180deg, var(--wl-gold-hi), color-mix(in srgb, var(--wl-gold) 60%, var(--wl-gold-hi)));color:#4A2E0A;display:grid;place-items:center;box-shadow:0 3px 0 color-mix(in srgb, var(--wl-gold) 75%, #000), 0 8px 14px -6px rgba(0,0,0,0.45);}
   .wl-jump button:active{transform:translateY(3px);box-shadow:0 0 0 transparent;}
   .wl-jump svg{width:22px;height:22px;}
+  .wl-jump.away{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .15s,visibility 0s .15s;} /* the jump buttons sit over the text below the ladder */
   .wl-how{margin:16px 0 4px;padding:14px 14px 6px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:0 6px 18px -10px var(--shadow);}
   .wl-how h3{margin:0 0 10px;font-family:"Bebas Neue",sans-serif;font-size:21px;letter-spacing:0.03em;font-weight:400;line-height:1;}
   .wl-how ul{list-style:none;margin:0;padding:0;display:grid;gap:0;}
@@ -2072,7 +2074,7 @@
         <div class="profile-stats">
           <div class="ps-row"><b id="psXpLabel">0 / 100 XP</b><span id="psXpToGo">to next level</span></div>
           <div class="ps-mini-track"><div class="ps-mini-fill" id="psXpFill" style="width:0%"></div></div>
-          <div class="ps-row"><span>Streak</span><b><span id="psStreakNow">0</span> current · <span id="psStreakBest">0</span> best</b></div>
+          <div class="ps-row"><span>Sends in a row</span><b><span id="psStreakNow">0</span> current · <span id="psStreakBest">0</span> best</b></div>
           <div class="ps-totals">
             <span>Flash <b class="flash" id="psFlash">0</b></span>
             <span>Send <b class="send" id="psSend">0</b></span>
@@ -2316,8 +2318,8 @@
           <div class="stat-tile"><div class="n" id="statTotal">0</div><div class="l">Logged</div></div>
         </div>
         <div class="streak-row">
-          <div><div class="big" id="streakNow">0</div><div class="cap">Current streak</div></div>
-          <div style="text-align:right"><div class="big" id="streakBest">0</div><div class="cap">Best streak</div></div>
+          <div><div class="big" id="streakNow">0</div><div class="cap">Sends in a row</div></div>
+          <div style="text-align:right"><div class="big" id="streakBest">0</div><div class="cap">Best run</div></div>
         </div>
       </section>
     </div>
@@ -2909,7 +2911,7 @@
       <p class="settings-section-title">Pets out</p>
       <p class="settings-section-hint">Tap to send a pet out or bring it in.</p>
       <div class="pet-chips" id="petPicker"></div>
-      <p class="settings-section-hint">On the rest timer</p>
+      <p class="settings-section-hint" style="margin-top:16px;"><b style="color:var(--text);">On the rest timer</b></p>
       <div class="pet-chips" id="petBuddyPicker"></div>
     </div>
     <div class="settings-section" id="gymPickerSection">
@@ -7225,7 +7227,7 @@
       .sort(function(a,b){ return b.startedAt-a.startedAt; });
     var wrap = document.getElementById("historyList");
     var expandBtn = document.getElementById("historyExpandBtn");
-    var cap = (!advanced && !historyExpanded) ? 3 : ended.length;
+    var cap = historyExpanded ? ended.length : (advanced ? 10 : 3); // recent first; the rest is one tap away
     var shown = ended.slice(0, cap);
     if(ended.length===0){
       wrap.innerHTML = '<div class="empty-state">'+(emptyPetHTML() || '<img class="empty-pic" src="'+IMG.ui.empty+'" alt="">')+'Your sessions will show up here once you finish one.</div>';
@@ -7248,7 +7250,7 @@
         btn.addEventListener("click", function(){ showDetail(btn.dataset.id); });
       });
     }
-    expandBtn.hidden = advanced || ended.length<=cap;
+    expandBtn.hidden = ended.length<=cap;
     expandBtn.querySelector(".label").textContent = "View all "+ended.length+" sessions";
   }
 
@@ -11538,6 +11540,9 @@
     state.restDays = (state.restDays||[]).filter(function(d){ return d!==y; }).concat([y]);
     saveState(); renderWallCard(); showToast("Yesterday logged as a rest day. Streak saved");
   });
+  if("IntersectionObserver" in window){ // hide the jump buttons while the "How the Wall works" card is on screen
+    new IntersectionObserver(function(es){ document.querySelector(".wl-jump").classList.toggle("away", es[0].isIntersecting); }).observe(document.querySelector(".wl-how"));
+  }
   document.getElementById("wallJumpMe").addEventListener("click", function(){ wallScrollTo(wallAt, true); });
   document.getElementById("wallJumpTop").addEventListener("click", function(){ wallScrollTo(WALL_N, true); });
   document.getElementById("wallCard").addEventListener("click", openWall);
@@ -13208,6 +13213,12 @@
   document.getElementById("restMinus").addEventListener("click", function(){ setRest(state.timerDefaults.restSec-5); });
   document.getElementById("restPlus").addEventListener("click", function(){ setRest(state.timerDefaults.restSec+5); });
 
+  (function(){ var pr = document.getElementById("presets");
+    function edge(){ pr.classList.toggle("more-right", pr.scrollWidth - pr.clientWidth - pr.scrollLeft > 4); }
+    pr.addEventListener("scroll", edge, { passive:true }); window.addEventListener("resize", edge);
+    if(window.ResizeObserver) new ResizeObserver(edge).observe(pr);
+    if(window.MutationObserver) new MutationObserver(edge).observe(pr, { childList:true });
+    edge(); })();
   document.getElementById("presets").addEventListener("click", function(e){
     var chip = e.target.closest(".chip");
     if(!chip || chip.disabled) return;
@@ -13796,12 +13807,17 @@
       });
     }).catch(acctFail).then(function(){ acctBusy = false; });
   }
+  function acctPrimary(creating){ // the button for what you are doing now is the filled one
+    var si = document.getElementById("acctSignInBtn"), cr = document.getElementById("acctCreateBtn");
+    si.classList.toggle("btn-primary", !creating); si.classList.toggle("btn-ghost", creating);
+    cr.classList.toggle("btn-primary", creating); cr.classList.toggle("btn-ghost", !creating);
+  }
   function acctEnter(creating){
     var nameEl = document.getElementById("acctName"), passEl = document.getElementById("acctPass"), again = document.getElementById("acctPass2");
     var name = acctName(nameEl.value), pass = passEl.value;
     function no(msg, el){ acctSay(msg); el.focus(); shake(el); return Promise.resolve(); }
-    if(creating && again.hidden){ again.hidden = false; return no("Type the passphrase again, then tap Create account.", again); }
-    if(!creating) again.hidden = true;
+    if(creating && again.hidden){ again.hidden = false; acctPrimary(true); return no("Type the passphrase again, then tap Create account.", again); }
+    if(!creating){ again.hidden = true; acctPrimary(false); }
     if(name.length<3) return no("Choose a name of at least 3 characters.", nameEl);
     if(pass.length<8) return no("The passphrase needs at least 8 characters.", passEl);
     if(creating && again.value!==pass) return no("The two passphrases don't match.", again);
@@ -13813,7 +13829,7 @@
       return acctCall(creating ? "/v1/create" : "/v1/load", { name:name, auth:k.auth });
     }).then(function(r){
       acctSet({ name:name, auth:keys.auth, key:keys.key, rev:(creating || !r.blob) ? r.rev : null, sent:null, savedAt:null });
-      passEl.value = ""; again.value = ""; again.hidden = true; acctReplaceRev = null; acctBusy = false;
+      passEl.value = ""; again.value = ""; again.hidden = true; acctPrimary(false); acctReplaceRev = null; acctBusy = false;
       renderAccount(); acctSay("");
       if(creating) return acctSave(true);
       if(r.blob) return acctRestore();
