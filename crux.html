@@ -691,6 +691,12 @@
   /* Painted look: the selected room shows faintly behind the timer card, and the phase has its painted icon (existing Wall art). Numbers stay on a calm veil. */
   .timer-card:not(.timer-full)::before{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), color-mix(in srgb, var(--surface) 90%, transparent)), var(--tc-room, none) center/cover; }
   .timer-card:not(.timer-full) > *{ position:relative; }
+  /* Today's plan and the workout runner wear the same painted room, under a slightly stronger veil because their text is smaller. */
+  .plan-card{ position:relative; }
+  .plan-card::before{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:linear-gradient(180deg, color-mix(in srgb, var(--surface) 86%, transparent), color-mix(in srgb, var(--surface) 94%, transparent)), var(--tc-room, none) center/cover; }
+  .plan-card > *{ position:relative; }
+  .plan-ic{ width:24px; height:24px; object-fit:contain; flex-shrink:0; }
+  .plan-ic[hidden]{ display:none; }
   .phase-ic{ width:30px; height:30px; object-fit:contain; flex-shrink:0; }
   .phase-ic[hidden]{ display:none; }
   .phase-row.has-ic .phase-dot{ display:none; }
@@ -2138,6 +2144,7 @@
 
     <section class="card plan-card" id="planCard" hidden>
       <div class="plan-head">
+        <img class="plan-ic" id="planIc" alt="" hidden>
         <p class="eyebrow">Today's plan</p>
         <span class="plan-why-short" id="planWhyShort"></span>
         <button type="button" class="link-btn plan-toggle" id="planToggle" aria-expanded="true">Hide</button>
@@ -2147,6 +2154,7 @@
 
     <section class="card plan-card workout-card" id="workoutCard" hidden>
       <div class="plan-head">
+        <img class="plan-ic" id="workoutIc" alt="" hidden>
         <p class="eyebrow">Workout</p>
         <span class="plan-why-short" id="workoutTitle"></span>
         <button type="button" class="link-btn plan-toggle" id="workoutStopBtn" aria-label="Stop workout">Stop</button>
@@ -5333,6 +5341,11 @@
     var ic = document.getElementById("phaseIc");
     if(icon){ if(ic.getAttribute("src")!==icon) ic.src = icon; }
     ic.hidden = !icon; ic.parentNode.classList.toggle("has-ic", !!icon);
+    [["planCard", "planIc", W.r2_icon_climb], ["workoutCard", "workoutIc", W.r2_icon_workout]].forEach(function(p){
+      var c = document.getElementById(p[0]), im = document.getElementById(p[1]);
+      if(th && c._room!==th){ c._room = th; c.style.setProperty("--tc-room", "url(\""+th+"\")"); }
+      if(p[2]){ if(im.getAttribute("src")!==p[2]) im.src = p[2]; im.hidden = false; } else im.hidden = true;
+    });
   }
   function renderTimer(){
     var secs = Math.ceil(timerRemainingMs(Date.now())/1000);
