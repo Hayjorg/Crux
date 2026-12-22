@@ -682,6 +682,13 @@
   .phase-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px;}
   .phase-dot{width:9px;height:9px;border-radius:50%;background:var(--text-dim);}
   .phase-work .phase-dot{background:var(--accent);} .phase-rest .phase-dot{background:var(--send);}
+  /* Painted look: the selected room shows faintly behind the timer card, and the phase has its painted icon (existing Wall art). Numbers stay on a calm veil. */
+  .timer-card:not(.timer-full)::before{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), color-mix(in srgb, var(--surface) 90%, transparent)), var(--tc-room, none) center/cover; }
+  .timer-card:not(.timer-full) > *{ position:relative; }
+  .phase-ic{ width:30px; height:30px; object-fit:contain; flex-shrink:0; }
+  .phase-ic[hidden]{ display:none; }
+  .phase-row.has-ic .phase-dot{ display:none; }
+  .timer-full .phase-ic{ width:clamp(34px,8vw,56px); height:clamp(34px,8vw,56px); }
   .phase-label{font-size:12.5px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-dim);}
   .phase-work .phase-label{color:var(--accent);} .phase-rest .phase-label{color:var(--send);}
   .round-label{font-size:12px;color:var(--text-dim);font-family:"IBM Plex Mono",monospace;}
@@ -2146,6 +2153,7 @@
       <div class="timer-main">
       <div class="phase-row">
         <span class="phase-dot"></span>
+        <img class="phase-ic" id="phaseIc" alt="" hidden>
         <span class="phase-label" id="phaseLabel">READY</span>
         <span class="round-label" id="roundLabel">&nbsp;</span>
       </div>
@@ -5294,12 +5302,23 @@
     else timerFlashKey = timer.phase+"|"+timer.pIndex+"|"+timer.round;
     try{ btn.focus({ preventScroll:true }); }catch(e){}
   }
+  // The selected room behind the card and the phase icon (existing art only). Nothing here is saved.
+  function paintTimerCard(card){
+    var env = null; try{ env = selectedEnvironment(); }catch(e){}
+    var th = env && env.thumb;
+    if(th && card._room!==th){ card._room = th; card.style.setProperty("--tc-room", "url(\""+th+"\")"); }
+    var W = IMG.wall || {}, ph = timer.phase, icon = ph==="work" ? W.r2_icon_workout : ph==="rest" ? W.r2_icon_rest : ph==="done" ? W.r2_icon_unlocks : W.r2_icon_climb;
+    var ic = document.getElementById("phaseIc");
+    if(icon){ if(ic.getAttribute("src")!==icon) ic.src = icon; }
+    ic.hidden = !icon; ic.parentNode.classList.toggle("has-ic", !!icon);
+  }
   function renderTimer(){
     var secs = Math.ceil(timerRemainingMs(Date.now())/1000);
     timer.lastShownSec = secs;
     var card = document.getElementById("timerCard");
     card.classList.remove("phase-idle","phase-work","phase-rest","phase-done");
     card.classList.add("phase-"+timer.phase);
+    paintTimerCard(card);
     var pp = programPhase();
     if(pp){
       document.getElementById("phaseLabel").textContent = timer.phase==="done" ? "DONE" : timer.phase==="idle" ? "READY · "+pp.label : pp.label;
