@@ -499,6 +499,10 @@
   .character-wander img.character-face[hidden]{display:none;}
   /* Outfit layers: transparent delta art on the same 2:3 canvas as the sprite, stacked exactly over it. */
   .character-wander img.outfit-layer{position:absolute;inset:0;width:100%;height:100%;filter:none;pointer-events:none;cursor:default;}
+  /* CLIMBER MOVES: a sprite sheet (8 x 6) drawn over the resting climber, same canvas, only for the default look with no outfit. */
+  .climber-move{position:absolute;pointer-events:none;background-repeat:no-repeat;background-size:800% 600%;filter:drop-shadow(0 6px 6px var(--shadow));}
+  .climber-move[hidden]{display:none;}
+  .character-body.cm-on > #characterStage, .character-body.cm-on > #characterFace{visibility:hidden;}
   .wl-climber img.outfit-layer{position:absolute;left:0;top:0;filter:none;pointer-events:none;}
   .cel-cheerbox img.outfit-layer{position:absolute;left:0;top:0;filter:none;}
   img.outfit-layer[hidden]{display:none !important;}
@@ -1955,6 +1959,7 @@
           <div class="character-body" id="characterBody">
             <img id="characterStage" alt="Your climber" draggable="false">
             <img id="characterFace" class="character-face" alt="" aria-hidden="true" hidden>
+            <span id="climberMove" class="climber-move" aria-hidden="true" hidden></span>
           </div>
         </div>
       </div>
@@ -6118,6 +6123,7 @@
     var sent = counts.flash + counts.send;
     if(sent>0) pendingMascotMoods = (pendingMascotMoods||[]).concat([["stoked",9000]]);
     else if(total>0) pendingMascotMoods = (pendingMascotMoods||[]).concat([["sheepish",6000]]);
+    cmAfterSession(s); // CLIMBER MOVES hook: a head-shake after a fall, a slump after a very long session
   }
   function closeEndSummary(){
     if(coachCtl) coachCtl.abort();
@@ -7593,7 +7599,23 @@
       pablo_yawn: asset("pets/pablo-yawn.sheet.webp", ""),
       squirrel_acorn: asset("pets/squirrel-acorn.sheet.webp", ""),
       squirrel_wave: asset("pets/squirrel-wave.sheet.webp", ""),
-      squirrel_yawn: asset("pets/squirrel-yawn.sheet.webp", "")
+      squirrel_yawn: asset("pets/squirrel-yawn.sheet.webp", ""),
+      maggie_cheer: asset("pets/maggie-cheer.sheet.webp", ""),
+      maggie_jumpjoy: asset("pets/maggie-jumpjoy.sheet.webp", ""),
+      pablo_cheer: asset("pets/pablo-cheer.sheet.webp", ""),
+      pablo_sneeze: asset("pets/pablo-sneeze.sheet.webp", ""),
+      cat_pounce: asset("pets/cat-pounce.sheet.webp", ""),
+      cat_loaf: asset("pets/cat-loaf.sheet.webp", ""),
+      green_cheer: asset("pets/green-cheer.sheet.webp", ""),
+      blue_cheer: asset("pets/blue-cheer.sheet.webp", ""),
+      squirrel_cheer: asset("pets/squirrel-cheer.sheet.webp", ""),
+      climber_idle: asset("moves/crashpad.sheet.webp", "") // the climber on a crash pad: the rest buddy when "Your climber" is picked
+    },
+    moves: { // CLIMBER MOVES: sprite sheets (8 x 6 frames) of the default climber, made locally from idle-01
+      stretch: asset("moves/stretch.sheet.webp", ""),
+      headshake: asset("moves/headshake.sheet.webp", ""),
+      slump: asset("moves/slump.sheet.webp", ""),
+      chalkblow: asset("moves/chalkblow.sheet.webp", "")
     },
     garage: {
       background: asset("garage/background.png", "065027a2c9a922d690e45df4c3877299"),
@@ -8834,6 +8856,7 @@
     return mascotClip(kind);
   }
   function playHop(){
+    cmStop(); // CLIMBER MOVES hook: a tap ends a stretch / head-shake at once
     if(homeClimb) return; // HOME CLIMB hook: a tap on the board does not hop him down (a fall is a drag off or a fling)
     if(homePerch){ dismountHome(true); playMascotMoods([["stoked",1800]]); return; } // a tap while perched hops back to the floor
     playMotion(motionClipFor("tap")); playMascotMoods([["stoked",1800]]);
@@ -9647,12 +9670,12 @@
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
-    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.15, 0.91], w:17, taps:["happy","tilt","wave","surprise","beg"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase"] },
-    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.33, 0.955], w:17, taps:["happy","tilt","wave","surprise"], tricks:["spin","rollover","bow","yawn","scratch","chew"] },
-    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.86, 0.92], w:14, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead"] },
-    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:10, taps:["happy","bob","preen","surprise"], tricks:["flip","flap"] },
-    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:10, taps:["happy","bob","wave","surprise"], tricks:["flip","flap","preen","snack"] },
-    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:13, taps:["happy","sniff","wave","surprise"], tricks:["hover","acorn","yawn"] }];
+    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.15, 0.91], w:17, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
+    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.33, 0.955], w:17, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
+    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.86, 0.92], w:14, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead","pounce","loaf"] },
+    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:10, taps:["happy","bob","preen","surprise","cheer"], tricks:["flip","flap"] },
+    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:10, taps:["happy","bob","wave","surprise","cheer"], tricks:["flip","flap","preen","snack"] },
+    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:13, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] }];
   var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]}}; // sheet cell sizes (px), from export_sheets.py
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
   var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene
@@ -9902,7 +9925,8 @@
     return '<span class="empty-pet" aria-hidden="true" data-pet-empty="'+d.id+'" style="aspect-ratio:'+g[0]+' / '+g[1]+';background-image:url(&quot;'+IMG.pets[d.art+"_idle"]+'&quot;)"></span>';
   }
   function petBuddyPickerHTML(){
-    return [{ id:"", name:"None" }].concat(PET_DEFS).map(function(d){
+    var shown = state.settings.petBuddy==="climber" || cmLookOK() ? [CM_BUDDY] : []; // CLIMBER MOVES hook: only when he can be drawn
+    return [{ id:"", name:"None" }].concat(PET_DEFS, shown).map(function(d){
       return '<button type="button" class="chip" data-pet-buddy="'+d.id+'" aria-pressed="'+((state.settings.petBuddy || "")===d.id)+'">'+escapeHtml(d.name)+'</button>';
     }).join("");
   }
@@ -9913,7 +9937,7 @@
   }
   // ---- rest buddy: the chosen pet sits on the session timer and reacts to the rest and to each climb ----
   var rb = null, rbRaf = 0;
-  function rbDef(){ var id = state.settings.petBuddy; return PET_DEFS.find(function(d){ return d.id===id; }) || null; }
+  function rbDef(){ var id = state.settings.petBuddy; if(id==="climber") return cmLookOK() && IMG.pets.climber_idle ? CM_BUDDY : null; /* CLIMBER MOVES hook: other looks and outfits have no crash-pad art */ return PET_DEFS.find(function(d){ return d.id===id; }) || null; }
   function rbPlay(p, clip, loop, then){ petPlay(p, clip, loop, then, clip==="curlup" ? 24 : 16); }
   function rbMake(d, el){ var p = { art:d.art, el:el, pic:el.querySelector(".pet-pic") }; rbPlay(p, "idle", true); return p; }
   function rbFrames(now){
@@ -9944,6 +9968,7 @@
     if(!rb || rb.id!==d.id){
       rbStop(); box.hidden = false;
       var el = document.getElementById("rbPet"); el.setAttribute("aria-label", d.name+", your rest buddy");
+      el.style.width = d.art==="climber" ? "72px" : ""; // CLIMBER MOVES hook: the crash-pad sheet is squarer than a pet's
       rb = { id:d.id, box:box, pet:rbMake(d, el), bird:null, mood:"", until:0, quietSince:Date.now() };
       rbRaf = requestAnimationFrame(rbFrames);
     }
@@ -9995,6 +10020,83 @@
     list:function(){ return petList; }, tick:petTick, touch:function(id, what){ petList.forEach(function(p){ if(p.id===id) petTouch(p, what || "tap"); }); },
     land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync };
   /* ==== END PETS ==== */
+
+  /* ==== CLIMBER MOVES (stretch, head-shake, slump, chalk blow on Home; the crash-pad rest buddy) ====
+     Painted locally from the app's own idle-01 (see AGENTS.md "Climber moves"). Each move is a sprite sheet (8 x 6 frames, 16 fps)
+     drawn over the resting climber in #climberMove, which sits on the same 640 x 960 canvas as the sprite (CM_ANIM.box = its place in
+     percent of that canvas). They show the DEFAULT look with NO outfit only: any other character or any worn outfit simply never plays
+     them, and he keeps the old art (blink, step, hop). In memory only: nothing is saved. Remove: this block, #climberMove + its CSS,
+     IMG.moves, the `// CLIMBER MOVES hook` lines, the "Climber moves:" tests. */
+  var CM_ANIM = {
+    stretch:   { box:[14.375, 23.125, 72.188, 65.312] },
+    headshake: { box:[22.578, 23.75, 57.422, 64.688] },
+    slump:     { box:[22.812, 23.906, 61.406, 64.531] },
+    chalkblow: { box:[22.812, 23.906, 57.891, 64.531] }
+  };
+  var CM_FPS = 16, cm = null, cmAmbientTimer = 0, pendingMove = null;
+  PET_ANIM.climber = { body:130, sit:[204, 210] }; // the crash-pad sheet's cell: the rest buddy when "Your climber" is picked
+  var CM_BUDDY = { id:"climber", kind:"climber", art:"climber", name:"Your climber" };
+  function cmLookOK(){ return climberVariantId()==="default" && !climbOutfitted(); } // art made for the default climber, no outfit
+  function cmEligible(){
+    if(prefersReducedMotion || homePerch || homeClimb || perchRun || arrangeMode || motionPlaying) return false;
+    if(document.getElementById("view-home").hidden || document.visibilityState!=="visible") return false;
+    return cmLookOK();
+  }
+  function cmStop(){
+    if(!cm) return;
+    cancelAnimationFrame(cm.raf); cm = null;
+    var el = document.getElementById("climberMove"); el.hidden = true; el.style.backgroundImage = "";
+    document.getElementById("characterBody").classList.remove("cm-on");
+  }
+  function cmFrame(now){
+    var t = cm; if(!t) return;
+    if(!cmEligible()){ cmStop(); return; } // a tap, a perch, a room change, another screen: the move ends and the usual art is back
+    t.raf = requestAnimationFrame(cmFrame);
+    var f = Math.floor((now - t.t0)*CM_FPS/1000);
+    if(f>=48){ cmStop(); return; }
+    if(f!==t.frame){ t.frame = f; document.getElementById("climberMove").style.backgroundPosition = ((f%8)/7*100)+"% "+(Math.floor(f/8)/5*100)+"%"; }
+  }
+  // Start one move; false when it isn't allowed right now (other look, outfit, perched, busy, reduced motion).
+  function cmPlay(name){
+    var m = CM_ANIM[name], src = IMG.moves && IMG.moves[name], el = document.getElementById("climberMove");
+    if(!m || !src || !el || cm || !cmEligible()) return false;
+    var t = cm = { name:name, raf:0, frame:-1, t0:0 }, img = new Image();
+    var go = function(){
+      if(cm!==t || t.t0) return;
+      if(!cmEligible()){ cm = null; return; }
+      el.style.left = m.box[0]+"%"; el.style.top = m.box[1]+"%"; el.style.width = m.box[2]+"%"; el.style.height = m.box[3]+"%";
+      el.style.backgroundImage = 'url("'+src+'")'; el.style.backgroundPosition = "0% 0%";
+      document.getElementById("characterBody").classList.add("cm-on"); el.hidden = false;
+      t.t0 = performance.now(); t.frame = 0; t.raf = requestAnimationFrame(cmFrame);
+    };
+    img.onload = go; img.onerror = function(){ if(cm===t) cm = null; }; img.src = src;
+    if(img.complete && img.naturalWidth) go();
+    return true;
+  }
+  // Which move fits what just happened. After a session: a fall on the last climb = a head-shake, a very long session = a slump.
+  function cmAfterSession(s){
+    var n = s.attempts.length, last = n ? s.attempts[n-1] : null;
+    if(last && last.result==="fall") pendingMove = "headshake";
+    else if(s.endedAt && s.startedAt && s.endedAt - s.startedAt >= 90*60000) pendingMove = "slump";
+  }
+  function cmPlayPending(){
+    var mv = pendingMove; pendingMove = null; if(!mv) return;
+    var tries = 0;
+    (function go(){ if(cmPlay(mv) || ++tries>=4 || document.getElementById("view-home").hidden) return; setTimeout(go, 900); })(); // waits out the level-up jump
+  }
+  // Now and then, when nothing else is going on: a stretch, or a puff of chalk off his hand.
+  function cmAmbient(){
+    clearTimeout(cmAmbientTimer);
+    if(prefersReducedMotion) return;
+    cmAmbientTimer = setTimeout(function(){
+      if(!cm && !pendingMove) cmPlay(Math.random()<0.5 ? "stretch" : "chalkblow");
+      cmAmbient();
+    }, 35000 + Math.random()*35000);
+  }
+  document.addEventListener("visibilitychange", function(){ if(document.hidden) cmStop(); });
+  if(window.__cruxTest) window.__cruxMoves = { anim:CM_ANIM, play:cmPlay, stop:cmStop, eligible:cmEligible, state:function(){ return cm; }, pending:function(){ return pendingMove; }, after:cmAfterSession, playPending:cmPlayPending, look:cmLookOK,
+    why:function(){ return [prefersReducedMotion, !!homePerch, !!homeClimb, !!perchRun, arrangeMode, motionPlaying, document.getElementById("view-home").hidden, document.visibilityState, cmLookOK()].join(); } };
+  /* ==== END CLIMBER MOVES ==== */
 
   /* ==== HOME CLIMB (drag the climber onto the Home Wall board and he climbs hold to hold) ===========
      Ported from the dev prototype dev/climb-lab.html. Press and hold the Home climber, drag onto the painted
@@ -12636,7 +12738,7 @@
     document.getElementById("view-detail").hidden = name!=="detail";
     document.getElementById("view-train").hidden = name!=="train";
     document.getElementById("view-wall").hidden = name!=="wall"; // THE WALL hook
-    if(name==="home"){ renderHome(); playPendingLevelUpJump(); playPendingMascotMoods(); }
+    if(name==="home"){ renderHome(); playPendingLevelUpJump(); playPendingMascotMoods(); cmPlayPending(); } // CLIMBER MOVES hook
     if(name==="session"){ render(); renderTimer(); }
     if(name==="detail" && currentDetailId) renderDetail(currentDetailId);
     if(name==="train") renderTrain();
@@ -12800,12 +12902,12 @@
     var b = e.target.closest("[data-cz-tab]"); if(!b) return;
     customizeTab = b.getAttribute("data-cz-tab"); renderCustomizeModal();
   });
-  document.getElementById("petPicker").addEventListener("click", function(e){ // PETS hook
+  ["petPicker", "petBuddyPicker"].forEach(function(id){ document.getElementById(id).addEventListener("click", function(e){ // PETS hook (the rest buddy chips live in their own box, so both boxes listen)
     var bd = e.target.closest("[data-pet-buddy]");
     if(bd){ state.settings.petBuddy = bd.getAttribute("data-pet-buddy"); saveState(); renderCustomizeModal(); return; }
     var b = e.target.closest("[data-pet-out]"); if(!b) return;
     petToggleOut(b.getAttribute("data-pet-out")); renderCustomizeModal();
-  });
+  }); });
   document.getElementById("czParts").addEventListener("click", function(e){
     var b = e.target.closest("[data-cz-part]"); if(!b) return;
     customizePart = b.getAttribute("data-cz-part"); renderCustomizeModal();
@@ -14034,6 +14136,7 @@
   saveState();
   initAssets();
   scheduleAutoHop();
+  cmAmbient(); // CLIMBER MOVES hook
   startMascotAnimation();
   restoreTimer();
   updateWakeLock();

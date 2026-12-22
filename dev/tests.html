@@ -4030,6 +4030,62 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!$("restBuddy").hidden && $("rbPet").getAttribute("aria-label").indexOf("Maggie")===0, "a bad saved value wasn't reset");
   });
 
+  test("Climber moves: a move plays on the default look, covers the sprite, then gives it back; other looks, outfits and reduced motion never play it", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true;
+    await boot(seed); await goHome(); await wait(400);
+    var M = W.__cruxMoves, body = D.getElementById("characterBody"), el = D.getElementById("climberMove");
+    if(D.visibilityState!=="visible") return; // a background test tab never plays moves
+    expect(M.eligible() && M.look(), "default look, nothing busy, should be eligible: "+M.why());
+    expect(M.play("stretch"), "stretch refused"); await wait(500);
+    expect(body.classList.contains("cm-on") && !el.hidden && /stretch\.sheet/.test(el.style.backgroundImage), "the sheet isn't drawn: "+el.style.backgroundImage);
+    expect(!M.play("slump"), "a second move started on top of the first");
+    var bp = el.style.backgroundPosition; for(var k=0; k<30 && el.style.backgroundPosition===bp; k++) await wait(100); expect(el.style.backgroundPosition!==bp, "the frames don't advance");
+    for(var k2=0; k2<60 && M.state(); k2++) await wait(100); // a throttled tab draws slowly; it still ends
+    expect(!body.classList.contains("cm-on") && el.hidden && !M.state(), "the move never ended");
+    // a tap ends it at once
+    M.play("chalkblow"); await wait(400); D.getElementById("characterStage").click(); await wait(80);
+    expect(!body.classList.contains("cm-on") && !M.state(), "a tap left the move on screen");
+    // another character, an outfit, a hidden Home
+    var s2 = clone(seed); s2.character.variant = "nopack"; await boot(s2); await goHome(); await wait(300);
+    expect(!W.__cruxMoves.look() && !W.__cruxMoves.play("stretch"), "a different character played a move drawn for the default one");
+    var s3 = clone(seed); s3.settings.devLevel = 12; s3.character.outfit = { headband:"beanie-red", chalkbag:null, shoes:null }; await boot(s3); await goHome(); await wait(300);
+    expect(!W.__cruxMoves.look() && !W.__cruxMoves.play("headshake"), "a move played over an outfit");
+    await boot(seed); await goHome(); await wait(300); await click("startSessionBtn", 250);
+    expect(!W.__cruxMoves.play("stretch"), "a move started away from Home");
+  });
+
+  test("Climber moves: a fall on the last climb queues a head-shake, a very long session a slump, and Home plays it", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true;
+    await boot(seed); await goHome(); await wait(600);
+    var M = W.__cruxMoves, now = Date.now();
+    M.after({ attempts:[{ result:"send" }, { result:"fall" }], startedAt:now-600000, endedAt:now }); expect(M.pending()==="headshake", "fall: "+M.pending());
+    var shown = D.visibilityState==="visible"; // a background test tab can't play moves (that is the point), so only check playing when it is on screen
+    M.playPending(); await wait(700); expect(!M.pending() && (!shown || (M.state() && M.state().name==="headshake")), "Home didn't play the head-shake: "+M.why());
+    M.stop();
+    M.after({ attempts:[{ result:"send" }], startedAt:now-100*60000, endedAt:now }); expect(M.pending()==="slump", "long: "+M.pending());
+    M.playPending(); await wait(700); expect(!shown || (M.state() && M.state().name==="slump"), "no slump: "+M.why()); M.stop();
+    M.after({ attempts:[{ result:"send" }], startedAt:now-30*60000, endedAt:now }); expect(!M.pending(), "an ordinary session queued a move: "+M.pending());
+    M.after({ attempts:[], startedAt:now-100*60000, endedAt:now }); expect(M.pending()==="slump", "a long session with no climbs"); M.playPending(); M.stop();
+  });
+
+  test("Climber moves: 'Your climber' on a crash pad is a rest buddy for the default look and is offered nowhere else", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true; seed.settings.pets = true; seed.settings.petBuddy = "climber";
+    await boot(seed); await startOrResume();
+    expect(!$("restBuddy").hidden && /Your climber/.test($("rbPet").getAttribute("aria-label")) && /crashpad\.sheet/.test($("rbPet").querySelector(".pet-pic").style.backgroundImage), "no climber on the crash pad: "+$("rbPet").getAttribute("aria-label"));
+    await click("logSend", 200); await click("logFall", 200); await wait(300);
+    expect(!$("restBuddy").hidden, "the buddy vanished after a log");
+    await goHome(); await click("openCustomizeBtn", 300); D.querySelector('#customizeOverlay [data-cz-tab="room"]').click();
+    expect(D.querySelector('[data-pet-buddy="climber"]'), "no Your climber chip in the picker");
+    D.querySelector('[data-pet-buddy="pablo"]').click(); await wait(150);
+    expect(saved().settings.petBuddy==="pablo" && D.querySelector('[data-pet-buddy="pablo"]').getAttribute("aria-pressed")==="true", "tapping a rest buddy chip did nothing: "+saved().settings.petBuddy);
+    D.querySelector('[data-pet-buddy="climber"]').click(); await wait(150);
+    expect(saved().settings.petBuddy==="climber", "the climber chip didn't stick: "+saved().settings.petBuddy);
+    var other = clone(seed); other.character.variant = "nopack"; await boot(other); await startOrResume();
+    expect($("restBuddy").hidden, "another character got the crash-pad buddy");
+    other.settings.petBuddy = "maggie"; await boot(other); await goHome(); await click("openCustomizeBtn", 300); D.querySelector('#customizeOverlay [data-cz-tab="room"]').click();
+    expect(!D.querySelector('[data-pet-buddy="climber"]'), "the chip shows for a look that can't be drawn");
+  });
+
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = [];
     await boot(seed);
