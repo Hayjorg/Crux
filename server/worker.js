@@ -33,7 +33,10 @@ export function d1Store(db) {
     create: async (id, verifier) => (await db.prepare("INSERT OR IGNORE INTO accounts (id, verifier) VALUES (?,?)").bind(id, verifier).run()).meta.changes === 1,
     // writes only if nobody saved since `base`
     save: async (id, base, blob, now) => (await db.prepare("UPDATE accounts SET blob=?, rev=rev+1, saved_at=? WHERE id=? AND rev=?").bind(blob, now, id, base).run()).meta.changes === 1,
-    tries: (id, fails, until) => db.prepare("UPDATE accounts SET fails=?, locked_until=? WHERE id=?").bind(fails, until, id).run(),
+    // Charges one try BEFORE the key is checked, in one atomic statement, so parallel guesses cannot all see the same counter.
+    // false = the name is locked (or gone). The MAX_TRIES-th charge starts the lock and zeroes the counter.
+    charge: async (id, now) => (await db.prepare("UPDATE accounts SET fails = CASE WHEN fails+1>=?1 THEN 0 ELSE fails+1 END, locked_until = CASE WHEN fails+1>=?1 THEN ?2 ELSE locked_until END WHERE id=?3 AND locked_until<=?4").bind(MAX_TRIES, now + LOCK_MS, id, now).run()).meta.changes === 1,
+    clear: id => db.prepare("UPDATE accounts SET fails=0 WHERE id=?").bind(id).run(),
     remove: id => db.prepare("DELETE FROM accounts WHERE id=?").bind(id).run()
   };
 }
@@ -46,6 +49,7 @@ export async function handle(request, store, now = Date.now()) {
   const path = new URL(request.url).pathname;
   if (!["/v1/create", "/v1/load", "/v1/save", "/v1/delete"].includes(path)) return out(404, { error: "path" });
 
+  if (Number(request.headers.get("Content-Length")) > MAX_BLOB + 1000) return out(413, { error: "too_big" });
   const text = await request.text();
   if (text.length > MAX_BLOB + 1000) return out(413, { error: "too_big" });
   let body;
@@ -65,12 +69,9 @@ export async function handle(request, store, now = Date.now()) {
   const row = await store.get(id);
   if (!row) return out(401, { error: "wrong" });
   if (row.locked_until > now) return out(429, { error: "locked" });
-  if (row.verifier !== verifier) {
-    const fails = (row.fails || 0) + 1;
-    await store.tries(id, fails >= MAX_TRIES ? 0 : fails, fails >= MAX_TRIES ? now + LOCK_MS : 0);
-    return out(401, { error: "wrong" });
-  }
-  if (row.fails) await store.tries(id, 0, 0);
+  if (!await store.charge(id, now)) return out(429, { error: "locked" });
+  if (row.verifier !== verifier) return out(401, { error: "wrong" });
+  await store.clear(id);
 
   if (path === "/v1/load") return out(200, { rev: row.rev, savedAt: row.saved_at || null, blob: row.blob || null });
   if (path === "/v1/delete") { await store.remove(id); return out(200, {}); }

@@ -3967,6 +3967,8 @@
         se.attempts = se.attempts.filter(function(a){ return a && typeof a==="object"; });
         se.attempts.forEach(function(a){
           a.id = okId(a.id);
+          if(a.result!=="flash" && a.result!=="send" && a.result!=="fall") a.result = "fall"; // anything else would break counting and drawing
+          if(a.reason!==undefined && a.reason!==null && typeof a.reason!=="string") a.reason = "";
           a.ts = num(a.ts, se.startedAt);
           if(a.xp!==undefined) a.xp = num(a.xp, 0);
           if(a.seq!==undefined) a.seq = num(a.seq, undefined);
@@ -4530,11 +4532,11 @@
         var historyHtml = p.attempts.map(function(a){
           var extras = [];
           if(a.effort) extras.push("Effort "+a.effort);
-          if(a.reason) extras.push(a.reason);
+          if(a.reason) extras.push(escapeHtml(a.reason));
           if(a.note) extras.push("“"+escapeHtml(a.note)+"”");
           return '<div class="project-attempt-row">'+
-              '<span class="dot '+a.result+'"></span>'+
-              '<span class="pa-result">'+cap(a.result)+'</span>'+
+              '<span class="dot '+escapeHtml(a.result)+'"></span>'+
+              '<span class="pa-result">'+escapeHtml(cap(String(a.result)))+'</span>'+
               (a.grade ? '<span class="pa-grade">'+escapeHtml(a.grade)+'</span>' : "")+
               '<span class="pa-date">'+shortDate(a.ts)+'</span>'+
             '</div>'+
@@ -4637,7 +4639,7 @@
       if(info){
         var last = info.attempts[0];
         bits.push(info.attempts.length+" attempt"+(info.attempts.length===1?"":"s"));
-        if(last) bits.push("last: "+cap(last.result)+" "+relTime(last.ts));
+        if(last) bits.push("last: "+escapeHtml(cap(String(last.result)))+" "+relTime(last.ts));
         var lastNote = info.attempts.find(function(a){ return (a.note||"").trim(); });
         if(lastNote) bits.push("“"+escapeHtml(lastNote.note)+"”");
       }
@@ -6270,8 +6272,8 @@
     var rowAttrs = editable ? ' data-attempt-id="'+escapeHtml(a.id)+'" role="button" tabindex="0"' : "";
     return '<li class="attempt-row-wrap">'+
       '<div class="'+rowCls+'"'+rowAttrs+'>'+
-        '<span class="dot '+a.result+'"></span>'+
-        '<span class="r-name">'+a.result+'</span>'+
+        '<span class="dot '+escapeHtml(a.result)+'"></span>'+
+        '<span class="r-name">'+escapeHtml(a.result)+'</span>'+
         '<span class="r-xp">+'+escapeHtml(a.xp)+' XP</span>'+
         '<span class="r-time">'+relTime(a.ts)+'</span>'+
       '</div>'+metaHtml+
@@ -7020,7 +7022,7 @@
     var partial = w.doc.steps.filter(function(st){ return (w.steps[st.id]||{}).status==="partial"; }).length;
     var rows = w.doc.steps.map(function(st){
       var res = w.steps[st.id] || { status:"skipped" }, rt = stepResultText(s, st, res);
-      return '<li class="wr-row '+res.status+'"><span class="wr-mark">'+(STATUS_MARK[res.status]||"–")+'</span><span class="wr-title">'+escapeHtml(stepLabel(st))+'</span>'+
+      return '<li class="wr-row '+escapeHtml(res.status)+'"><span class="wr-mark">'+(STATUS_MARK[res.status]||"–")+'</span><span class="wr-title">'+escapeHtml(stepLabel(st))+'</span>'+
         (rt ? '<span class="wr-detail">'+escapeHtml(rt)+'</span>' : '')+'</li>';
     }).join("");
     container.innerHTML =
