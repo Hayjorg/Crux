@@ -97,7 +97,7 @@ Crux must never collect or send anyone's data. Keep it that way:
 ## Optional account (2026-12-20)
 
 Settings -> Account: name + passphrase, to get your climbs back on another phone. Installed web app only (the Artifact may not
-call other sites). Hidden while `SYNC_URL` in `crux.html` is empty.
+call other sites). Live at https://crux-sync.crux-hayjorg.workers.dev (`SYNC_URL`; empty hides the section). Deployed 2026-12-22 with `npx wrangler deploy` from `server/` (`wrangler.toml` has the D1 id; schema applied with `wrangler d1 execute crux-sync --remote --file=schema.sql`).
 - **Server:** `server/worker.js` + `server/schema.sql`, a Cloudflare Worker with a D1 database bound as `DB`, **free plan only**
   (never add a paid feature or billing). Deploying: create the D1 database, run the schema, upload the Worker with the binding,
   turn on its workers.dev address, put that address in `SYNC_URL`.

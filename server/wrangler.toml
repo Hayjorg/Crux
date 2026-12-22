@@ -1,0 +1,9 @@
+name = "crux-sync"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "crux-sync"
+database_id = "f9f2dc88-3201-49ec-aac9-cd7aa9346cb2"
