@@ -1624,6 +1624,16 @@
   .rest-buddy[data-z] .rb-z{ display:block; }
   .rb-z i{ position:absolute; left:0; bottom:0; font-style:normal; opacity:0; animation:rb-z 3s linear infinite; }
   .rb-z i:nth-child(2){ animation-delay:1s; } .rb-z i:nth-child(3){ animation-delay:2s; }
+  /* Light code-drawn extras on the rest buddy: sparkles when happy, a small squash and stretch when its pose changes. */
+  .rb-spark{ position:absolute; left:calc(50% - 44px); bottom:6px; width:88px; height:70px; display:none; pointer-events:none; color:var(--accent); }
+  .rest-buddy[data-spark] .rb-spark{ display:block; }
+  .rb-spark i{ position:absolute; font-style:normal; font-size:14px; opacity:0; animation:rb-spark 1.4s ease-out 1; }
+  .rb-spark i:nth-child(1){ left:4px; bottom:38px; } .rb-spark i:nth-child(2){ left:64px; bottom:48px; animation-delay:.18s; color:var(--flash, #E0A83A); font-size:11px; } .rb-spark i:nth-child(3){ left:74px; bottom:14px; animation-delay:.34s; font-size:12px; }
+  @keyframes rb-spark{ 0%{ opacity:0; transform:scale(.3) rotate(0); } 25%{ opacity:1; transform:scale(1.15) rotate(20deg); } 100%{ opacity:0; transform:translateY(-16px) scale(.6) rotate(70deg); } }
+  .rest-buddy .rb-pet{ transform-origin:50% 100%; }
+  .rest-buddy .rb-pet.rb-squash{ animation:rb-squash .36s ease-out 1; }
+  @keyframes rb-squash{ 0%{ scale:1 1; } 30%{ scale:1.07 .92; } 65%{ scale:.97 1.05; } 100%{ scale:1 1; } }
+  @media (prefers-reduced-motion: reduce){ .rb-spark i{ animation:none; opacity:0; } .rb-spark i:first-child{ opacity:1; } .rest-buddy .rb-pet.rb-squash{ animation:none; } }
   @keyframes rb-z{ 0%{ opacity:0; font-size:17px; transform:none; } 20%{ opacity:1; } 100%{ opacity:0; font-size:8px; transform:translate(20px,-28px); } }
   .timer-full.sl-open .rest-buddy{ display:none; }
   .rest-buddy .pet-pic{ transform-origin:50% 100%; transition:transform .3s ease; }
@@ -2153,6 +2163,7 @@
       <div class="rest-buddy" id="restBuddy" hidden>
         <button type="button" class="pet rb-pet" id="rbPet"><span class="pet-pic"></span></button>
         <span class="rb-z" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+        <span class="rb-spark" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i></span>
         <span class="pet rb-bird" id="rbBird" aria-hidden="true" hidden><span class="pet-pic"></span></span>
         <span class="rb-say" id="rbSay" aria-hidden="true" hidden></span>
       </div>
@@ -3894,6 +3905,9 @@
       restDays: Array.isArray(migrated.restDays)?migrated.restDays.filter(function(d){ return typeof d==="number" && isFinite(d); }):[],
       games: gamesNormalize(migrated.games)
     });
+    // Timer lengths: the buttons keep them 3..1800 s, but a damaged save or a hand-made backup could hold 0 or text, and a 0 s work + 0 s rest
+    // timer never leaves the catch-up loop in syncTimer(), freezing the page on every launch. Repair them here.
+    [["workSec", 45], ["restSec", 90]].forEach(function(p){ var n = Number(merged.timerDefaults[p[0]]); merged.timerDefaults[p[0]] = (typeof merged.timerDefaults[p[0]]==="number" || typeof merged.timerDefaults[p[0]]==="string") && isFinite(n) ? Math.max(3, Math.min(1800, Math.round(n))) : p[1]; });
     // Timer sound settings: old saves and backups have none, so they get the defaults; bad values are repaired.
     var tvRaw = merged.settings.timerVolume, tv = (tvRaw===null || tvRaw===undefined || tvRaw==="") ? NaN : Number(tvRaw);
     merged.settings.timerVolume = isFinite(tv) ? Math.max(0, Math.min(100, Math.round(tv))) : 70;
@@ -5199,6 +5213,7 @@
     timer = idleTimer();
     var s = getActiveSession();
     var t = s && s.timerState;
+    if(t && Array.isArray(t.program) && t.program.length && !(t.program.every(function(ph){ return ph && (ph.kind==="work" || ph.kind==="rest") && typeof ph.ms==="number" && isFinite(ph.ms) && ph.ms>=0; }))) return; // a damaged program is dropped, not run
     if(t && Array.isArray(t.program) && t.program.length){
       timer.program = t.program; timer.pIndex = Math.min(t.pIndex||0, t.program.length-1); timer.programMeta = t.programMeta || null;
       if(t.phase==="idle" || t.phase==="done"){
@@ -9972,7 +9987,18 @@
   // ---- rest buddy: the chosen pet sits on the session timer and reacts to the rest and to each climb ----
   var rb = null, rbRaf = 0;
   function rbDef(){ var id = state.settings.petBuddy; if(id==="climber") return cmLookOK() && IMG.pets.climber_idle ? CM_BUDDY : null; /* CLIMBER MOVES hook: other looks and outfits have no crash-pad art */ return PET_DEFS.find(function(d){ return d.id===id; }) || null; }
-  function rbPlay(p, clip, loop, then){ petPlay(p, clip, loop, then, clip==="curlup" ? 24 : 16); }
+  function rbPlay(p, clip, loop, then){
+    var changed = rb && p===rb.pet && p.clip && p.clip!==clip && !prefersReducedMotion;
+    petPlay(p, clip, loop, then, clip==="curlup" ? 24 : 16);
+    if(changed){ p.el.classList.remove("rb-squash"); void p.el.offsetWidth; p.el.classList.add("rb-squash"); } // squash and stretch
+  }
+  // A short burst of sparkles when the pet is happy.
+  function rbSpark(){
+    if(!rb) return;
+    var box = rb.box; clearTimeout(rb.sparkT);
+    box.removeAttribute("data-spark"); void box.offsetWidth; box.setAttribute("data-spark", "");
+    rb.sparkT = setTimeout(function(){ box.removeAttribute("data-spark"); }, prefersReducedMotion ? 900 : 1700);
+  }
   function rbMake(d, el){ var p = { art:d.art, el:el, pic:el.querySelector(".pet-pic") }; rbPlay(p, "idle", true); return p; }
   function rbFrames(now){
     rbRaf = 0; if(!rb) return;
@@ -9987,7 +10013,7 @@
   }
   function rbFx(p, name){ p.pic.removeAttribute("data-fx"); if(name){ void p.pic.offsetWidth; p.pic.setAttribute("data-fx", name); } }
   function rbAct(clip, then){ if(rb){ rb.until = Date.now()+2500; rb.box.removeAttribute("data-z"); rbPlay(rb.pet, clip, false, then || "idle"); } }
-  function rbStop(){ cancelAnimationFrame(rbRaf); rbRaf = 0; rb = null; var box = document.getElementById("restBuddy"); if(box) box.hidden = true; }
+  function rbStop(){ if(rb) clearTimeout(rb.sparkT); cancelAnimationFrame(rbRaf); rbRaf = 0; rb = null; var box = document.getElementById("restBuddy"); if(box) box.hidden = true; }
   // What the pet should be doing right now; renderTimer calls this on every tick.
   function rbMood(){
     var secs = Math.ceil(timerRemainingMs(Date.now())/1000), h = new Date().getHours();
@@ -10023,7 +10049,7 @@
     if(mood==="nap") rbPlay(rb.pet, "curlup", false, "asleep");
     else if(mood==="wake") rbPlay(rb.pet, rb.pet.art==="cat" ? "stretch" : "surprise", false, "idle");
     else if(mood==="paused") rbPlay(rb.pet, "tilt", false, "idle");
-    else if(mood==="up" && was) rbPlay(rb.pet, "happy", false, "idle"); // also when a rest is skipped
+    else if(mood==="up" && was){ rbPlay(rb.pet, "happy", false, "idle"); rbSpark(); } // also when a rest is skipped
     else rbPlay(rb.pet, "idle", true);
     var bird = PET_DEFS.some(function(x){ return x.kind==="bird" && x.id===rb.id; });
     if(mood==="nap" && timer.phase==="rest" && was==="up"){ rb.sighed = false; rbFx(rb.pet, bird ? "bobs" : rbIsDog(rb.pet) ? "wag" : "tuck"); } // a set is done
@@ -10039,7 +10065,7 @@
     rbFx(rb.pet, "");
     rb.quietSince = Date.now(); rb.mood = "";
     if(result==="fall") rbAct(dog ? "tilt" : "surprise"); // sympathy
-    else rbAct(dog ? "spin" : art==="cat" ? "happy" : "flip");
+    else { rbAct(dog ? "spin" : art==="cat" ? "happy" : "flip"); rbSpark(); }
     if(result==="flash"){ // an extra squawk from the parrot
       var bird = document.getElementById("rbBird"), say = document.getElementById("rbSay");
       bird.hidden = false; rb.bird = rbMake(PET_DEFS.find(function(x){ return x.id==="bird2"; }), bird); rbPlay(rb.bird, "surprise", false, "idle");
@@ -10047,7 +10073,7 @@
       setTimeout(restBuddySync, 2300);
     }
   }
-  document.getElementById("rbPet").addEventListener("click", function(){ if(rb){ rb.quietSince = Date.now(); rb.mood = ""; rbAct("happy"); } });
+  document.getElementById("rbPet").addEventListener("click", function(){ if(rb){ rb.quietSince = Date.now(); rb.mood = ""; rbAct("happy"); rbSpark(); } });
   if(window.__cruxTest) window.__cruxBuddy = { get:function(){ return rb; }, sync:restBuddySync };
 
   if(window.__cruxTest) window.__cruxPets = { // dev/tests.html only

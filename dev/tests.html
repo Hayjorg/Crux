@@ -4041,12 +4041,25 @@ and the project rules. It runs on its own private copy of the data, never your r
     C.get().phaseEndsAt = Date.now()+8000; await wait(700);
     expect(!box.hasAttribute("data-z") && !$("rbBird").hidden && /^[0-9]+$/.test($("rbSay").textContent), "no countdown: "+$("rbSay").textContent);
     await click("logSend", 200); expect(clip()==="spin", "send: "+clip());
+    expect(box.hasAttribute("data-spark"), "no sparkles after a send");
     await click("logFlash", 200); expect(!$("rbBird").hidden && $("rbSay").textContent==="!", "flash squawk");
+    await wait(1900); expect(!box.hasAttribute("data-spark"), "sparkles never went away");
     await click("logFall", 200); expect(clip()==="tilt", "fall: "+clip());
+    expect(!box.hasAttribute("data-spark"), "sparkles after a fall");
+    expect($("rbPet").classList.contains("rb-squash"), "no squash when the pose changed");
     var s = saved(); s.settings.petBuddy = ""; await boot(s); await startOrResume();
     expect($("restBuddy").hidden, "None still shows a buddy");
     s = saved(); s.settings.petBuddy = "<img>"; await boot(s); await startOrResume();
     expect(!$("restBuddy").hidden && $("rbPet").getAttribute("aria-label").indexOf("Maggie")===0, "a bad saved value wasn't reset");
+  });
+
+  test("Timer: damaged work/rest lengths in a save are repaired, so the timer can never freeze the page", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.timerDefaults = { workSec:0, restSec:"abc" };
+    await boot(seed); await startOrResume();
+    var td = saved().timerDefaults;
+    expect(td.workSec===3 && td.restSec===90, "repaired to "+JSON.stringify(td));
+    await click("startBtn", 300); await wait(3800);
+    expect($("timerCard").classList.contains("phase-rest"), "timer stuck: "+$("countdown").textContent);
   });
 
   test("Climber moves: a move plays on the default look, covers the sprite, then gives it back; other looks, outfits and reduced motion never play it", async function(){
