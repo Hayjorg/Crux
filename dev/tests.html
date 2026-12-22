@@ -572,6 +572,22 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!window.__cruxXss.length, "tampered backup ran code: "+window.__cruxXss.join(","));
   });
 
+  test("Import safety: a damaged session (no timer config, broken workout) can't break the screens", async function(){
+    var bad = oldFormatSave(), s1 = bad.sessions.find(function(s){ return s.id==="s1"; }), s2 = bad.sessions.find(function(s){ return s.id!=="s1"; });
+    delete s1.timerConfig;
+    s2.workout = { doc:{ title:"w", steps:[null, { id:"a", type:"rest", title:"r", duration:5 }] }, steps:{ a:null }, result:null };
+    var s3 = bad.sessions.filter(function(s){ return s.id!=="s1" && s.id!==s2.id; })[0]; if(s3) s3.workout = { steps:{ a:{ status:"done" } } };
+    await boot(TEMPLATE); await importText(JSON.stringify(bad));
+    var st = saved(), a1 = st.sessions.find(function(s){ return s.id==="s1"; }), b1 = st.sessions.find(function(s){ return s.id===s2.id; });
+    expect(typeof a1.timerConfig.workSec==="number" && typeof a1.timerConfig.restSec==="number", "timerConfig not repaired: "+JSON.stringify(a1.timerConfig));
+    expect(b1.workout && b1.workout.doc.steps.length===1 && b1.workout.result && typeof b1.workout.steps==="object" && !b1.workout.steps.a, "workout not repaired: "+JSON.stringify(b1.workout));
+    if(s3) expect(!st.sessions.find(function(s){ return s.id===s3.id; }).workout, "a workout with no steps list was kept");
+    await goHome(); await click(q('#historyList .session-card[data-id="s1"]'), 250);
+    expect(/s work/.test($("detailMeta").textContent), "session detail didn't open: "+$("detailMeta").textContent);
+    await goHome(); await click(q('#historyList .session-card[data-id="'+s2.id+'"]'), 250);
+    expect(/s work/.test($("detailMeta").textContent), "workout session detail didn't open");
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
