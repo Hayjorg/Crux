@@ -2,3 +2,5 @@
 site/
 .env
 .env.*
+__pycache__/
+dev/rig/parts-back/

@@ -429,6 +429,8 @@
   @keyframes climbHoldIn{from{opacity:0;}to{opacity:1;}}
   @media (prefers-reduced-motion:reduce){ .climb-holds img{animation:none;} }
   .character-wander.climbing img{touch-action:none;cursor:grab;}
+  .bend-canvas{position:absolute;left:0;top:0;z-index:1;pointer-events:none;}
+  .character-wander.bend-on .character-body{opacity:0;} /* the bending climber is drawn on .bend-canvas; the hidden sprite still takes the finger */
   .perch-ring{position:absolute;pointer-events:none;box-sizing:content-box;outline:2px dashed color-mix(in srgb, var(--accent) 65%, transparent);outline-offset:3px;border-radius:6px;}
   /* ---- Room Lab: temporary placement-testing squares, see ROOM_SURFACES in the script ----
      The surfaces themselves (climbing wall / back wall / floor) are intentionally invisible
@@ -8218,6 +8220,7 @@
     // The climber mascot: 640x960 runtime copies of the art-source masters (locked idle-01 and
     // frames edited from it; feet at row 839 of 960, centred on x 320).
     mascot: {
+      bend: asset("mascot/climber/bend/back.webp", ""), // the pieces of the bending climber (BEND CLIMBER)
       idle: [
         asset("mascot/climber/default/idle/idle-01.png", "6627d5bbf782794cdea21947f17e0ff5"),
         asset("mascot/climber/default/idle/idle-02.png", "8f208b3b8ad1dc6f615d42acbb3033ba"),
@@ -9993,6 +9996,7 @@
     if(arrangeMode || document.getElementById("view-home").hidden || !document.getElementById("characterScene").offsetWidth) return false;
     if(perchRun) perchFinishRun();
     var fromClimb = null;
+    if(homeClimb && homeClimb.b && bendLeave(homeClimb, id)) return true; // HOME CLIMB hook: the bending climber leaps to a two-hand hang
     if(homeClimb){ fromClimb = climbHandover(); climbEnd(); } // HOME CLIMB hook
     if(prefersReducedMotion){ return perchTo(id); }
     var env = selectedEnvironment(), t0 = perchFind(id, env.id);
@@ -10176,6 +10180,7 @@
     perchAbort();
     if(!armed) return;
     perchSwallowUntil = Date.now() + PERCH_SWALLOW_MS;
+    if(t && bendMountFor(t)) return; // HOME CLIMB hook: a hold on the climbing wall is climbed to
     if(t){ if(!(homeClimb && climbWallTarget(t) && climbGoTo(t))) perchTravel(t.id); } // HOME CLIMB hook: a hold on the wall he is climbing = climb there; anything else = jump there as before
     else if(onBoard && climbMount()) return; // HOME CLIMB hook
     else playHop(); // armed but released over nothing: still answer the press (a step, or down off the perch)
@@ -10919,6 +10924,7 @@
   }
   // The painted board as a polygon in scene px (same mapping as paintedRoomSVG), or null when this room has no board.
   function climbBoardPx(env, g){
+    if(env && !env.climbBoard && ROOM_ZONES[env.id]) return ROOM_ZONES[env.id].board[0].map(function(p){ return [p[0]/100*g.W, p[1]/100*g.H]; }); // the other rooms' climbing walls, as measured for the decorations
     if(!env || !env.climbBoard || !env.bg) return null;
     var k = ROOM_VB_W/1024, yoff = Math.min(0, Math.max(ROOM_VB_H - 1536*k, ROOM_FLOOR_Y - env.bg.floor*k));
     return env.climbBoard.map(function(p){ return [p[0]*k*g.W/ROOM_VB_W, (p[1]*k + yoff)*g.H/ROOM_VB_H]; });
@@ -11076,7 +11082,7 @@
     var c = homeClimb, g = c.g, k = g.boxW/1024, scl = sp.s/k, ox = sp.a[0]*k, oy = sp.a[1]*k;
     var wander = document.getElementById("characterWander"), img = document.getElementById("characterStage");
     wander.style.transformOrigin = ox+"px "+oy+"px";
-    wander.style.transform = "translate("+(sp.P[0]-g.left0-ox)+"px,"+(sp.P[1]-g.top0-oy)+"px) rotate("+sp.th+"deg) scale("+(sp.mir ? -scl : scl)+","+scl+")";
+    wander.style.transform = "translate("+(sp.P[0]-g.left0-ox)+"px,"+(sp.P[1]-g.top0-oy)+"px) rotate("+sp.th+"deg) scale("+(sp.mir ? -scl : scl)*(sp.thin==null ? 1 : sp.thin)+","+scl+")";
     var src = climbSrc(sp.key); if(img.getAttribute("src")!==src) img.src = src;
     c.cur = sp;
   }
@@ -11107,6 +11113,7 @@
     c.anims.slice().forEach(function(a){ a.cancel(); }); c.anims = [];
     if(c.restTimer){ clearTimeout(c.restTimer); c.restTimer = 0; climbTimerCount--; }
     if(c.fallStop) c.fallStop();
+    if(c.b) bendStop(c);
   }
 
   /* ---- holds ---- */
@@ -11187,6 +11194,7 @@
     climbDrift(c, c.idx, dir, dir>0 ? c.R.hold[c.idx] : c.R.hold[c.idx+dir]);
   }
   function climbPump(c){
+    if(c.b){ if(homeClimb===c && !c.b.act && !c.dragging) bendGo(c, Math.round(c.b.want)); return; }
     if(homeClimb!==c || c.busy || c.mode!=="wall") return;
     if(c.pend && climbRunPending(c)) return; // a tap that came during a move: planned from the stance he landed on
     var now = performance.now(), gap = prefersReducedMotion || c.quick ? 0 : CLIMB_STEP_GAP;
@@ -11227,7 +11235,7 @@
   }
   function climbEnd(x){ // back to the ordinary floor climber at scene-px x (default: where he is now), at once
     var c = homeClimb; if(!c) return;
-    climbClear(c); homeClimb = null; hangStill();
+    climbClear(c); homeClimb = null; hangStill(); if(c.b) bendShow(false);
     var host = document.getElementById("climbHolds"); if(host) host.remove();
     var wander = document.getElementById("characterWander"), scene = document.getElementById("characterScene"), img = document.getElementById("characterStage"), shadow = document.getElementById("characterShadow");
     if(x==null) x = c.cur ? climbScr(c.cur, [CLIMB_A[c.cur.key].bb.cx, CLIMB_A[c.cur.key].bb.cy])[0] : c.g.W/2 + wanderOffsetX;
@@ -11243,6 +11251,7 @@
   }
   function climbFall(){
     var c = homeClimb; if(!c || c.mode==="fall" || c.mode==="mount" || !c.cur) return false;
+    if(c.b) return bendFall(c);
     var cur = c.cur, bb0 = CLIMB_A[cur.key].bb, g = c.g;
     hangStill(); climbDisarmRest(c); c.mode = "fall"; c.busy = true; c.dragging = false; c.drag = null; c.landed = false;
     var from = climbScr(cur, [bb0.cx, bb0.cy]), maxX = Math.max(0, (g.W - 2*g.vis.x/100*g.W)/2 - g.boxW/2 - 6);
@@ -11271,6 +11280,7 @@
   }
   function climbFinishNow(){ // an interruption (hidden tab, relayout): the mount lands on stance A, a fall ends on the floor
     var c = homeClimb; if(!c) return;
+    if(c.b && c.mode!=="fall"){ climbClear(c); bendSeat(c, c.mode==="leap" ? c.desired : c.idx); bendStart(c); return; }
     if(c.mode==="fall"){ var x = c.cur ? climbScr(c.cur, [CLIMB_A[c.cur.key].bb.cx, CLIMB_A[c.cur.key].bb.cy])[0] : null; climbEnd(x==null ? null : x); return; }
     if(c.mode==="mount"){ climbClear(c); climbShowStance(c, 0); }
   }
@@ -11287,16 +11297,25 @@
   function climbMount(){
     if(homeClimb) return true;
     if(arrangeMode || document.getElementById("view-home").hidden || !document.getElementById("characterScene").offsetWidth) return false;
-    var env = selectedEnvironment(); if(!env.climbBoard || !climbArt()) return false;
+    var env = selectedEnvironment(); if(!climbBoardPx(env, climbGeo()) || !climbArt()) return false;
     if(perchRun) perchFinishRun();
     var hung = homePerch && homePerch.kind==="hang" && perchPose ? { dx:perchPose.dx, dy:perchPose.dy, s:perchPose.s || 1, frame:perchPose.frame } : null; // he hangs on a hold: he climbs onto the board from there
     if(homePerch) dismountHome();
     var g = climbGeo(), s = CLIMB_REL*g.W/375, c = { envId:env.id, g:g, s:s, R:climbBuildRoute(env, g, s), mid:climbMidOn(), mode:"mount", idx:0, desired:0, f:0, busy:true, dragging:false, lastStep:0, loadT0:0,
       timers:[], anims:[], restTimer:0, chalkFeet:[], cur:null, drag:null, samples:[], key:"", landed:false, fallStop:null };
     c.key = climbKey(c);
+    var bR = bendOn() && bendRoute(env, g); // the bending climber, when this look and this phone can have him
+    if(bR){ var sr = document.getElementById("characterScene").getBoundingClientRect(); c.R = bR; c.s = bR.k*0.625; c.b = { org:[sr.left, sr.top], s:0, v:0, want:0, max:2.3, t:0, raf:0, act:null, at:0, rest:null, idle:0, turn:0, grab:0, time:0, last:[0, 0], bag:[0, 0], lag:[0, 0], cloth:[0, 0], dust:[], P:null }; }
     homeClimb = c; climbDriftMax = 0;
     var x0 = climbFloorX(c), started = false, fallback = 0, sp0 = null;
-    climbPrepare(c); climbDrawHolds(c);
+    climbPrepare(c); if(c.b) bendDrawHolds(c); else climbDrawHolds(c);
+    if(c.b){
+      if(bendAim){ var aim = bendPlan(c, bendAim); if(aim!=null && aim<=2) c.idx = c.desired = aim; } // dropped on a low hold: straight onto it
+      if(hung){ var hp = [g.left0+g.boxW/2+hung.dx, g.top0+g.boxH/2+hung.dy], bd2 = 1e9; for(var hn=c.R.lo; !bendAim && hn<=c.R.hi; hn++){ var hq = bendRest(c.R, hn), hd = climbDist([hq.x, hq.y-90*c.R.k], hp); if(hd<bd2){ bd2 = hd; c.idx = c.desired = hn; } } }
+      if(prefersReducedMotion){ bendSeat(c, c.idx); return true; }
+      if(hung && hung.frame!=="hangTwo"){ c.b.s = c.b.want = c.idx; bendSeat(c, c.idx); bendStart(c); return true; }
+      bendMount(c, hung); return true;
+    }
     if(hung){ // Hold to hold: never down to the floor. He stays on his hold while the frames load, then climbs across to the nearest board hold
       sp0 = { key:hung.frame==="reachR" ? "RR" : "RL", a:[512, 768], P:[g.left0 + g.boxW/2 + hung.dx, g.top0 + g.boxH/2 + hung.dy], th:0, s:g.k*hung.s, mir:false };
       var hand = climbScr(sp0, CLIMB_A[sp0.key].hi), bd = 1e9;
@@ -11336,7 +11355,12 @@
   function climbRelayout(env){
     var c = homeClimb; if(!c) return;
     if(env.id!==c.envId || arrangeMode || !document.getElementById("characterScene").offsetWidth){ climbEnd(); return; }
-    var g = climbGeo(); if(climbKey({ g:g })===c.key) return;
+    var g = climbGeo(); if(climbKey({ g:g })===c.key && !c.b===!bendOn()) return;
+    if(c.b){ // a new size: the same height up the wall on a route built for it. Another look: down to the floor in it
+      var bR = bendOn() && bendRoute(env, g), at = bendPose(c.R, c.idx).y/c.g.floorY; if(!bR || c.mode==="fall"){ climbEnd(); return; }
+      climbClear(c); var sr = document.getElementById("characterScene").getBoundingClientRect(); c.b.org = [sr.left, sr.top]; c.g = g; c.R = bR; c.s = bR.k*0.625; c.key = climbKey(c); c.pend = c.goal = null; c.drag = null; c.dragging = false; c.b.dust = [];
+      document.getElementById("characterWander").style.height = g.boxH+"px"; bendDrawHolds(c); for(var bi = bR.lo, bn = bR.lo; bi<=bR.hi; bi++) if(Math.abs(bendPose(bR, bi).y/g.floorY-at) < Math.abs(bendPose(bR, bn).y/g.floorY-at)) bn = bi; bendSeat(c, bn); bendStart(c); return;
+    }
     if(c.busy){
       if(c.mode==="wall" || c.mode==="chalk"){ climbClear(c); c.busy = false; c.f = 0; c.desired = c.idx; c.loadT0 = 0; } // a step or spring-back in flight runs against the old route: drop it, stay on the hold he is on
       else { climbFinishNow(); c = homeClimb; if(!c) return; }
@@ -11356,7 +11380,8 @@
     return 0;
   }
   function climbDown(e){ // true when a climb drag started
-    var c = homeClimb; if(!c || (c.busy && c.mode!=="wall")) return false; // a press during a move (about 0.1 s) counts: the move lands, and the press goes on from the hold it lands on (c.to)
+    var c = homeClimb; if(c && c.b) return bendDown(c, e);
+    if(!c || (c.busy && c.mode!=="wall")) return false; // a press during a move (about 0.1 s) counts: the move lands, and the press goes on from the hold it lands on (c.to)
     if(c.drag){ // a drag whose pointerup never came (lost capture, backgrounded) is replaced; a live one (same pointer, still captured) is kept
       var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){}
       if(c.drag.id===e.pointerId && cap) return false;
@@ -11536,6 +11561,7 @@
   }
   function climbGoTo(t){
     var c = homeClimb; if(!c || c.mode==="fall") return false;
+    if(c.b) return bendGoTo(c, t);
     if(c.mode==="mount" || (c.busy && (c.mode==="wall" || c.mode==="chalk"))){ // waits for the mount / the move in flight to land: it is planned from the stance he is on then
       c.pend = t.id; c.goal = { id:t.id, idx:null }; c.drag = null; c.dragging = false; return true;
     }
@@ -11565,6 +11591,7 @@
   }
   function climbResume(){ // a pick-up that came to nothing: back on the hold, resting again
     var c = homeClimb; if(!c || c.busy || c.mode!=="wall" || c.dragging) return;
+    if(c.b){ bendGo(c, c.idx); return; }
     c.desired = c.idx; c.f = 0; climbPump(c);
   }
   function climbTap(px, py){ // a tap at scene px: the nearest wall hold (or hang target to jump to) within reach of the finger
@@ -11584,6 +11611,7 @@
     var xy = climbXY(e), d = c.drag; c.samples.push({ t:e.timeStamp, y:xy[1] }); if(c.samples.length>12) c.samples.shift();
     if(Math.hypot(xy[0]-d.x0, xy[1]-d.y0)>6) d.moved = true;
     if(climbInside(c.R.poly, xy) < -40 || climbVelY(c)>1.2){ c.drag = null; c.dragging = false; climbSwallowNext = true; climbFall(); return; } // 40 px off the board, or a fast fling down
+    if(c.b){ bendMove(c, xy); return; }
     var raw = (d.y0-xy[1])/CLIMB_RISE, n = raw<0 ? Math.ceil(raw) : Math.floor(raw), f = raw-n; // sideways is ignored: only y is read
     var want = climbClamp(d.idx0+n, 0, c.R.n-1); if(want!==d.idx0+n) f = 0;
     c.desired = want; c.f = f; c.quick = true; climbPump(c);
@@ -11592,6 +11620,7 @@
     if(climbSwallowNext){ climbSwallowNext = false; perchSwallowUntil = Date.now() + PERCH_SWALLOW_MS; } // the release after a fall: the click that follows is not a tap
     var c = homeClimb; if(!c || !c.drag || e.pointerId!==c.drag.id) return;
     c.drag = null; c.dragging = false; perchSwallowUntil = Date.now() + PERCH_SWALLOW_MS; // the click after a drag is not a tap
+    if(c.b){ bendUp(c); return; }
     if(!c.busy) climbPump(c);
   }
   (function climbWire(){
@@ -11617,8 +11646,507 @@
     document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden" && homeClimb){ homeClimb.drag = null; homeClimb.dragging = false; climbFinishNow(); } });
     window.addEventListener("blur", function(){ var c = homeClimb; if(c && c.drag){ c.drag = null; c.dragging = false; if(!c.busy) climbPump(c); } });
   })();
+  /* ==== BEND CLIMBER (the climber on the wall, seen from behind, as one painting that bends) ===========
+     The no-backpack two-hand hang is cut into a head, a body, a chalk bag, hands, shoes, sleeves, shorts legs and four limbs (dev/rig/cut_back.py -> assets/mascot/climber/bend/back.webp).
+     Every display frame a pose is worked out and the pieces are bent to it with WebGL2, so there is no drawing to switch to: a move can be dragged, stopped or turned back anywhere.
+     Used by HOME CLIMB for the Default and No backpack looks with no outfit, in every room with a climbing wall (climbBoardPx). Any other look, a phone without WebGL2 or a missing picture keeps the older drawn frames.
+     A pose P: x, y = hips in scene px, k = scene px per painting px, hand / foot = [x, y, free 0..1] in scene px (left, right), and small body numbers in painting px and degrees.
+     In memory only. Remove: this block, the `bend` picture in IMG.mascot, the `.bend-*` CSS, the `if(c.b)` / `bendOn()` lines in HOME CLIMB and perchTravel, and the "Bending climber:" tests. */
+  var BEND_CUT = { armL:[72,325,0,0,60,228], armR:[6,325,0,0,60,228], bag:[6,559,361,511,82,108], body:[6,6,222,317,196,313], handL:[409,559,438,30,92,88], handR:[310,559,437,30,93,88], head:[404,6,164,116,312,251], heelL:[367,325,327,765,88,147], heelR:[270,325,327,765,91,147], legL:[204,325,0,0,60,217], legR:[138,325,0,0,60,217], pack:[208,6,206,336,190,281], shoeL:[582,325,451,514,115,122], shoeR:[461,325,451,514,115,122], shortL:[202,559,318,580,102,90], shortR:[94,559,318,580,102,90], sleeveL:[573,559,0,0,60,64], sleeveR:[507,559,0,0,60,64] };   // piece: [x, y on the sheet, x, y on the painting, w, h]
+  var BEND_HALF = {"arm":[23.04,23.49,24.89,26.46,27.8,28.83,29.63,29.5,28.92,28.18,27.26,26.44,25.75,25.36,25.16,25.02,25.0,25.0,25.0,25.0,25.0,25.0,25.0,25.0],"leg":[30.0,30.24,30.48,30.72,30.96,31.2,31.45,31.69,31.93,32.17,30.74,29.77,29.38,30.17,32.39,33.73,33.96,32.85,30.62,27.9,25.84,24.71,24.5,24.5]}; // half-widths along a limb
+  var BEND_K = 0.150, BEND_RISE = 84, BEND_REST_MS = 2600;  // px per painting px on a 375 px wide scene; painting px the body rises per move
+  var BEND_LIGHT = { // per room, read off its painting: the way to the light, its colour and strength, the room's own tint, how dark the shadow on the wall is
+    garage:  { dir:[0.75,-0.66], key:[1,0.86,0.62], pow:0.42, amb:[0.97,0.93,0.88], shadow:0.44 },
+    homewall:{ dir:[0.85,-0.52], key:[1,0.82,0.52], pow:0.46, amb:[0.98,0.92,0.85], shadow:0.42 },
+    local:   { dir:[0.92,-0.38], key:[1,0.90,0.70], pow:0.40, amb:[0.90,0.93,0.98], shadow:0.46 },
+    club:    { dir:[0.90,-0.42], key:[1,0.66,0.32], pow:0.55, amb:[0.80,0.70,0.60], shadow:0.55 },
+    dream:   { dir:[0.70,-0.71], key:[1,0.94,0.78], pow:0.40, amb:[1.00,0.98,0.95], shadow:0.32 }
+  };
+  var bendKit = null, bendBad = false, bendWaiting = null, bendUse = !window.__cruxTest; // the older frames keep their own tests; "Bending climber:" turns this on
+  function bendLook(){ var v = climberVariantId(); return (v==="default" || v==="nopack") && !climbOutfitted(); }
+  function bendOn(){ return bendUse && !bendBad && !!bendKit && bendLook(); }
+  function bendLoad(cb){ // the sheet and the WebGL parts, once
+    if(bendBad || bendKit || !bendUse || !IMG.mascot.bend){ if(cb) cb(); return; }
+    if(bendWaiting){ if(cb) bendWaiting.push(cb); return; }
+    bendWaiting = cb ? [cb] : [];
+    function done(){ var w = bendWaiting; bendWaiting = null; w.forEach(function(f){ f(); }); }
+    var im = new Image();
+    im.onload = function(){
+      try{ var cv = document.createElement("canvas"); cv.id = "bendCanvas"; cv.className = "bend-canvas"; cv.setAttribute("aria-hidden", "true"); bendKit = bendPainter(cv, im); cv.addEventListener("webglcontextlost", function(){ bendKit = null; bendBad = true; if(homeClimb && homeClimb.b) climbEnd(); }); }
+      catch(e){ bendBad = true; bendKit = null; }
+      done();
+    };
+    im.onerror = function(){ bendBad = true; done(); };
+    im.src = IMG.mascot.bend;
+  }
+
+  /* ---- small maths ---- */
+  function bMix(a, b, t){ return a + (b-a)*t; }
+  function bSs(a, b, v){ v = climbClamp((v-a)/(b-a), 0, 1); return v*v*(3-2*v); }
+  function bRot(x, y, cx, cy, a){ var c = Math.cos(a), s = Math.sin(a); x -= cx; y -= cy; return [cx + x*c - y*s, cy + x*s + y*c]; }
+  function bTrack(keys){ // a smooth curve through [[t, value], ...]: no corners, never overshoots a key
+    var n = keys.length, d = [], m = [], i;
+    for(i=0;i<n-1;i++) d.push((keys[i+1][1]-keys[i][1])/(keys[i+1][0]-keys[i][0]));
+    for(i=0;i<n;i++){
+      if(i===0 || i===n-1 || d[i-1]*d[i]<=0) m.push(0);
+      else { var h0 = keys[i][0]-keys[i-1][0], h1 = keys[i+1][0]-keys[i][0], w1 = 2*h1+h0, w2 = h1+2*h0; m.push((w1+w2)/(w1/d[i-1]+w2/d[i])); }
+    }
+    return function(t){
+      if(t<=keys[0][0]) return keys[0][1];
+      if(t>=keys[n-1][0]) return keys[n-1][1];
+      var k = 0; while(t>keys[k+1][0]) k++;
+      var h = keys[k+1][0]-keys[k][0], u = (t-keys[k][0])/h, u2 = u*u, u3 = u2*u;
+      return (2*u3-3*u2+1)*keys[k][1] + (u3-2*u2+u)*h*m[k] + (3*u2-2*u3)*keys[k+1][1] + (u3-u2)*h*m[k+1];
+    };
+  }
+  // A limb as one ribbon with its joint rounded off. Inside a bend it is never wider than the bend is round, so skin can't fold over itself; the outside fans out in one piece, so it can't split.
+  function bendRibbon(a, j, b, half, cut, joint){
+    var la = Math.hypot(j[0]-a[0], j[1]-a[1]) || 1e-6, lb = Math.hypot(b[0]-j[0], b[1]-j[1]) || 1e-6, ca = Math.min(cut, la*0.62), cb = Math.min(cut, lb*0.62), PI = Math.PI;
+    var p0 = [j[0]+(a[0]-j[0])*ca/la, j[1]+(a[1]-j[1])*ca/la], p2 = [j[0]+(b[0]-j[0])*cb/lb, j[1]+(b[1]-j[1])*cb/lb], pts = [], N = 8, K = 20, i, u;
+    for(i=0;i<N;i++) pts.push([bMix(a[0], p0[0], i/N), bMix(a[1], p0[1], i/N), 0]);
+    for(i=0;i<=K;i++){ u = i/K; pts.push([(1-u)*(1-u)*p0[0]+2*u*(1-u)*j[0]+u*u*p2[0], (1-u)*(1-u)*p0[1]+2*u*(1-u)*j[1]+u*u*p2[1], Math.sin(PI*u)]); }
+    for(i=1;i<=N;i++) pts.push([bMix(p2[0], b[0], i/N), bMix(p2[1], b[1], i/N), 0]);
+    var n = pts.length, len = 0, out = { l:[], r:[], v:[], mid:[] }, lastA = 0, cum = [0];
+    for(i=1;i<n;i++){ len += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); cum.push(len); }
+    var turn = Math.atan2((j[0]-a[0])*(b[1]-j[1])-(j[1]-a[1])*(b[0]-j[0]), (j[0]-a[0])*(b[0]-j[0])+(j[1]-a[1])*(b[1]-j[1]));
+    for(i=0;i<n;i++){
+      var p = pts[Math.max(0, i-1)], q = pts[Math.min(n-1, i+1)], seg = Math.hypot(q[0]-p[0], q[1]-p[1]) || 1e-6, tx = (q[0]-p[0])/seg, ty = (q[1]-p[1])/seg;
+      var cu = pts[i], v1x = cu[0]-p[0], v1y = cu[1]-p[1], v2x = q[0]-cu[0], v2y = q[1]-cu[1], cr = Math.atan2(v1x*v2y-v1y*v2x, v1x*v2x+v1y*v2y);
+      var R = Math.abs(cr)>1e-4 && i>0 && i<n-1 ? (seg/2)/Math.abs(cr) : 1e6, h = half(cum[i]/len), hin = Math.min(h, R*0.94), hout = h + (joint||0)*pts[i][2]*Math.min(1, Math.abs(turn)/1.6);
+      var hl = turn>0 ? hout : hin, hr = turn>0 ? hin : hout, ang = Math.atan2(ty, tx), da = i ? Math.atan2(Math.sin(ang-lastA), Math.cos(ang-lastA)) : 0, fan = Math.max(1, Math.ceil(Math.abs(da)/0.14));
+      for(var f=1;f<=fan;f++){ // a tight fold gets a fan of extra steps, so its outside stays a round cap
+        var an = ang - da*(1-f/fan), c = Math.cos(an), s = Math.sin(an);
+        out.l.push([cu[0]+s*hl, cu[1]-c*hl]); out.r.push([cu[0]-s*hr, cu[1]+c*hr]); out.v.push(cum[i]/len); out.mid.push(cu);
+      }
+      lastA = ang;
+    }
+    var sum = 0, at = [0]; n = out.l.length; // the paint follows the skin on show, so it isn't smeared round a bend
+    for(i=1;i<n;i++){ sum += (Math.hypot(out.l[i][0]-out.l[i-1][0], out.l[i][1]-out.l[i-1][1]) + Math.hypot(out.r[i][0]-out.r[i-1][0], out.r[i][1]-out.r[i-1][1]))/2; at.push(sum); }
+    out.uv = at.map(function(s2){ return s2/(sum||1); }); return out;
+  }
+
+  /* ---- drawing: bendPainter(canvas, sheet).draw(P, opt) ---- */
+  function bendPainter(canvas, sheet){
+    var gl = canvas.getContext("webgl2", { alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:!!window.__cruxTest });
+    if(!gl) throw new Error("no WebGL2");
+    var PI = Math.PI, D = PI/180, CX = 320;
+    function program(vs, fs){
+      var pr = gl.createProgram();
+      [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function(a){ var s = gl.createShader(a[0]); gl.shaderSource(s, "#version 300 es\nprecision highp float;\n"+a[1]); gl.compileShader(s); if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(pr, s); });
+      ["p", "uv", "sh"].forEach(function(n, i){ gl.bindAttribLocation(pr, i, n); }); gl.linkProgram(pr);
+      var U = {}, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); for(var i=0;i<n;i++){ var nm = gl.getActiveUniform(pr, i).name; U[nm] = gl.getUniformLocation(pr, nm); }
+      return { pr:pr, U:U };
+    }
+    var VS = "in vec2 p; in vec2 uv; in float sh; uniform vec4 view; uniform vec2 thin; out vec2 t; out float s; void main(){ t=uv; s=sh; vec2 q=p; q.x=thin.x+(q.x-thin.x)*thin.y; gl_Position=vec4((q.x-view.x)/view.z*2.0-1.0, 1.0-(q.y-view.y)/view.w*2.0, 0.0, 1.0); }";
+    // The light: `sil` is his outline, small and soft. Looking from a pixel towards the light and finding no climber there means this edge faces the light; none the other way means it faces away.
+    var main = program(VS, "in vec2 t; in float s; uniform sampler2D tex, sil; uniform vec2 res, to; uniform vec4 key; uniform vec3 amb; uniform int mode; uniform vec4 ink; out vec4 o;\n"+
+      "float at(vec2 f){ return texture(sil,f).a; }\n"+
+      "void main(){ if(mode==2){ float r=length(t-0.5)*2.0; float a=ink.a*(1.0-smoothstep(0.1,1.0,r)); o=vec4(ink.rgb*a,a); return; }\n"+
+      " vec4 c=texture(tex,t,-0.6); if(mode==1){ o=vec4(0.0,0.0,0.0,c.a); return; }\n"+
+      " vec2 f=gl_FragCoord.xy/res; float lit=1.0-(at(f+to)+at(f+to*0.5))*0.5, dim=1.0-(at(f-to)+at(f-to*0.55))*0.5;\n"+
+      " vec3 k=c.rgb*s*amb*(1.0-0.42*dim*(1.0-lit)); k+=(c.rgb*0.85+c.a*0.07)*key.rgb*key.a*lit; o=vec4(min(k,vec3(c.a)),c.a); }");
+    var cast = program("in vec2 p; out vec2 f; void main(){ f=p*0.5+0.5; gl_Position=vec4(p,0.0,1.0); }",
+      "in vec2 f; uniform sampler2D sil; uniform vec2 off, rad; uniform float a; out vec4 o; void main(){ float s=0.0, w=0.0; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 d=vec2(float(x),float(y))*0.5; float g=exp(-dot(d,d)*1.5); s+=g*texture(sil,f+off+d*rad).a; w+=g; } s=s/w*a; o=vec4(vec3(0.075,0.05,0.03)*s,s); }");
+    var vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    [[2, 0], [2, 8], [1, 16]].forEach(function(a, i){ gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, a[0], gl.FLOAT, false, 20, a[1]); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    var tex = {}, grid = {}, tmp = document.createElement("canvas"), tc = tmp.getContext("2d");
+    Object.keys(BEND_CUT).forEach(function(n){
+      var c = BEND_CUT[n], w = tmp.width = c[4], h = tmp.height = c[5]; tc.drawImage(sheet, c[0], c[1], w, h, 0, 0, w, h);
+      gl.bindTexture(gl.TEXTURE_2D, tex[n] = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tmp); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var nx = Math.ceil(w/11), ny = Math.ceil(h/11), ix = [];
+      for(var j=0;j<ny;j++) for(var i=0;i<nx;i++){ var a = j*(nx+1)+i; ix.push(a, a+1, a+nx+1, a+1, a+nx+2, a+nx+1); }
+      grid[n] = { nx:nx, ny:ny, ix:new Uint16Array(ix), v:new Float32Array((nx+1)*(ny+1)*5) };
+    });
+    var fb = gl.createFramebuffer(), silT = gl.createTexture(), silW = 0, silH = 0, quad = new Float32Array([-1,-1,0,0,1, 1,-1,0,0,1, -1,1,0,0,1, 1,1,0,0,1]), quadIx = new Uint16Array([0,1,2,1,3,2]);
+    var list = []; // this frame's pieces, back to front: drawn once small as an outline, then once for real
+    function part(name, fn){
+      var g = grid[name], b = BEND_CUT[name], k = 0;
+      for(var j=0;j<=g.ny;j++) for(var i=0;i<=g.nx;i++){ var u = i/g.nx, v = j/g.ny, q = fn(b[2]+u*b[4], b[3]+v*b[5]); g.v[k++] = q[0]; g.v[k++] = q[1]; g.v[k++] = u; g.v[k++] = v; g.v[k++] = q[2]==null ? 1 : q[2]; }
+      list.push([name, g.v, g.ix]);
+    }
+    function limb(name, r, v0, v1, shade){
+      var n = r.v.length, v = new Float32Array(n*15), ix = [], k = 0;
+      for(var i=0;i<n;i++){
+        var row = [r.l[i], r.mid[i], r.r[i]], vv = bMix(v0, v1, r.uv[i]), s = shade(r.v[i]);
+        for(var c=0;c<3;c++){ v[k++] = row[c][0]; v[k++] = row[c][1]; v[k++] = 1-c/2; v[k++] = vv; v[k++] = s; }
+        if(i) for(c=0;c<2;c++){ var a = (i-1)*3+c; ix.push(a, a+1, a+3, a+1, a+4, a+3); }
+      }
+      list.push([name, v, new Uint16Array(ix)]);
+    }
+    function put(v, ix){ gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.DYNAMIC_DRAW); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); }
+    function half(name){ var p = BEND_HALF[name], n = p.length-1; return function(v){ if(name==="arm") v = 1-v; v = climbClamp(v, 0, 1)*n; var i = Math.min(n-1, Math.floor(v)); return bMix(p[i], p[i+1], v-i); }; }
+    var halfArm = half("arm"), halfLeg = half("leg"), stretch = 1;
+    function joint(a, b, A, B, side, flat, w, ny0){ // elbow or knee between a and b; w: how much it is simply sent outwards instead of worked out
+      var dx = b[0]-a[0], dy = b[1]-a[1], d = Math.hypot(dx, dy) || 1e-6, st = d>(A+B)*0.995 ? d/((A+B)*0.995) : 1; A *= st; B *= st; stretch = Math.max(stretch, st);
+      var along = climbClamp((A*A+d*d-B*B)/(2*d), -A, A), off = Math.sqrt(Math.max(0, A*A-along*along))*flat, nx = -dy/d*side, ny = dx/d*side;
+      if(w>0){ nx = bMix(nx, Math.abs(side)*side, w); ny = bMix(ny, ny0, w); var n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n; }
+      return [a[0]+dx/d*along+nx*off, a[1]+dy/d*along+ny*off];
+    }
+    function pieces(P, pack){
+      var hx = P.x/P.k-CX, hy = P.y/P.k-592, lift = [0, 0], T = (P.tilt||0)*D, S = [424, 392], HIP = [360, 592], BALL = [535, 590], ANK = [483, 556]; list.length = 0; stretch = 1;
+      function body(x, y){
+        var w = bSs(600, 400, y), chest = bSs(600, 520, y)*bSs(350, 420, y);
+        x = CX + (x-CX)*(1+P.breath*0.018*chest); y -= P.breath*2.6*w + lift[0]*bSs(330, 240, x)*bSs(500, 400, y) + lift[1]*bSs(310, 400, x)*bSs(500, 400, y);
+        var ln = P.lean*bSs(600, 385, y), q = bRot(x, y, CX, 585, P.hips*D*(1-w)); q = bRot(q[0], q[1], CX, 400, P.roll*D*w); q = bRot(q[0]+ln, q[1], CX, 592, T); return [q[0]+hx, q[1]+hy];
+      }
+      var arms = [], legs = [], sides = [-1, 1];
+      for(var it=0; it<5; it++) sides.forEach(function(sd, i){ // arms and legs have one length: when a hold is a little too far, the body gives way towards it
+        [[P.hand[i], S, 330, 0.8], [P.foot[i], HIP, 205, 0.6]].forEach(function(q, leg){
+          var on = leg ? 1-bSs(0, 0.6, q[0][2]||0) : 1-Math.min(1, (q[0][2]||0)*5), max = q[2]+(leg ? 0 : 45*(P.heel||0)); if(on<=0) return; var j = body(CX+sd*(q[1][0]-CX), q[1][1]-(leg ? 0 : lift[i])), dx = q[0][0]/P.k-(leg ? sd*46 : 0)-j[0], dy = q[0][1]/P.k-(leg ? 46 : 0)-j[1], d = Math.hypot(dx, dy) || 1, o = d-max+8; if(o<=0) return;
+          o = (o<16 ? o*o/32 : o-8)*q[3]*on; hx += dx/d*o; hy += dy/d*o;
+        });
+      });
+      sides.forEach(function(sd, i){
+        var hd = P.hand[i], h = [hd[0]/P.k, hd[1]/P.k], fr = hd[2]||0, s0 = body(CX+sd*(S[0]-CX), S[1]); lift[i] = -12+17*bSs(40, 290, s0[1]-h[1])+24*(P.heel||0); // a low hand lets the shoulder drop
+        var sh = body(CX+sd*(S[0]-CX), S[1]), dx = h[0]-sh[0], dy = h[1]-sh[1], d = Math.hypot(dx, dy), far = d>316 ? 316+16*(1-Math.exp((316-d)/16)) : d; far = bMix(d, far, Math.min(1, fr*5)); h = [sh[0]+dx*far/(d||1), sh[1]+dy*far/(d||1)]; // a free hand goes as far as the arm does
+        var ang = Math.atan2(sd*(h[0]-sh[0]), sh[1]-h[1]); if(ang<-PI/2) ang += 2*PI; var low = bSs(1.0, 2.4, ang); if(low) sh = body(CX+sd*bMix(S[0]-CX, 78, low), bMix(S[1], 386, low)); var tilt = sd*(ang*bMix(0.55, 1, low) + fr*0.10*(1-low)) + (P.wrist ? P.wrist[i]*D : 0);
+        var wr = bRot(h[0], h[1]+50, h[0], h[1], tilt), el = joint(sh, wr, 146, 142, sd, bMix(0.80, 0.62, low)*(1-0.45*(P.heel||0)), low, 0.30); arms.push({ sh:sh, h:h, wr:wr, el:el, tilt:tilt, low:low });
+        var ft0 = P.foot[i], f = [ft0[0]/P.k, ft0[1]/P.k], ff = ft0[2]||0, hp = body(CX+sd*(HIP[0]-CX), HIP[1]), ft = sd*D*bMix(bMix(4, 20, bSs(130, 230, f[1]-hp[1])), 40, ff) + (P.toe ? P.toe[i]*D : 0), he = P.heel||0; ft *= 1-he; // heel: he hangs, so the foot is held at the ankle and its sole shows
+        var ax = f[0]+sd*(ANK[0]-BALL[0])*(1-he), an = bRot(ax, f[1]+(ANK[1]-BALL[1])*(1-he), f[0], f[1], ft), lx = an[0]-hp[0], ly = an[1]-hp[1], l = Math.hypot(lx, ly) || 1, lim = l>186 ? 186+17*(1-Math.exp((186-l)/17)) : l, g = bMix(1, lim/l, ff*(1-he)); // a leg off the wall trails, it never stretches
+        an = [hp[0]+lx*g, hp[1]+ly*g]; legs.push({ hp:hp, an:an, kn:joint(hp, an, 104, 103, sd, 0.94*(1-0.85*he), bSs(160, 50, Math.hypot(an[0]-hp[0], an[1]-hp[1])), -0.12), ft:ft });
+      });
+      sides.forEach(function(sd, i){
+        var n = i ? "R" : "L", a = arms[i], b = BEND_CUT["sleeve"+n]; function X(x){ return sd>0 ? x : 640-x; }
+        limb("arm"+n, bendRibbon(a.sh, a.el, a.wr, halfArm, 30, 3), 1, 0, function(v){ return 0.70+0.30*bSs(0.17, 0.42, v); }); // the sleeve's shade on the arm
+        part("hand"+n, function(x, y){ var q = bRot(X(x), y, X(482), 50, a.tilt); return [q[0]+a.h[0]-X(482), q[1]+a.h[1]-50]; });
+        var an = Math.atan2(a.el[1]-a.sh[1], a.el[0]-a.sh[0]), dx = Math.cos(an), dy = Math.sin(an);
+        part("sleeve"+n, function(x, y){ var u = ((x-b[2])/b[4]*2-1)*sd, v = (y-b[3])/b[5], al = bMix(bMix(-30, -17, a.low), 57, v)+4*(1-u*u)*v, w = u*bMix(bMix(39, 33, a.low), 30.5, bSs(0.1, 0.9, v))*Math.sqrt(1-Math.pow(1-climbClamp(v*1.9+0.1, 0, 1), 2)); return [a.sh[0]+dx*al-dy*w, a.sh[1]+dy*al+dx*w]; });
+      });
+      sides.forEach(function(sd, i){
+        var n = i ? "R" : "L", g = legs[i], sl = Math.hypot(g.an[0]-g.kn[0], g.an[1]-g.kn[1]) || 1; function X(x){ return sd>0 ? x : 640-x; }
+        limb("leg"+n, bendRibbon(g.hp, g.kn, [g.an[0]+(g.an[0]-g.kn[0])/sl*13, g.an[1]+(g.an[1]-g.kn[1])/sl*13], halfLeg, 34, 5), 0, 1, function(v){ return (0.62+0.38*bSs(0.30, 0.55, v))*(1-0.16*bSs(0.86, 1, v)); }); // the shorts' shade on the thigh, the shoe's on the ankle
+        if((P.heel||0)>0.5){ var fall = Math.atan2(g.kn[0]-g.an[0], g.an[1]-g.kn[1])*0.8; part("heel"+n, function(x, y){ var q = bRot(X(x), y, X(368), 790, fall); return [q[0]+g.an[0]-X(368), q[1]+g.an[1]-790]; }); }
+        else part("shoe"+n, function(x, y){ var q = bRot(X(x), y, X(ANK[0]), ANK[1], g.ft); return [q[0]+g.an[0]-X(ANK[0]), q[1]+g.an[1]-ANK[1]]; });
+        var turn = Math.atan2(g.kn[1]-g.hp[1], g.kn[0]-g.hp[0])-PI/2; if(turn < -PI) turn += 2*PI; var open = climbClamp(Math.abs(turn)/1.6, 0, 1), sway = (P.cloth||0)*D;
+        part("short"+n, function(x, y){ var px = X(x)-X(HIP[0]), py = y-HIP[1], k = bSs(-10, 34, py), hem = bSs(20, 80, py), q = bRot(px*bMix(1, 0.86, open*k)*(1+0.05*hem), py*(1-0.10*open), 0, 0, turn*bMix(0.55, 1, k)*(1-0.10*hem)+sway*hem); return [q[0]+g.hp[0], q[1]+g.hp[1]]; });
+      });
+      part("body", function(x, y){ var q = body(x, y); q.push(1-0.30*bSs(405, 350, y)*bSs(180, 60, Math.abs(x-CX))); return q; }); // the head's shade on the shoulders
+      if(pack) part("pack", function(x, y){ var q = body(x, y), s = (P.bag||0)*0.10*D*bSs(400, 600, y); return s ? bRot(q[0], q[1], hx+CX, hy+400, s) : q; });
+      var pin = body(402, 540);
+      part("bag", function(x, y){ var q = bRot(x, y, 402, 524, ((P.bag||0)+P.hips*0.6)*D); return [q[0]+pin[0]-402, q[1]+pin[1]-540]; });
+      var hr = (P.roll*0.35+P.headRoll)*D + T*0.45, hc = body(CX, 372);
+      part("head", function(x, y){
+        var u = (x-CX)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); x += P.yaw*30*dome; y += P.nod*20*dome;
+        var q = bRot(x, y, CX, 372, hr); return [q[0]+hc[0]-CX, q[1]+hc[1]-372-(P.lag||0)*0.5-5];
+      });
+      return { hands:[arms[0].h, arms[1].h] };
+    }
+    // opt: box = [x, y, w, h] of the canvas in scene px, light, on (0..1, how much of the room's light), lift (0..1, how far he is off the wall), pack, dust = [[x, y, r, a], ...] in scene px
+    function draw(P, opt){
+      var W = canvas.width, H = canvas.height, k = P.k, b = opt.box, L = opt.light, on = opt.on, info = pieces(P, opt.pack), view = [b[0]/k, b[1]/k, b[2]/k, b[3]/k], sw = Math.ceil(W/4), sh = Math.ceil(H/4), U = main.U;
+      gl.useProgram(main.pr); gl.uniform4fv(U.view, view); gl.uniform2f(U.thin, P.x/k, P.thin==null ? 1 : P.thin); gl.uniform1i(U.tex, 0); gl.uniform1i(U.sil, 1);
+      if(sw!==silW || sh!==silH){
+        silW = sw; silH = sh; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, silT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q){ gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silT, 0);
+      }
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1i(U.mode, 1);
+      list.forEach(function(q){ gl.bindTexture(gl.TEXTURE_2D, tex[q[0]]); put(q[1], q[2]); });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, silT); gl.activeTexture(gl.TEXTURE0);
+      if(L && opt.lift<1){ // the shadow he throws on the wall, away from the light: close under him, further and softer when he is off it
+        var far = 15+70*opt.lift, soft = 13+34*opt.lift; gl.useProgram(cast.pr); gl.uniform1i(cast.U.sil, 1);
+        gl.uniform2f(cast.U.off, L.dir[0]*far/view[2], -L.dir[1]*far/view[3]); gl.uniform2f(cast.U.rad, soft/view[2], soft/view[3]); gl.uniform1f(cast.U.a, L.shadow*on*(1-opt.lift)); put(quad, quadIx);
+      }
+      gl.useProgram(main.pr); gl.uniform1i(U.mode, 0); gl.uniform2f(U.res, W, H);
+      gl.uniform2f(U.to, L.dir[0]*15/view[2], -L.dir[1]*15/view[3]); gl.uniform4f(U.key, L.key[0], L.key[1], L.key[2], L.pow*on); gl.uniform3f(U.amb, bMix(1, L.amb[0], on), bMix(1, L.amb[1], on), bMix(1, L.amb[2], on));
+      list.forEach(function(q){ gl.bindTexture(gl.TEXTURE_2D, tex[q[0]]); put(q[1], q[2]); });
+      if(opt.dust && opt.dust.length){
+        gl.uniform1i(U.mode, 2); gl.uniform2f(U.thin, 0, 1);
+        opt.dust.forEach(function(d){ var x = d[0]/k, y = d[1]/k, r = d[2]/k; gl.uniform4f(U.ink, 1, 0.98, 0.94, d[3]); put(new Float32Array([x-r,y-r,0,0,1, x+r,y-r,1,0,1, x-r,y+r,0,1,1, x+r,y+r,1,1,1]), new Uint16Array([0,1,2,1,3,2])); });
+      }
+      info.stretch = stretch; return info;
+    }
+    return { canvas:canvas, draw:draw };
+  }
+
+  /* ---- the route ----
+     C[n] is a ladder up the wall, one rung per move. H[n] / F[n] are the hand and foot hold that belong to rung n: left hand on even rungs, right foot on even rungs.
+     Standing still at stance n he has his hands on H[n] and H[n+1] and his feet on F[n+1] and F[n+2]; the move to n+1 takes the lower hand from H[n] to H[n+2], then a foot from F[n+1] to F[n+3]. */
+  function bendHash(n){ var x = Math.sin(n*127.1+31.7)*43758.5453; return x-Math.floor(x); }
+  function bendStyle(n){ var q = ((n%6)+6)%6; return q===2 ? "flag" : q===4 ? "high" : ""; } // what the move that leaves stance n looks like
+  function bendRoute(env, g){
+    var k = BEND_K*g.W/375, poly = climbBoardPx(env, g), L = climbLimits(g); if(!poly) return null;
+    var bot = Math.min(g.floorY, Math.max.apply(null, poly.map(function(p){ return p[1]; }))), R = { k:k, poly:poly, L:L, bot:bot, floorY:g.floorY, C:{}, H:{}, F:{}, real:{}, lo:0, hi:0, hold:[] };
+    var y0 = bot - (22+250)*k, sp0; for(var lift=0; lift<45 && (!(sp0 = bendSpan(R, y0)) || sp0.hi-sp0.lo<440*k); lift++) y0 -= 10*k; // a wall that is narrow at its foot is started where there is room for him
+    R.bot = y0+(22+250)*k;
+    for(var n=-3; n<40; n++){ R.C[n] = [bendMid(R, y0-n*BEND_RISE*k), y0-n*BEND_RISE*k]; bendHolds(R, n); }
+    bendEnds(R); if(R.hi<2) return null;
+    return R;
+  }
+  function bendSpan(R, y){ var ys = R.poly.map(function(p){ return p[1]; }), a = Math.min.apply(null, ys), b = Math.max.apply(null, ys); return climbSpan(R.poly, R.L, climbClamp(y, a+1, b-1)); }
+  function bendMid(R, y){ var s = bendSpan(R, y); return s ? s.c : (R.L.xLo+R.L.xHi)/2; }
+  function bendIn(R, x, y, pad){ var s = bendSpan(R, y); if(!s) return x; var a = s.lo+pad, b = s.hi-pad; return a<b ? climbClamp(x, a, b) : (s.lo+s.hi)/2; }
+  function bendHolds(R, n){ // the holds of rung n, on the wall's own middle line at their height, plus however far this rung is off it
+    var k = R.k, c = R.C[n], off = c[0]-bendMid(R, c[1]), hs = n%2 ? 1 : -1, fs = -hs, wide = bendStyle(n-2)==="flag" ? 26 : 0, up = bendStyle(n-3)==="high" ? 56 : 0; // wide: the hold a flag reaches for; up: the high foothold
+    var hy = c[1]-(432+(bendHash(n+77)-0.5)*10+wide*0.4)*k, fy = Math.min(R.floorY-14*k, c[1]+(326-up+(bendHash(n+177)-0.5)*6)*k);
+    R.H[n] = [bendIn(R, bendMid(R, hy)+off+hs*(156+wide+(bendHash(n*2+1)-0.5)*24)*k, hy, 26*k), hy];
+    R.F[n] = [bendIn(R, bendMid(R, fy)+off+fs*(122+(up ? 16 : 0)+(bendHash(n*3+4)-0.5)*16)*k, fy, 20*k), fy]; delete R.real[n];
+  }
+  function bendEnds(R){ // the lowest and highest stance: feet off the floor, the top hand below the buttons and on the wall
+    var top = Math.max(R.L.yLo+24*R.k, Math.min.apply(null, R.poly.map(function(p){ return p[1]; }))+16*R.k), n; R.hi = R.lo;
+    for(n=R.lo; R.H[n+1] && R.H[n+1][1]>=top && R.F[n+2]; n++) R.hi = n;
+    while(R.F[R.lo] && R.H[R.lo-1] && R.C[R.lo-1][1]+250*R.k<=R.bot-12*R.k) R.lo--;
+    R.n = R.hi-R.lo+1; R.hold = []; for(n=R.lo; n<=R.hi+1; n++) R.hold.push(R.H[n]);
+  }
+  function bendRest(R, n){ // hips and lean at stance n, from the four holds he is on
+    var k = R.k, h = [(R.H[n][0]+R.H[n+1][0])/2, 0], f = [(R.F[n+1][0]+R.F[n+2][0])/2, 0], y = (R.C[n][1]+R.C[n+1][1])/2 + BEND_RISE/2*k;
+    var x = f[0]+(h[0]-f[0])*0.30; return { x:Math.max(x, R.L.xLo+88*k), y:y, tilt:climbClamp(Math.atan((h[0]-f[0])/(699*k))*180/Math.PI*0.8, -24, 24) };
+  }
+  var B_UP = bTrack([[0, 0], [0.18, -0.09], [0.53, 1.12], [0.80, 0.97], [1, 1]]), B_OVER = bTrack([[0, 1], [0.08, 1.05], [0.44, -1.02], [0.60, -1.14], [1, -1]]);
+  var B_LEAN = bTrack([[0, -0.5], [0.20, -0.6], [0.55, 1.15], [1, 0.5]]), B_DROP = bTrack([[0, 1], [0.24, 0.5], [0.52, 1.15], [0.95, -1], [1, -1]]);
+  var B_GRAB = bTrack([[0.30, 0], [0.49, 0.97], [0.56, 1]]), B_STEP = bTrack([[0, 0], [0.45, 0.22], [0.84, 1.03], [1, 1]]), B_FLAG = bTrack([[0.18, 0], [0.50, 1], [0.60, 1], [0.86, 0]]), B_F0 = 0.12, B_F1 = 0.93;
+  // The climb as one function of s (2.35 = a third of the way into the move that leaves stance 2), smooth forwards and backwards.
+  // One move: the hips slide over the high foot, that leg stands up, the hand goes at the top of the push and lands before he sinks onto straight arms, then the free foot steps up.
+  function bendPose(R, s){
+    var i = Math.floor(s), u = s-i; if(i>=R.hi && i>R.lo){ i = R.hi-1; u = 1; }
+    var k = R.k, a = bendRest(R, i), b = bendRest(R, i+1), sg = i%2 ? 1 : -1, ln = B_LEAN(u), up = B_UP(u), e2 = bSs(0.1, 0.9, u), flag = bendStyle(i)==="flag" ? B_FLAG(u) : 0, high = bendStyle(i-1)==="high" ? Math.sin(Math.PI*u) : 0;
+    var P = { k:k, x:bMix(a.x, b.x, bSs(0.02, 0.55, u))+44*sg*B_OVER(u)*k, y:bMix(a.y, b.y, up)-high*4*k, tilt:bMix(a.tilt, b.tilt, e2), lean:40*sg*ln+flag*20*sg, roll:-8.5*sg*ln-flag*5*sg, hips:4.5*sg*B_DROP(u)+flag*5*sg,
+      yaw:0.55*sg*ln, nod:0.35*Math.cos(2*Math.PI*(u-0.90)), headRoll:2.5*sg*ln, hand:[], foot:[], breath:0 };
+    function hand(side){
+      var t = side<0 ? s : s-1, q = 2*Math.floor(t/2+1e-9), v = t-q, n0 = side<0 ? q : q+1, A = R.H[n0], Z = R.H[n0+2] || A, e = B_GRAB(v), arc = Math.sin(Math.PI*e);
+      return [bMix(A[0], Z[0], e)+side*14*arc*k, bMix(A[1], Z[1], e)-10*Math.sin(Math.PI*e*e)*k, arc];
+    }
+    function foot(side){
+      var t = side>0 ? s+1 : s, q = 2*Math.floor((t-B_F0)/2), v = t-q, n0 = side>0 ? q : q+1, A = R.F[n0], Z = R.F[n0+2] || A; if(!A) A = Z;
+      var w = climbClamp((v-B_F0)/(B_F1-B_F0), 0, 1), e = B_STEP(w), arc = Math.sin(Math.PI*w), fl = w>0 && w<1 ? flag : 0; // a flag: the free leg shoots out sideways as a counterweight, low and straight
+      return [bMix(A[0], Z[0], e)+side*(22*arc*arc+fl*78)*k, bMix(A[1], Z[1], e)+fl*20*k, w>0 && w<1 ? bSs(0, 0.22, w)*bSs(1, 0.80, w) : 0];
+    }
+    P.hand = [hand(-1), hand(1)]; P.foot = [foot(-1), foot(1)]; return P;
+  }
+  function bendBlend(A, Z, w){ // between two poses
+    if(w<=0) return bendCopy(A); if(w>=1) return bendCopy(Z); var P = {}; // always a fresh pose: the timed moves write on it
+    ["k", "x", "y", "tilt", "lean", "roll", "hips", "yaw", "nod", "headRoll", "breath"].forEach(function(f){ P[f] = bMix(A[f]||0, Z[f]||0, w); });
+    ["hand", "foot"].forEach(function(f){ P[f] = [0, 1].map(function(i){ return [0, 1, 2].map(function(j){ return bMix(A[f][i][j]||0, Z[f][i][j]||0, w); }); }); });
+    P.wrist = [0, 1].map(function(i){ return bMix(A.wrist ? A.wrist[i] : 0, Z.wrist ? Z.wrist[i] : 0, w); }); P.toe = [0, 1].map(function(i){ return bMix(A.toe ? A.toe[i] : 0, Z.toe ? Z.toe[i] : 0, w); });
+    return P;
+  }
+
+  /* ---- a tapped hold becomes part of the route ---- */
+  function bendPlan(c, T){ // the stance that has a hand exactly on T, after changing the holds he is not using. null: not reachable
+    var R = c.R, k = R.k, i = c.idx, n, j, best = null;
+    if(climbDist(R.H[i], T)<1.5 || climbDist(R.H[i+1], T)<1.5) return i;
+    var up = T[1] < (R.H[i][1]+R.H[i+1][1])/2, y = T[1]+432*k;
+    for(n=1; n<=14; n++){
+      j = up ? i+1+n : i-n; var from = up ? R.C[i+1] : R.C[i], rise = (up ? from[1]-y : y-from[1])/n/k, side = j%2 ? 1 : -1, x = T[0]-side*156*k, mid = bendMid(R, y), handMid = bendMid(R, T[1]), off = x-handMid, was = from[0]-bendMid(R, from[1]);
+      if(rise>116) continue; var lat = Math.abs(off-was)/n/k, cost = Math.abs(rise-BEND_RISE)/70 + Math.max(0, lat-55)/18 + n*0.16 + Math.abs(off)/k/140;
+      if(!best || cost<best.cost) best = { cost:cost, j:j, n:n, off:off, was:was, mid:mid };
+    }
+    if(!best) return null;
+    if(!up && y+250*k>R.floorY+30*k) return null;
+    var C0 = up ? R.C[i+1] : R.C[i], d = up ? 1 : -1, base = up ? i+1 : i;
+    for(n=1; n<=best.n; n++){ var q = base+d*n, yy = bMix(C0[1], y, n/best.n), of = bMix(best.was, best.off, n/best.n); R.C[q] = [bendMid(R, yy)+of, yy]; }
+    for(n=1; n<=30; n++){ q = base+d*(best.n+n); yy = y-d*n*BEND_RISE*k; R.C[q] = [bendMid(R, yy)+best.off*Math.max(0, 1-n/3), yy]; if(n>3 && !up) break; }
+    function redo(lo, hi, what){ for(var m=lo; m<=hi; m++) if(R.C[m]){ var keep = what==="F" ? R.H[m] : R.F[m], kr = R.real[m]; bendHolds(R, m); if(keep){ if(what==="F"){ R.H[m] = keep; if(kr) R.real[m] = kr; } else R.F[m] = keep; } } }
+    if(up){ redo(i+2, base+best.n+30, "H"); redo(i+3, base+best.n+30, "F"); } else { redo(best.j-4, i-1, "H"); redo(best.j-4, i, "F"); }
+    R.H[best.j] = [T[0], T[1]]; R.real[best.j] = true; var goal = up ? best.j-1 : best.j;
+    if(!up) R.lo = Math.min(R.lo, goal); bendEnds(R); if(up) R.hi = Math.max(R.hi, goal);
+    if(!R.H[R.hi+2] || !R.F[R.hi+3]) for(n=R.hi+1; n<R.hi+6; n++) if(!R.C[n]){ R.C[n] = [R.C[n-1][0], R.C[n-1][1]-BEND_RISE*k]; bendHolds(R, n); }
+    bendDrawHolds(c, true); return goal;
+  }
+  function bendDrawHolds(c, soft){
+    var scene = document.getElementById("characterScene"), host = document.getElementById("climbHolds"), R = c.R, w = R.k/BEND_K*1.16, old = {}, keep = {}, n;
+    if(!host){ host = document.createElement("div"); host.id = "climbHolds"; host.className = "climb-holds"; host.setAttribute("aria-hidden", "true"); scene.insertBefore(host, document.getElementById("characterWander")); soft = false; }
+    if(soft) Array.prototype.forEach.call(host.children, function(el){ if(el.dataset.k) old[el.dataset.k] = el; }); else host.innerHTML = "";
+    function add(p, foot, m){
+      var key = Math.round(p[0]*2)+","+Math.round(p[1]*2)+(foot ? "f" : "h"); keep[key] = true; if(old[key]) return;
+      var im = climbHoldImg(host, foot ? CLIMB_HOLD_FOOT[((m%2)+2)%2] : CLIMB_HOLD_HAND[((m*4%9)+9)%9], p[0], p[1]-(foot ? 0 : 13*R.k), climbJit(p[0], p[1], 9), foot, w); if(im) im.dataset.k = key;
+    }
+    for(n=R.lo+1; n<=R.hi+2; n++) if(R.F[n]) add(R.F[n], true, n);
+    for(n=R.lo; n<=R.hi+1; n++) if(R.H[n] && !R.real[n]) add(R.H[n], false, n);
+    Object.keys(old).forEach(function(q){ if(keep[q]) return; var el = old[q]; el.dataset.k = ""; if(prefersReducedMotion){ el.remove(); return; } el.style.transition = "opacity .25s"; el.style.opacity = "0"; setTimeout(function(){ if(el.parentNode) el.remove(); }, 300); });
+  }
+
+  /* ---- timed moves: each is act(t) -> pose, for act.dur seconds ---- */
+  function bendAir(k, x, y, hands, feet){ return { k:k, x:x, y:y, tilt:0, lean:0, roll:0, hips:0, yaw:0, nod:0, headRoll:0, breath:0, hand:hands, foot:feet }; }
+  function bendRel(P, i, dx, dy, w){ return [P.x+dx*P.k, P.y+dy*P.k, w==null ? 1 : w]; }
+  function bendDyno(c, to){ // both hands at once: he sinks, throws himself up, lets go of everything, catches, swings out by the arms and puts his feet back
+    var R = c.R, A = bendPose(R, c.idx), Z = bendPose(R, to), k = R.k, dx = Z.x-A.x, mid = (A.x+Z.x)/2;
+    var Y = bTrack([[0, 0], [0.30, -0.10], [0.36, -0.09], [0.58, 0.86], [0.70, 1.07], [0.80, 1.04], [1.00, 0.955], [1.22, 1.01], [1.5, 1]]), GO = bTrack([[0.45, 0], [0.62, 0.93], [0.69, 1]]), SW = function(t){ t -= 0.70; return t<0 ? 0 : Math.sin(t*7.4)*Math.exp(-t*1.9)*bSs(0, 0.10, t)*(1-bSs(0.45, 0.78, t)); };
+    function act(t){
+      var y = bMix(A.y, Z.y, Y(t)), e = GO(t), P = bendBlend(A, Z, bSs(0.36, 0.72, t)), sw = SW(t), crouch = bSs(0, 0.28, t)*(1-bSs(0.36, 0.52, t)); P.k = k;
+      P.x = bMix(A.x, Z.x, bSs(0.34, 0.74, t)) + sw*46*k; P.x = bMix(P.x, bMix(A.x, Z.x, 0.5), crouch*0.4); P.y = y + crouch*24*k; var calm = 1-bSs(0, 0.3, t)*(1-bSs(1.0, 1.5, t));
+      P.lean = P.lean*calm - sw*22; P.roll = P.roll*calm - sw*5; P.hips = P.hips*calm + sw*13; P.toe = [0, 0]; P.nod = -0.75*bSs(0.02, 0.24, t)*(1-bSs(0.8, 1.1, t)) + 0.35*bSs(0.9, 1.1, t)*(1-bSs(1.2, 1.5, t)); P.yaw *= calm; P.headRoll *= calm;
+      [0, 1].forEach(function(i){
+        var a = A.hand[i], z = Z.hand[i], sd = i ? 1 : -1, fly = Math.sin(Math.PI*climbClamp(e, 0, 1)); P.hand[i] = [bMix(a[0], z[0], e)+sd*16*fly*k, bMix(a[1], z[1], e)-26*fly*k, fly];
+        var off = bSs(0.50, 0.58, t), on = bSs(i ? 0.98 : 1.12, i ? 1.22 : 1.38, t), f0 = A.foot[i], f1 = Z.foot[i], tuck = bSs(0.56, 0.70, t)*(1-bSs(0.72, 0.9, t)); // legs push, trail behind, then swing under him
+        var air = [P.x + (sd*(70+26*tuck) + sw*150)*k, P.y + (236-52*tuck-Math.abs(sw)*26)*k], w = off*(1-on), base = t<0.8 ? f0 : f1;
+        P.foot[i] = [bMix(base[0], air[0], w) + sd*18*Math.sin(Math.PI*on)*k, bMix(base[1], air[1], w), w>0 ? bSs(0, 0.8, w) : 0]; P.toe[i] = 34*w;
+      });
+      return P;
+    }
+    act.dur = 1.5; act.lift = function(t){ return bSs(0.44, 0.60, t)*(1-bSs(0.62, 0.74, t))*0.45; }; act.hits = [[0.66, "grab"]]; act.dustAt = 0.66; return act;
+  }
+  function bendShake(P, t, right){ // resting: he hangs off one straight arm, lets the other drop and shakes it out; the right hand also dips in the chalk bag
+    var side = right ? 1 : 0, sd = right ? 1 : -1, k = P.k, T = right ? 5.0 : 3.6, back = T-0.85, w = bSs(0, 0.55, t)*(1-bSs(back, T-0.1, t)), hold = P.hand[side];
+    var dn = [P.x+sd*132*k, P.y+34*k], sh = bSs(0.7, 0.95, t)*(1-bSs(1.9, 2.2, t)), q = 2*Math.PI*3.4*t; dn = [dn[0]+Math.sin(q)*10*sh*k, dn[1]+Math.cos(q*1.0)*5*sh*k];
+    if(right){ var dip = bSs(2.25, 2.7, t)*(1-bSs(3.85, 4.15, t)), bob = Math.sin((t-2.7)*2*Math.PI*1.7)*bSs(2.7, 2.9, t)*(1-bSs(3.6, 3.85, t)); dn = [bMix(dn[0], P.x+86*k, dip)+sd*30*Math.sin(Math.PI*dip)*k, bMix(dn[1], P.y-(30+bob*9)*k, dip)]; }
+    P.hand[side] = [bMix(hold[0], dn[0], w)+sd*92*Math.sin(Math.PI*w)*k, bMix(hold[1], dn[1], w), Math.min(1, w*4)];
+    P.wrist = [0, 0]; P.wrist[side] = Math.sin(q+0.9)*24*sh;
+    P.x -= sd*20*w*k; P.y += 9*w*k; P.lean = bMix(P.lean, -sd*24, w); P.roll = bMix(P.roll, sd*5, w); P.hips += sd*2*w; P.yaw = bMix(P.yaw, sd*0.75, w); P.nod = bMix(P.nod, right ? 0.45 : 0.15, w); P.headRoll += sd*3*w;
+    return { P:P, dur:T, puff:right && t>2.95 && t<3.6 ? [P.x+88*k, P.y-66*k] : null };
+  }
+
+  /* ---- running it: one loop while he is on the wall (none with reduced motion) ---- */
+  function bendBox(c, P){ // the canvas follows him, always on whole screen pixels so the painting stays sharp
+    var cv = bendKit.canvas, g = c.g, dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.ceil(0.62*g.W), h = Math.ceil(0.86*g.W), pw = Math.round(w*dpr), ph = Math.round(h*dpr), r = c.b.org;
+    if(cv.width!==pw || cv.height!==ph){ cv.width = pw; cv.height = ph; cv.style.width = (pw/dpr)+"px"; cv.style.height = (ph/dpr)+"px"; }
+    var x = Math.round((r[0]+P.x-w/2)*dpr)/dpr-r[0], y = Math.round((r[1]+P.y-h*0.63)*dpr)/dpr-r[1]; cv.style.transform = "translate("+x+"px,"+y+"px)"; return [x, y, pw/dpr, ph/dpr];
+  }
+  function bendPaint(c, P, on, lift){
+    var b = c.b, light = BEND_LIGHT[c.envId] || BEND_LIGHT.garage; b.P = P;
+    b.info = bendKit.draw(P, { box:bendBox(c, P), light:light, on:on, lift:lift, pack:climberVariantId()==="default", dust:b.dust.map(function(d){ return [d.x, d.y, d.r, d.a]; }) });
+    var bb = CLIMB_A.RL.bb; climbDraw({ key:"RL", a:[bb.cx, bb.cy], P:[P.x, P.y-70*P.k], th:0, s:P.k*0.625, mir:false }); // the hidden sprite stays with him: it takes the finger, and says where he is when he leaves the wall
+  }
+  function bendShow(on){ // the bending climber or the ordinary sprite
+    var w = document.getElementById("characterWander"); w.classList.toggle("bend-on", on); if(bendKit){ var cv = bendKit.canvas; if(cv.parentNode!==w.parentNode) w.parentNode.insertBefore(cv, w.nextSibling); cv.style.display = on ? "" : "none"; }
+  }
+  function bendDust(c, x, y, n, v){ if(prefersReducedMotion) return; for(var i=0;i<n;i++) c.b.dust.push({ x:x+(Math.random()-0.5)*8*v, y:y, vx:(Math.random()-0.5)*26*v, vy:-(4+Math.random()*16)*v, r0:(3+Math.random()*4)*v, r:1, a:0, t:-Math.random()*0.12, d:0.6+Math.random()*0.5 }); }
+  function bendMotion(c, P, dt){ // what follows the body a moment later: chalk bag, head, shorts, breath
+    var b = c.b, k = P.k, vx = (P.x-b.last[0])/dt/k, vy = -(P.y-b.last[1])/dt/k; if(!isFinite(vx) || Math.abs(vx)>4000) vx = vy = 0; b.last = [P.x, P.y]; b.time += dt;
+    function pull(s, f, z, to){ var w = f*2*Math.PI, n = Math.max(1, Math.ceil(dt*120)), h = dt/n; while(n--){ s[1] += (w*w*(to-s[0])-2*z*w*s[1])*h; s[0] += s[1]*h; } return s[0]; }
+    P.bag = pull(b.bag, 1.7, 0.2, climbClamp(-(P.roll+(P.tilt||0))*0.9-vx*0.05+vy*0.018, -18, 18)); P.lag = pull(b.lag, 2.4, 0.5, climbClamp(-vy*0.022, -11, 11)); P.cloth = pull(b.cloth, 2.2, 0.35, climbClamp(-vx*0.035, -9, 9));
+    var q = b.time%3.6; P.breath = q<1.4 ? 0.5-0.5*Math.cos(Math.PI*q/1.4) : q<3.2 ? 0.5+0.5*Math.cos(Math.PI*(q-1.4)/1.8) : 0;
+    b.dust = b.dust.filter(function(d){ d.t += dt; if(d.t<0) return true; d.x += d.vx*dt; d.y += d.vy*dt; d.vx *= 1-1.8*dt; d.vy *= 1-1.2*dt; var u = d.t/d.d; d.r = d.r0*(0.6+1.5*u); d.a = 0.5*bSs(0, 0.15, u)*(1-bSs(0.3, 1, u)); return u<1; });
+    return P;
+  }
+  function bendTick(now){
+    var c = homeClimb; if(!c || !c.b) return; var b = c.b, R = c.R; b.raf = 0;
+    var dt = climbClamp((now-b.t)/1000, 0, 0.05); b.t = now; if(dt<=0) dt = 1e-3;
+    if(b.act){
+      var act = b.act; b.at += dt; var t = Math.min(b.at, act.dur);
+      (act.hits||[]).forEach(function(h){ if(b.at>=h[0] && b.at-dt<h[0]) sfx(h[1], c.idx); });
+      if(act.dustAt && b.at>=act.dustAt && b.at-dt<act.dustAt){ var pd = act(act.dustAt+0.01); pd.hand.forEach(function(h){ bendDust(c, h[0], h[1], 4, R.k/0.2); }); }
+      var P = act(t); if(P){ bendShow(true); bendPaint(c, bendMotion(c, P, dt), act.on ? act.on(t) : 1, act.lift ? act.lift(t) : 0); }
+      if(b.at>=act.dur){ b.act = null; act.done(); if(homeClimb!==c) return; }
+    } else {
+      var lead = climbClamp((b.want-b.s)*9, -b.max, b.max); b.v += (lead-b.v)*Math.min(1, dt*13); b.s += b.v*dt;
+      if(Math.abs(b.want-b.s)<0.002 && Math.abs(b.v)<0.02){ b.s = b.want; b.v = 0; }
+      var was = c.idx; c.idx = climbClamp(Math.round(b.s), R.lo, R.hi);
+      var grabbed = Math.floor(b.s+0.49); if(grabbed!==b.grab){ if(grabbed>b.grab) sfx("grab", grabbed); b.grab = grabbed; }
+      var still = b.s===b.want && !c.dragging; c.busy = !still;
+      if(still && c.idx===c.desired){ if(c.goal && !c.pend) c.goal = null; if(c.pend) climbRunPending(c); else if(b.leap){ b.leap = false; bendDynoTo(c); } if(homeClimb!==c || b.act){ if(homeClimb===c && !b.raf) b.raf = requestAnimationFrame(bendTick); return; } }
+      var P2 = bendPose(R, climbClamp(b.s, R.lo, R.hi));
+      b.idle = still ? b.idle+dt*1000 : 0;
+      if(!b.rest && b.idle>BEND_REST_MS){ b.rest = { t:0, right:b.turn++%2===0, w:1 }; }
+      if(b.rest){
+        var r = b.rest; if(!still) r.off = true; if(r.off) r.w = Math.max(0, r.w-dt*4.5); r.t += dt;
+        var S = bendShake(bendCopy(P2), r.t, r.right); if(S.puff && !r.off && Math.random()<dt*16) bendDust(c, S.puff[0], S.puff[1], 1, R.k/0.2); if(r.t>=2.9 && !r.said && r.right){ r.said = true; sfx("chalk"); }
+        P2 = bendBlend(P2, S.P, r.w*r.w*(3-2*r.w)); if(r.t>=S.dur || r.w<=0){ b.rest = null; b.idle = -2600; }
+      }
+      bendPaint(c, bendMotion(c, P2, dt), 1, 0);
+    }
+    if(homeClimb===c && !b.raf) b.raf = requestAnimationFrame(bendTick);
+  }
+  function bendCopy(P){ var Q = {}; for(var f in P) Q[f] = f==="hand" || f==="foot" ? P[f].map(function(a){ return a.slice(); }) : P[f]; return Q; }
+  function bendStart(c){ if(prefersReducedMotion){ bendStill(c); return; } if(!c.b.raf){ c.b.t = performance.now(); c.b.raf = requestAnimationFrame(bendTick); } }
+  function bendStop(c){ if(c.b && c.b.raf){ cancelAnimationFrame(c.b.raf); c.b.raf = 0; } }
+  function bendStill(c){ var b = c.b; b.act = null; b.rest = null; b.dust = []; b.s = b.want = c.idx; b.v = 0; c.busy = false; bendShow(true); bendPaint(c, bendPose(c.R, c.idx), 1, 0); }
+  function bendSeat(c, i){ // at rest on stance i
+    var b = c.b; c.mode = "wall"; c.busy = false; c.idx = c.desired = climbClamp(i, c.R.lo, c.R.hi); b.s = b.want = c.idx; b.v = 0; b.act = null; b.grab = c.idx; b.idle = 0; document.getElementById("characterShadow").style.opacity = "0"; bendShow(true);
+    if(prefersReducedMotion) bendStill(c); if(c.pend) climbRunPending(c);
+  }
+  function bendDo(c, act, done){ var b = c.b; b.act = act; b.at = 0; b.rest = null; act.done = done; c.busy = true; bendStart(c); }
+  function bendGo(c, want, max){ // climb to a stance (or, while a finger holds him, to anywhere between two)
+    var b = c.b; b.want = climbClamp(want, c.R.lo, c.R.hi); b.max = max || 2.3; b.leap = false; c.desired = Math.round(b.want); if(prefersReducedMotion){ c.idx = c.desired; bendStill(c); }
+  }
+  function bendDynoTo(c){ var to = Math.min(c.idx+4, c.R.hi-((c.R.hi-c.idx)%2)); if(to-c.idx<2 || prefersReducedMotion) return false; bendRunDyno(c, to, null); return true; }
+  function bendRunDyno(c, to, then){ c.mode = "leap"; c.desired = to; bendDo(c, bendDyno(c, to), function(){ c.idx = to; bendSeat(c, to); if(then) then(); }); }
+  function bendGoTo(c, t){
+    var T = [t.x+t.w/2, t.y+t.h/2], s; if(c.mode==="fall") return false;
+    if(c.mode!=="wall" || c.b.act || Math.abs(c.b.want-c.b.s)>0.002 || c.dragging){ c.pend = t.id; c.goal = { id:t.id, idx:null }; c.drag = null; c.dragging = false; if(c.mode==="wall" && !c.b.act) bendGo(c, Math.round(c.b.s+climbClamp(c.b.v, -0.4, 0.4))); if(prefersReducedMotion) climbRunPending(c); return true; }
+    c.drag = null; c.dragging = false; c.pend = null; s = bendPlan(c, T); if(s==null) return false; c.goal = { id:t.id, idx:s };
+    if(s-c.idx>=6 && !prefersReducedMotion){ bendRunDyno(c, c.idx+4, function(){ bendGo(c, s); }); return true; } // a long way up starts with a leap
+    bendGo(c, s); return true;
+  }
+
+  /* ---- on and off the wall: the front-view drawings on the floor, a quick turn in the air, the bending climber on the wall ---- */
+  function bendSprite(c, key, x, y, s, th, thin){ bendShow(false); climbDraw({ key:key, a:key==="J1" ? [538, 1056] : key==="J3" ? [540, 990] : [548, 945], P:[x, y], th:th, s:s, mir:false, thin:thin }); }
+  var B_TURN = 0.13; // seconds each half of the turn takes
+  function bendMount(c, hung){
+    var R = c.R, g = c.g, k0 = g.boxW/640, k1 = R.k, Z = bendPose(R, c.idx), x0 = climbFloorX(c), hipF = g.floorY-(1344-1010)*g.k, shadow = document.getElementById("characterShadow");
+    if(hung){ // from the two-hand hang: he lets go, drops onto the wall's holds and catches
+      var A = bendHang(g, hung), T1 = 0.95, X1 = bTrack([[0.12, 0], [0.66, 1], [0.95, 1]]); shadow.style.opacity = "0";
+      var over = function(t){ var e = X1(t), P = bendBlend(A, Z, e), arc = Math.sin(Math.PI*climbClamp((t-0.12)/0.54, 0, 1)); P.y -= arc*22*P.k - Math.sin(climbClamp((t-0.6)/0.35, 0, 1)*Math.PI)*16*P.k;
+        [0, 1].forEach(function(i){ var h = bSs(0.16+i*0.10, 0.52+i*0.10, t), a = A.hand[i], z = Z.hand[i], f = bSs(0.40+i*0.12, 0.72+i*0.14, t), F = bendRel(P, i, (i ? 1 : -1)*52, 226); P.hand[i] = [bMix(a[0], z[0], h), bMix(a[1], z[1], h)-24*Math.sin(Math.PI*h)*P.k, Math.sin(Math.PI*h)]; P.foot[i] = [bMix(F[0], Z.foot[i][0], f), bMix(F[1], Z.foot[i][1], f), 1-f]; }); return P; };
+      over.dur = T1; over.lift = function(t){ return Math.sin(Math.PI*climbClamp((t-0.12)/0.5, 0, 1))*0.4; }; over.on = function(t){ return bSs(0, 0.5, t); }; over.hits = [[0.52, "grab"]]; bendDo(c, over, function(){ bendSeat(c, c.idx); }); return;
+    }
+    var T0 = 0.20, T = 1.28, TURN = 0.42, Y = bTrack([[0.20, 0], [0.62, 1.07], [0.78, 1.0], [0.92, 0.955], [1.12, 1.005], [1.28, 1]]);
+    var act = function(t){
+      var e = climbClamp((t-T0)/0.55, 0, 1), k = bMix(k0, k1, perchSmoother(climbClamp((t-T0)/0.62, 0, 1))), x = bMix(x0, Z.x, bSs(0, 1, e)*0.5+e*0.5), hip0 = g.floorY-(g.floorY-hipF)*(k/k0), y = bMix(hip0, Z.y, Y(t));
+      shadow.style.opacity = String(Math.max(0, 1-e*3.5));
+      if(t<T0){ var sq = bSs(0, 0.16, t); bendSprite(c, sq<0.35 ? "ID" : "J1", x0, sq<0.35 ? hipF-6*g.k*0 : hipF+30*g.k, g.k, 0, 1); if(sq<0.35) climbDraw(climbFloorSpec(c, "ID", x0)); else climbDraw(climbFloorSpec(c, "J1", x0)); return null; }
+      if(t<TURN){ bendSprite(c, "J2", x, y, k*0.625, 6*bSs(T0, TURN, t), 1-0.86*bSs(TURN-B_TURN, TURN, t)); return null; }
+      var P = bendCopy(Z), late = bSs(0.74, 1.2, t); P.k = k; P.x = x + (1-late)*0; P.y = y; P.toe = [0, 0]; P.thin = 0.14+0.86*bSs(TURN, TURN+B_TURN, t);
+      ["lean", "roll", "hips", "yaw", "headRoll"].forEach(function(f){ P[f] = Z[f]*late; }); P.tilt = Z.tilt*bSs(0.4, 0.8, t); P.nod = -0.6*(1-late)+Z.nod*late;
+      var sw = t>0.70 ? Math.sin((t-0.70)*8.5)*Math.exp(-(t-0.70)*3)*0.8 : 0; P.x += sw*22*k; P.hips += sw*8; P.lean -= sw*14;
+      [0, 1].forEach(function(i){ var sd = i ? 1 : -1, h = bSs(0.44, 0.69+i*0.04, t), f = bSs(0.76+i*0.13, 1.0+i*0.15, t), a = [P.x+sd*(150-20*h)*k, P.y-(300+190*h)*k], F = [P.x+(sd*(84+8*f)+sw*60)*k, P.y+(206-20*Math.sin(Math.PI*bSs(0.4, 0.8, t)))*k], z = Z.hand[i], q = Z.foot[i];
+        P.hand[i] = [bMix(a[0], z[0], h), bMix(a[1], z[1], h), h<1 ? 1-h*0.6 : 0]; P.foot[i] = [bMix(F[0], q[0], f)+sd*16*Math.sin(Math.PI*f)*k, bMix(F[1], q[1], f), 1-f]; P.toe[i] = 34*(1-f); });
+      return P;
+    };
+    act.dur = T; act.on = function(t){ return bSs(0.45, 0.8, t); }; act.lift = function(t){ return 1-bSs(0.46, 0.72, t); }; act.hits = [[0.71, "grab"]]; act.dustAt = 0.71;
+    bendDo(c, act, function(){ bendSeat(c, c.idx); });
+  }
+  function bendHang(g, p){ // the pose of the two-hand hang drawing in the box { dx, dy, s } the perch gives it
+    var k = g.boxW/640*p.s, x = g.left0+g.boxW/2+p.dx, y = g.top0+g.boxH/2+p.dy; function at(a, b){ return [x+(a-320)*k, y+(b-480)*k, 0]; }
+    var P = bendAir(k, at(320, 592)[0], at(320, 592)[1], [at(158, 50), at(482, 50)], [at(272, 790), at(368, 790)]); P.foot[0][2] = P.foot[1][2] = 1; P.toe = [0, 0]; P.heel = 1; return P;
+  }
+  function bendFall(c){ // lets go, turns in the air, lands on the floor drawings
+    var b = c.b, g = c.g, A = bendCopy(b.P || bendPose(c.R, c.idx)), k0 = g.boxW/640, kA = A.k, hipF = g.floorY-(1344-1010)*g.k, vis = (g.W-2*g.vis.x/100*g.W)/2-g.boxW/2-6, maxX = Math.max(0, vis), x1 = climbClamp(A.x+24, g.W/2-maxX, g.W/2+maxX), shadow = document.getElementById("characterShadow");
+    climbDisarmRest(c); c.mode = "fall"; c.dragging = false; c.drag = null; if(prefersReducedMotion){ sfx("drop"); climbEnd(x1); return true; }
+    var drop = Math.max(40, hipF-A.y), T = climbClamp(0.44+Math.sqrt(drop/g.H)*0.62, 0.62, 1.05), TURN = Math.min(0.36, T-0.26), v0 = -0.16;
+    var act = function(t){
+      var e = climbClamp(t/T, 0, 1), k = bMix(kA, k0, perchSmoother(e)), y = A.y+drop*(v0*e+(1-v0)*e*e), x = bMix(A.x, x1, bSs(0, 1, e)); shadow.style.opacity = String(bSs(0.75, 1, e));
+      if(t<TURN){
+        var P = bendCopy(A), o = bSs(0, 0.22, t); P.k = k; P.x = x; P.y = y; P.thin = 1-0.86*bSs(TURN-B_TURN, TURN, t); ["lean", "roll", "hips", "yaw", "headRoll", "tilt"].forEach(function(f){ P[f] = A[f]*(1-o); }); P.nod = bMix(A.nod, 0.5, o); P.wrist = null; P.toe = [30*o, 30*o];
+        [0, 1].forEach(function(i){ var sd = i ? 1 : -1; P.hand[i] = [bMix(A.hand[i][0]+(x-A.x), x+sd*206*k, o), bMix(A.hand[i][1]+(y-A.y)*o, y-(330-40*o)*k, o), o]; P.foot[i] = [bMix(A.foot[i][0]+(x-A.x), x+sd*82*k, o), bMix(A.foot[i][1]+(y-A.y)*o, y+176*k, o), o]; }); return P;
+      }
+      if(t<T){ bendSprite(c, "J3", x, y, k*0.625, -4*(1-e), 0.14+0.86*bSs(TURN, TURN+B_TURN, t)); return null; }
+      bendShow(false); climbDraw(climbFloorSpec(c, t<T+0.10 ? "L1" : "L2", x1)); return null;
+    };
+    act.dur = T+0.22; act.on = function(t){ return 1-bSs(0, 0.3, t); }; act.lift = function(t){ return bSs(0, 0.28, t); }; act.hits = [[T, "drop"]]; bendDo(c, act, function(){ climbEnd(x1); }); return true;
+  }
+  var bendAim = null;
+  function bendMountFor(t){ // dropped on a hold of the wall while he is off it: on to the wall, then up to that hold
+    if(homeClimb || !bendOn() || t.kind!=="hang" || PERCH_TWOHAND[t.id]) return false;
+    var env = selectedEnvironment(), poly = climbBoardPx(env, climbGeo()); if(!poly || climbInside(poly, [t.x+t.w/2, t.y+t.h/2]) < -6) return false;
+    bendAim = [t.x+t.w/2, t.y+t.h/2]; var on = climbMount(); bendAim = null; if(!on) return false;
+    if(homeClimb.b && climbWallTarget(t)){ if(homeClimb.b.act) homeClimb.pend = t.id; else climbGoTo(t); } return true;
+  }
+  function bendLeave(c, id){ // to the hangboard, rungs or rings: one leap from the wall into the two-hand hang. false: any other target goes the ordinary way
+    var t = perchFind(id, c.envId); if(!t || prefersReducedMotion || !c.b.P) return false; var r = perchLive(t); if(r.kind!=="hang" || r.frame!=="hangTwo") return false;
+    var g = c.g, A = bendCopy(c.b.P), Z = bendHang(g, { dx:r.dx, dy:r.dy, s:r.s || r.scale || perchScale(id, "hang") }), dist = Math.hypot(Z.x-A.x, Z.y-A.y), T = climbClamp(0.42+dist/g.H*0.9, 0.5, 0.85), t0 = 0.30, up = Math.min(A.y, Z.y)-24;
+    perchPreload(function(){}); climbDisarmRest(c); c.mode = "leap"; c.drag = null; c.dragging = false; c.pend = null;
+    var act = function(s){
+      var wind = bSs(0, 0.24, s)*(1-bSs(t0, t0+0.12, s)), e = climbClamp((s-t0)/T, 0, 1), land = Math.max(0, s-t0-T), sw = Math.sin(land*8)*Math.exp(-land*3.4)*bSs(0, 0.1, land)*(1-bSs(0.55, 0.9, land)), P = bendBlend(A, Z, bSs(0, 1, e)), k = P.k, dir = Z.x>A.x ? 1 : -1;
+      P.x = bMix(A.x, Z.x, e)+sw*30*dir*k-wind*10*dir*k; P.y = (1-e)*(1-e)*A.y+2*e*(1-e)*(2*up-(A.y+Z.y)/2 < Math.min(A.y, Z.y) ? 2*up-(A.y+Z.y)/2 : up)+e*e*Z.y+wind*18*k+Math.sin(Math.min(1, land/0.42)*Math.PI)*12*k; P.hips += sw*12*dir; P.lean -= sw*20*dir; P.nod = -0.6*Math.sin(Math.PI*bSs(0, 0.95, e)); P.wrist = null; P.toe = [0, 0]; var he = P.heel = bSs(t0+0.1, t0+0.1+T*0.55, s);
+      [0, 1].forEach(function(i){ var sd = i ? 1 : -1, h = bSs(i===(dir>0 ? 0 : 1) ? 0.12 : 0.02, 0.94, e), a = A.hand[i], z = Z.hand[i], off = bSs(t0+0.02, t0+0.14, s), F = [P.x+(sd*bMix(74, 48, he)+sw*90*dir-dir*46*Math.sin(Math.PI*e))*k, P.y+(bMix(236, 198, he)-30*Math.sin(Math.PI*e)-Math.abs(sw)*22)*k];
+        P.hand[i] = [bMix(a[0], z[0], h), bMix(a[1], z[1], h)-34*Math.sin(Math.PI*h)*k, h>=1 ? 0 : Math.sin(Math.PI*h)]; P.foot[i] = [bMix(A.foot[i][0], F[0], off), bMix(A.foot[i][1], F[1], off), off]; P.toe[i] = 40*off; });
+      return P;
+    };
+    act.dur = t0+T+0.9; act.on = function(s){ return 1-bSs(t0+0.1, t0+T+0.7, s); }; act.lift = function(s){ return Math.sin(Math.PI*climbClamp((s-t0)/T, 0, 1))*0.8; }; act.hits = [[t0+T*0.95, "grab"]]; act.dustAt = t0+T*0.95; bendDo(c, act, function(){ perchTo(id); }); return true;
+  }
+
+  /* ---- the finger ---- */
+  function bendDown(c, e){
+    var b = c.b; if(c.mode!=="wall" || b.act) return false; if(e.pointerType==="mouse" && e.button!==0) return false;
+    if(c.drag){ var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){} if(c.drag.id===e.pointerId && cap) return false; }
+    var xy = climbXY(e); c.samples = [{ t:e.timeStamp, y:xy[1] }]; c.goal = null; c.pend = null; bendGo(c, Math.round(b.s)); c.drag = { x0:xy[0], y0:xy[1], s0:b.s, idx0:c.idx, id:e.pointerId, moved:false }; c.dragging = true; b.idle = 0; if(b.rest) b.rest.off = true;
+    try{ document.getElementById("characterStage").setPointerCapture(e.pointerId); }catch(err){} e.preventDefault(); return true;
+  }
+  function bendMove(c, xy){ var d = c.drag, raw = d.s0+(d.y0-xy[1])/Math.max(20, 1.25*BEND_RISE*c.R.k); if(!d.moved) return; bendGo(c, prefersReducedMotion ? Math.round(raw) : raw, 5); }
+  function bendUp(c){ // lifting the finger: he finishes the move he is in; a quick flick up is a leap
+    var v = climbVelY(c), b = c.b; if(v<-0.9 && c.samples.length>2 && performance.now()-b.t<200){ bendGo(c, Math.round(b.s), 5); b.leap = !prefersReducedMotion; return; } // from the nearest hold
+    bendGo(c, Math.round(b.want+climbClamp(b.v*0.12, -0.45, 0.45)), Math.max(2.3, Math.min(4, Math.abs(b.want-b.s)*1.6)));
+  }
+  if(!window.__cruxTest) setTimeout(function(){ if(bendLook()) bendLoad(); }, 1200);
+  /* ==== END BEND CLIMBER ==== */
   climbPreload(function(){}); // warm the frames at start (mid frames only when they can be drawn)
   if(window.__cruxTest) window.__cruxClimb = { // dev/tests.html only
+    bend:function(on, cb){ bendUse = !!on; if(on) bendLoad(cb || function(){}); else if(homeClimb && homeClimb.b) climbEnd(); }, bendOn:bendOn, bendPose:bendPose, bendState:function(){ var c = homeClimb, b = c && c.b; return b ? { s:b.s, want:b.want, act:!!b.act, rest:!!b.rest, P:b.P, stretch:b.info && b.info.stretch, running:!!b.raf, lo:c.R.lo, hi:c.R.hi } : null; }, dyno:function(){ return !!homeClimb && bendDynoTo(homeClimb); }, bendSet:function(v){ var c = homeClimb, b = c.b; b.s = b.want = v; b.v = 0; c.dragging = true; c.idx = Math.round(v); bendPaint(c, bendMotion(c, bendPose(c.R, v), 1/60), 1, 0); }, bendGo:function(v){ var c = homeClimb; if(c && c.b) bendGo(c, v); }, bendRest:function(right){ var b = homeClimb.b; b.rest = { t:0, right:right, w:1 }; },
     mount:climbMount, fall:climbFall, goTo:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbGoTo(t); }, tap:climbTap, wallTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbWallTarget(t); }, nearest:function(id){ var c = homeClimb, t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return c && t ? climbNearest(c, t) : -1; }, jumpTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbJumpTarget(t); }, act:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbAct(t); }, smooth:perchSmoother, mountMs:CLIMB_MOUNT_MS, fallMs:CLIMB_FALL_MIN_MS, end:function(){ climbEnd(); }, finish:climbFinishNow, relayout:function(){ climbRelayout(selectedEnvironment()); }, chalk:function(){ if(homeClimb && homeClimb.mode==="wall") climbShowChalk(homeClimb); },
     state:function(){ var c = homeClimb; return c ? { pend:c.pend||null, mode:c.mode, idx:c.idx, desired:c.desired, goal:c.goal || null, pumpT:!!c.pumpT, since:Math.round(performance.now()-c.lastStep), busy:c.busy, dragging:c.dragging, n:c.R.n, key:c.cur ? c.cur.key : null, spec:c.cur, mid:c.mid, s:c.s, drag:!!c.drag } : null; },
     route:function(){ return homeClimb && homeClimb.R; }, geo:function(){ return homeClimb ? homeClimb.g : climbGeo(); }, drift:function(){ return climbDriftMax; }, resetDrift:function(){ climbDriftMax = 0; },

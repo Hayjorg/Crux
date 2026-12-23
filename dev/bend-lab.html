@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bending climber test</title>
+<meta name="claude:search" content="A side-by-side animation test of a small cartoon climber. Tap to play a jumping fist pump, watch it in slow motion, or zoom in on the knees. The left one swaps drawings; the right one is one painting bent by bones and a mesh, like a tiny rigging tool.">
+<!-- Dev only, never published with the app. Left: the app's frames and timings as of 2026-12-23 (MASCOT_CLIPS, mascotBreathe,
+     WALL_MOVES.fist_pump). Right: one painting bent by dev/rig/rig.js. Serve the repo (node dev/serve.js) and open /dev/bend-lab.html -->
+<style>
+  :root{color-scheme:light;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:#cfc3af;color:#33281f;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;}
+  main{max-width:900px;margin:0 auto;padding:18px 14px 28px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  p{margin:0 0 12px;max-width:62ch;}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  figure{margin:0;background:linear-gradient(#ded3c1 0 80%,#c3b299 80% 100%);border-radius:14px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  figcaption{font-weight:650;font-size:15px;padding:10px 12px 0;}
+  .stage{position:relative;aspect-ratio:560/800;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
+  button{font:inherit;font-weight:650;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid #33281f;background:transparent;color:inherit;cursor:pointer;}
+  button.main{background:#33281f;color:#fff6e8;}
+  button[aria-pressed=true]{background:#ad4f0c;border-color:#ad4f0c;color:#fff;}
+  button:focus-visible,figure:focus-visible{outline:3px solid #d9731f;outline-offset:2px;}
+  #msg:empty{display:none;}
+</style>
+</head>
+<body>
+<main>
+  <h1>Bending climber test</h1>
+  <p>Tap either climber for a fist pump. Tap mid-breath: he starts from wherever he is.</p>
+  <p id="msg" role="status"></p>
+  <div class="pair">
+    <figure><figcaption>In the app today</figcaption><div class="stage"><canvas id="old" width="560" height="800"></canvas></div></figure>
+    <figure><figcaption>Bending test</figcaption><div class="stage"><canvas id="new" width="560" height="800"></canvas></div></figure>
+  </div>
+  <div class="row">
+    <button class="main" id="pump">Fist pump</button>
+    <button id="slow" aria-pressed="false">Slow motion</button>
+    <button id="legs" aria-pressed="false">Zoom on the knees</button>
+  </div>
+</main>
+<script src="rig/mesh.js"></script>
+<script src="rig/rig.js"></script>
+<script>
+(function(){
+  "use strict";
+  var FULL = [40, 118, 560, 800], view = FULL.slice(), wantLegs = false;
+  var DIR = "../assets/mascot/climber/variants/nopack/";
+  // ---- today's version, frame for frame
+  var IDLE = [["idle/idle-01", 900], ["idle/idle-02", 300], ["idle/idle-03", 400], ["idle/idle-04", 300], ["idle/idle-03", 300], ["idle/idle-02", 350]];
+  var BLINK = [["blink/blink-01", 60], ["blink/blink-02", 90], ["blink/blink-01", 60]];
+  var PUMP = [[1, 200], [2, 480], [1, 160], [2, 480], [3, 420]].map(function(s){ return ["move/move-fist-pump-"+s[0], s[1]]; });
+  var names = {}; IDLE.concat(BLINK, PUMP).forEach(function(f){ names[f[0]] = 1; });
+  function oldPlayer(img){
+    var t = 0, cycle = 0, q = [], breath = null, pumping = false;
+    function fill(){
+      var blink = cycle++ % 2 === 1;
+      q = blink ? [["idle/idle-01", 300]].concat(BLINK, [["idle/idle-01", 600]], IDLE.slice(1)) : IDLE.slice();
+      var total = q.reduce(function(a, f){ return a+f[1]; }, 0), hold = total - 1650;
+      breath = { t:0, total:total, a:hold*0.6, b:hold+500 };
+    }
+    function ease(u){ return u<=0 ? 0 : u>=1 ? 1 : (1-Math.cos(Math.PI*u))/2; }
+    fill();
+    return {
+      pump:function(){ if(pumping) return; pumping = true; q = PUMP.slice(); t = 0; breath = null; },
+      step:function(dt){ t += dt*1000; if(breath) breath.t += dt*1000; while(t>=q[0][1]){ t -= q[0][1]; q.shift(); if(!q.length){ pumping = false; fill(); } } },
+      draw:function(cv){
+        var x = cv.getContext("2d"), k = cv.width/view[2]; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.setTransform(k, 0, 0, k, -view[0]*k, -view[1]*k);
+        x.save(); x.translate(342, 834); x.scale(1, 24/176); var g = x.createRadialGradient(0, 0, 0, 0, 0, 176);
+        g.addColorStop(0, "rgba(20,14,8,.42)"); g.addColorStop(0.55, "rgba(20,14,8,.17)"); g.addColorStop(1, "rgba(20,14,8,0)"); x.fillStyle = g; x.fillRect(-176, -176, 352, 352); x.restore();
+        var s = 0; if(breath) s = breath.t<breath.b ? ease((breath.t-breath.a)/(breath.b-breath.a)) : 1-ease((breath.t-breath.b)/(breath.total-breath.b));
+        x.translate(320, 839); x.scale(1-0.002*s, 1+0.011*s); x.drawImage(img[q[0][0]], -320, -839, 640, 960);
+      }
+    };
+  }
+  function load(src){ return new Promise(function(ok, no){ var i = new Image(); i.onload = function(){ ok(i); }; i.onerror = function(){ no(new Error("Could not load "+src)); }; i.src = src; }); }
+  function all(map){ var k = Object.keys(map); return Promise.all(k.map(function(n){ return load(map[n]); })).then(function(a){ var o = {}; k.forEach(function(n, i){ o[n] = a[i]; }); return o; }); }
+  var src = window.BEND_DATA || {}; // the standalone copy carries its pictures inside the page
+  var oldMap = {}; Object.keys(names).forEach(function(n){ oldMap[n] = src.old ? src.old[n] : DIR+n+".png"; });
+  (src.parts ? Promise.resolve(src.parts) : fetch("rig/parts/parts.json").then(function(r){ return r.json(); })).then(function(P){
+    var m = {}; Object.keys(P.parts).forEach(function(n){ m[n] = src.img ? src.img[n] : "rig/parts/"+n+".png"; });
+    return Promise.all([P, all(m), all(oldMap)]);
+  }).then(function(r){
+    var cOld = document.getElementById("old"), cNew = document.getElementById("new"), slow = false;
+    function fit(){ [cOld, cNew].forEach(function(c){ var w = Math.round(Math.min(1120, c.clientWidth*Math.min(3, window.devicePixelRatio||1))); if(w && c.width!==w){ c.width = w; c.height = Math.round(w*800/560); } }); }
+    if(!window.BEND_FIXED){ fit(); addEventListener("resize", fit); }
+    var rig = CruxRig(cNew, r[0], r[1]), old = oldPlayer(r[2]);
+    function pump(){ rig.pump(); old.pump(); }
+    function zoom(on, dt){ var to = on ? [190, 478, 310, 443] : FULL, k = 1-Math.exp(-dt*9); for(var i=0;i<4;i++) view[i] += (to[i]-view[i])*k; }
+    function step(dt){ rig.step(dt); old.step(dt); }
+    function draw(){ rig.draw(view); old.draw(cOld); }
+    window.bendLab = { step:step, draw:draw, pump:pump, view:view, rig:rig };
+    if(window.BEND_FIXED) return;
+    document.querySelectorAll("figure").forEach(function(f){ f.addEventListener("click", pump); });
+    document.getElementById("pump").addEventListener("click", pump);
+    function toggle(id, fn){ var b = document.getElementById(id); b.addEventListener("click", function(){ var on = b.getAttribute("aria-pressed")!=="true"; b.setAttribute("aria-pressed", on); fn(on); }); }
+    toggle("slow", function(on){ slow = on; }); toggle("legs", function(on){ wantLegs = on; });
+    var last = 0; requestAnimationFrame(function loop(now){ var dt = last ? Math.min(0.05, (now-last)/1000) : 0; last = now; zoom(wantLegs, dt); step(dt*(slow ? 0.25 : 1)); draw(); requestAnimationFrame(loop); });
+  }).catch(function(e){ document.getElementById("msg").textContent = "This page could not start: "+e.message; });
+})();
+</script>
+</body>
+</html>
