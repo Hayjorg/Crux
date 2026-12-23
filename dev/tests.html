@@ -4034,7 +4034,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     await boot(seed); await startOrResume();
     var B = W.__cruxBuddy, box = $("restBuddy");
     function clip(){ return $("rbPet").getAttribute("data-clip"); }
-    expect(!box.hidden && clip()==="idle", "no buddy on the timer: "+clip());
+    var hr = new Date().getHours(); // the buddy curls up for the night between 23:00 and 05:00 even before a rest, so the first clip depends on the clock
+    expect(!box.hidden && clip()===((hr>=23 || hr<5) ? "curlup" : "idle"), "no buddy on the timer: "+clip());
     var C = W.__cruxTimer; C.load([{ kind:"rest", label:"REST", ms:60000 }, { kind:"work", label:"WORK", ms:10000 }], { kind:"custom" });
     await click("startBtn", 300);
     expect(/curlup|asleep/.test(clip()) && box.hasAttribute("data-z") && $("rbBird").hidden, "not napping in the rest: "+clip());
