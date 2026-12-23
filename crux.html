@@ -10622,12 +10622,12 @@
     var tries = 0;
     (function go(){ if(cmPlay(mv) || ++tries>=4 || document.getElementById("view-home").hidden) return; setTimeout(go, 900); })(); // waits out the level-up jump
   }
-  // Now and then, when nothing else is going on: a stretch, or a puff of chalk off his hand.
+  // Now and then, when nothing else is going on: a stretch. (The chalk blow is parked from the ambient pool 2026-12-23: its dust cloud washes out the face. Put "chalkblow" back in the pick to revive it.)
   function cmAmbient(){
     clearTimeout(cmAmbientTimer);
     if(prefersReducedMotion) return;
     cmAmbientTimer = setTimeout(function(){
-      if(!cm && !pendingMove) cmPlay(Math.random()<0.5 ? "stretch" : "chalkblow");
+      if(!cm && !pendingMove) cmPlay("stretch");
       cmAmbient();
     }, 35000 + Math.random()*35000);
   }
