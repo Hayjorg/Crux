@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
   for (const n in P.parts) imgs[n] = 'data:image/png;base64,'+fs.readFileSync(`${dir}/parts/${n}.png`).toString('base64');
   const b = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage();
   pg.on('console', m => console.log(m.text())); pg.on('pageerror', e => console.log('ERR', e.message));
-  await pg.setContent('<canvas id=c width=640 height=960></canvas>'); await pg.addScriptTag({ path:dir+'/rig.js' });
+  await pg.setContent('<canvas id=c width=640 height=960></canvas>'); await pg.addScriptTag({ path:dir+'/mesh.js' }); await pg.addScriptTag({ path:dir+'/rig.js' });
   const url = await pg.evaluate(async ({ P, imgs, ts, cols, crop }) => {
     const I = {}; for (const n in imgs) { I[n] = new Image(); I[n].src = imgs[n]; await I[n].decode(); }
     const c = document.getElementById('c'), rig = CruxRig(c, P, I), rows = Math.ceil(ts.length/cols), s = document.createElement('canvas');

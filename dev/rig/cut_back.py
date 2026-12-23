@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Cuts the no-backpack climber's two-hand hang (climb-hang-two, seen from behind) into the parts dev/rig/climb.js bends.
+python3 dev/rig/cut_back.py -> dev/rig/parts-back/. One painting only. Each limb is straightened into a strip with its painted width kept."""
+import json, os
+import numpy as np, cv2
+from PIL import Image, ImageDraw
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "parts-back"); W, H = 640, 960
+im = np.asarray(Image.open(os.path.join(HERE, "../../assets/mascot/climber/variants/nopack/climb/climb-hang-two.png")).convert("RGBA")).astype(np.float32)
+os.makedirs(OUT, exist_ok=True)
+A = im[..., 3]/255; rgb = im[..., :3].copy()
+solid = (A > 0.97).astype(np.uint8)          # colour under the soft outline comes from just inside it
+_, lab = cv2.distanceTransformWithLabels(1-solid, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+ys, xs = np.where(solid); idx = np.zeros(lab.max()+1, int); idx[lab[ys, xs]] = np.arange(len(ys))
+rgb = np.where((A < 0.97)[..., None], rgb[ys[idx[lab]], xs[idx[lab]]], rgb)
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+def poly(pts):
+    k = 4; m = Image.new("L", (W*k, H*k), 0); ImageDraw.Draw(m).polygon([(x*k, y*k) for x, y in pts], fill=255)
+    return np.asarray(m.resize((W, H), Image.BOX)).astype(np.float32)/255
+def smooth(points, n=12):
+    p = np.array(points, float); out = []
+    for i in range(len(p)):
+        a, b, c, d = p[i-1], p[i], p[(i+1) % len(p)], p[(i+2) % len(p)]
+        for t in np.arange(n)/n: out.append(tuple(0.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3)))
+    return out
+parts, prof = {}, {}
+def save(name, c, a, pad=3):
+    a = np.clip(a, 0, 1); ys, xs = np.where(a > 0.004); y0, y1, x0, x1 = max(ys.min()-pad, 0), min(ys.max()+pad+1, a.shape[0]), max(xs.min()-pad, 0), min(xs.max()+pad+1, a.shape[1])
+    Image.fromarray(np.dstack([np.clip(c, 0, 255), a*255])[y0:y1, x0:x1].round().astype(np.uint8)).save(os.path.join(OUT, name+".png"))
+    parts[name] = {"x": int(x0), "y": int(y0), "w": int(x1-x0), "h": int(y1-y0)}
+def strip(name, c, ys, mid, half, shape, wide=60):
+    """Straighten a limb: one texture row per picture row, stretched to the same width. `shape` is the limb's half-width, kept for drawing."""
+    u = (np.arange(wide)+0.5)/wide*2-1
+    mx = (mid[:, None]+half[:, None]*0.97*u[None]).astype(np.float32); my = np.repeat(ys[:, None], wide, 1).astype(np.float32)
+    t = cv2.remap(c.astype(np.float32), mx, my, cv2.INTER_CUBIC)
+    save(name, t, np.ones(t.shape[:2]), 0)
+    prof[name] = [round(float(v), 2) for v in np.interp(np.linspace(0, len(ys)-1, 24), np.arange(len(ys)), shape)]
+
+HEAD = smooth([(320, 119), (290, 120.5), (275, 124), (240, 135), (210, 158), (188, 190), (172, 225), (167.5, 258), (172, 290), (184, 317), (205, 336), (235, 350), (270, 359.5), (320, 363.5), (365, 360), (405, 351), (437, 334), (458, 312), (470, 280), (471.5, 250), (464, 222), (450, 188), (425, 156), (395, 134), (364, 124.5), (350, 120.5)])
+m_head = poly(HEAD); save("head", rgb, A*m_head)
+BAG = smooth([(373, 531), (378, 523), (389, 520), (392, 516), (400, 514.5), (410, 517), (414, 521), (428, 524), (437, 530), (437, 538), (434, 545), (437, 570), (439.5, 596), (434, 606), (420, 613), (402, 615.5), (384, 612), (370, 606), (364.5, 598), (367, 575), (372, 545)])
+m_bag = poly(BAG); save("bag", rgb, A*m_bag)
+
+# the picture without its chalk bag: the right hip is the left hip mirrored
+m2 = cv2.GaussianBlur(cv2.dilate(m_bag, np.ones((7, 7))), (0, 0), 1)[..., None]
+M = np.float32([[-1, 0, 640], [0, 1, 0]]); flip = lambda p: cv2.warpAffine(p, M, (W, H), flags=cv2.INTER_LINEAR)
+clean = rgb*(1-m2)+flip(rgb)*m2; cleanA = np.where(m2[..., 0] > 0.01, np.maximum(flip(A)*m2[..., 0], A*(1-m2[..., 0])), A)
+
+# body: tee without sleeves, belt, and the seat of the shorts
+body = clean.copy()
+for y in range(300, 366):                     # tee and neck carry on up behind the head
+    s = 366+(366-y) % 30; body[y] = np.where((np.abs(xx[y]-320) < 36)[:, None], rgb[370+(366-y) % 7]*0.85, body[s])
+hem = smooth([(318, 320), (258, 330), (251, 362), (236, 384), (227, 402), (226, 420), (231, 450), (232, 480), (228, 505), (231, 520), (227, 535), (231, 550), (230, 580), (229, 598), (240, 611), (275, 619), (300, 623), (320, 626),
+              (340, 623), (365, 619), (400, 611), (411, 598), (410, 580), (409, 550), (413, 535), (409, 520), (412, 505), (408, 480), (409, 450), (414, 420), (413, 402), (404, 384), (389, 362), (382, 330)], 6)
+m_body = poly(hem)
+ba = m_body*np.where((yy < 366) | (cv2.dilate(m_bag, np.ones((13, 13))) > 0), 1, cleanA)
+rim = np.clip(1-cv2.GaussianBlur(m_body, (0, 0), 1.4), 0, 1)*(yy < 425)
+save("body", body*(1-0.35*np.clip(rim*1.6, 0, 1))[..., None], ba)
+
+for side, P, a, c in (("R", rgb, A, clean), ("L", flip(rgb), flip(A), flip(rgb))):   # the left side is cut from the mirrored picture
+    f = (lambda p: p) if side == "R" else flip
+    hd = f(m_head)
+    ys_ = np.arange(104, 332).astype(np.float32); ky = [104, 112, 140, 165, 190, 205, 225, 250, 280, 305, 332]
+    edge = lambda y: float(470+np.argmax(a[int(y), 470:540] < 0.5))
+    out_ = np.array([edge(y) for y in ky[:-1]]+[472.0]); half = np.array([23, 23, 27.5, 30, 28.5, 27, 25.5, 25, 25, 25, 25.0])
+    mid = out_-half
+    # paint only from the forearm (nothing covers it), run back and forth up the limb; the painted width is kept
+    hh = cv2.GaussianBlur(np.interp(ys_, ky, half).astype(np.float32)[None], (0, 0), 5)[0]
+    sy = (117+np.abs((ys_-117+67) % 134-67)).astype(np.float32); sy[ys_ < 117] = ys_[ys_ < 117]
+    strip("arm"+side, P, sy, np.interp(sy, ky, mid), np.interp(sy, ys_, hh), hh)
+    HAND = smooth([(441, 78), (442, 66), (448, 60), (447, 48), (454, 37), (466, 33), (476, 38), (489, 35.5), (501, 44), (510, 45), (519, 52), (522, 60), (526, 68), (523, 77), (517, 80), (516, 92), (509, 102), (503, 110), (480, 116), (457, 109), (447, 98), (442, 88)])
+    hm = poly(HAND)*a*np.clip((115-yy)/9, 0, 1)
+    save("hand"+side, P, hm)
+    M3 = cv2.getPerspectiveTransform(np.float32([(400, 367), (421, 417), (470, 368), (452, 320)]), np.float32([(0, 0), (60, 0), (60, 64), (0, 64)]))
+    sl = cv2.warpPerspective(P, M3, (60, 64), flags=cv2.INTER_AREA); hid = cv2.warpPerspective(np.maximum(hd, 1-a), M3, (60, 64)) > 0.02
+    sl = cv2.inpaint(np.clip(sl, 0, 255).astype(np.uint8), cv2.dilate(hid.astype(np.uint8), np.ones((3, 3)))*255, 4, cv2.INPAINT_TELEA).astype(np.float32)
+    v = (np.arange(60)+0.5)/60*2-1; sl *= (0.55+0.45*np.clip((1-np.abs(v))*30/2, 0, 1))[None, :, None]
+    save("sleeve"+side, sl, np.ones((64, 60)), 0)
+    # leg: skin from the cuff to the ankle, carried up inside the shorts
+    ys_ = np.arange(668, 797).astype(np.float32); l = np.array([330+np.argmax(a[int(y), 330:380] > 0.5) for y in ys_], np.float32); r = np.array([380+np.argmax(a[int(y), 380:430] < 0.5) for y in ys_], np.float32)
+    l[ys_ > 776] = l[ys_ <= 776][-1]; r[ys_ > 782] = r[ys_ <= 782][-1]
+    g = lambda q: cv2.GaussianBlur(q[None], (0, 0), 3, borderType=cv2.BORDER_REPLICATE)[0]
+    mid, half = g((l+r)/2), g((r-l)/2)
+    up = 88; ref = 668+np.abs((np.arange(up)[::-1]) % 60-30)      # mirrored rows
+    Y = np.concatenate([ref, ys_]).astype(np.float32); mm = np.interp(Y, ys_, mid); hh = np.interp(Y, ys_, half)
+    shoe_y = np.where(Y > 764, 1528-Y, Y).astype(np.float32)      # nothing of the shoe in the skin
+    strip("leg"+side, P, shoe_y, np.interp(shoe_y, ys_, mid), np.interp(shoe_y, ys_, half), np.concatenate([np.linspace(30, half[0], up), half]))
+    lum = P.mean(2); skin = ((lum > 105) & (P[..., 2] > 70) & (yy < 800) & (yy > 660) & (xx > 330)).astype(np.uint8)
+    n, lb = cv2.connectedComponents(cv2.morphologyEx(skin, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
+    sk = cv2.morphologyEx((lb == lb[740, 368]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    sk = np.maximum(sk, (yy < 766).astype(np.uint8)); sk = cv2.GaussianBlur(cv2.dilate(sk, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 0.7)
+    save("shoe"+side, P, a*(xx > 322)*(1-sk)*(yy > 764)*np.maximum(yy > 788, np.abs(xx-366) < 15))
+    # shorts leg (always from the side without the bag)
+    q = flip(rgb); qa = flip(A)
+    TH = [(321, 583), (410, 583), (411, 630), (416, 640), (418.5, 652), (412, 663), (397, 668), (370, 669), (340, 669), (326, 664), (322, 650), (323, 640), (321, 628)]
+    leghole = poly([(333, 656), (345, 655), (370, 654), (396, 656), (397, 680), (332, 680)])
+    save("short"+side, q, poly(TH)*qa*(1-leghole))
+json.dump({"size": [W, H], "parts": parts, "half": prof}, open(os.path.join(OUT, "parts.json"), "w"), indent=1); print({k: (v["x"], v["y"], v["w"], v["h"]) for k, v in parts.items()})
