@@ -16,10 +16,13 @@ it stops at the first failure, such as a used-up limit. Each picture is one Chat
 ## Check
 
 `python3 check.py painted` (needs `numpy opencv-python-headless`; the PC has no Python, so bring the pictures to a cloud session).
-It checks canvas, background, pose and size against the guide, head size, colors and clay texture against the current art, then writes
+It checks canvas, background, pose and size against the guide, head size, colors and clay texture against the current art, and that no gold buckle shows on his back, then writes
 cut-out copies and `painted/fitted/check.jpg`. It can't see a sixth finger or a wrong fold, so always look at `check.jpg`.
 
-Tried on: the current painted pieces drawn in three of these poses (pass, also on a white background); and the same picture at 90% size, mirrored, moved,
+We only ever see his back, so no buckle, fly or button (Hayden, 2026-12-23). `climb-hang-two`, `climb-mid-reach-left-v2` and `climb-chalk-up` have a buckle there by mistake:
+don't use them as look pictures. A silver buckle or a fly without gold isn't caught, so look.
+
+Tried on: the current painted pieces drawn in three of these poses (everything passes but the buckle they still have, also on a white background); and the same picture at 90% size, mirrored, moved,
 bluer, blurred, with a 12% bigger head, at the wrong moment, another pose, the slate climber and the 3D guide itself (all fail).
 
 ## The pictures (`poses.json`, in painting order)

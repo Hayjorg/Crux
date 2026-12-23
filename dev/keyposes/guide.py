@@ -20,9 +20,9 @@ for q in L['pictures']+L['calibrate']:
     for n, s in ((0, -1), (1, 1)):
         j = F['J'][s]; fa = nrm(j['wr']-j['el']); g = j['grip']; z = nrm(fa*.6+np.array([0, 0, 1.])*.55*g+fa*.4*(1-g)); y = np.array([0, 1., 0]); y = nrm(y-z*np.dot(y, z)); HAND[s].matrix_world = T(basis(np.cross(y, z), y, z), j['wr'])
         shoe_at(s, j['an'], 72, -J['toe'][n]*.15, 0)
-    PR = F['PR']; BAG.matrix_world = Matrix.Translation(F['p']+PR@np.array([.62, -.72, .36])); BK.matrix_world = T(PR, F['p']+PR@np.array([0, -.675, .53]))
+    PR = F['PR']; BAG.matrix_world = Matrix.Translation(F['p']+PR@np.array([.62, -.72, .36])); BK.hide_render = True     # the buckle is on his front, which we never see
     parts = dict(head=[HEAD], legs=[DEF['leg1'], DEF['leg-1'], SHOE[1], SHOE[-1]], arms=[DEF['arm1'], DEF['arm-1'], HAND[1], HAND[-1]], bag=[BAG], neck=[DEF['neck']], shoes=[SHOE[1], SHOE[-1]], arm=[DEF['arm-1'], DEF['slv-1'], HAND[-1]])
-    everything = list(DEF.values())+[HEAD, BAG, BK]+list(HAND.values())+list(SHOE.values())
+    everything = list(DEF.values())+[HEAD, BAG]+list(HAND.values())+list(SHOE.values())
     show(everything, only is None); [show(parts[h], False) for h in hide]
     if only: show(parts[only], True)
     if only == 'shoes':

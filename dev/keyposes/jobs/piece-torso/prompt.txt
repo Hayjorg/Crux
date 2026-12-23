@@ -4,7 +4,7 @@ Three pictures are attached.
 Picture 1 is a POSE GUIDE from a rough 3D model. Take only the pose, the size and the place on the canvas from it. Do not copy its smooth plastic look, its big cracks or its simple shoes.
 Pictures 2 and 3 are the finished game character. Take everything about the LOOK from them: the painted clay texture with fine cracks, the warm soft light from the upper left, the colors, the thin dark edges, the fists, the shoes, the shorts with rolled cuffs, and the chalk bag.
 
-Paint ONLY the clothes on his body, as a cut-out piece for animation: the cream T-shirt with both short sleeves lifted out to the sides, the belt with its buckle, and the shorts with rolled cuffs. NO head, NO arms, NO legs, NO chalk bag. Paint the whole back of the shirt, collar and shorts, also where the head and the bag would normally cover them. The sleeves and the shorts legs simply end, with a dark inside.
+Paint ONLY the clothes on his body, as a cut-out piece for animation: the cream T-shirt with both short sleeves lifted out to the sides, the plain back of the belt with its loops, and the shorts with rolled cuffs. NO head, NO arms, NO legs, NO chalk bag. This is his BACK: NO buckle, NO fly, NO button. Paint the whole back of the shirt, collar and shorts, also where the head and the bag would normally cover them. The sleeves and the shorts legs simply end, with a dark inside.
 
 Match pictures 2 and 3 for color, texture and light, and picture 1 for shape, size and place.
 Upright portrait canvas, 1024 x 1536. Transparent background. No wall, no ground, no shadow, no glow, no text, no border. Nothing touches the edge of the canvas.

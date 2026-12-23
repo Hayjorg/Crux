@@ -37,7 +37,10 @@ def fit(al, gu):   # overlap with the guide, and the change of size and place th
 REF = [cv2.imread(ART % n, -1) for n in ('reach-left', 'reach-right', 'hang-two', 'mid-reach-left-v2', 'mid-reach-right-v2')]
 RC = [colors(r) for r in REF]; RG = [grain(r) for r in REF]
 HAS = {'piece-torso': ('shirt', 'dark'), 'piece-shoes': ('orange', 'dark'), 'piece-arm': ('skin', 'shirt')}
-def check(img, guide, box=None, has=tuple(CEN)):
+def brass(a, hips):   # his belt seen from behind has no buckle: counts gold pixels along the belt
+    x, y = np.mean(hips, 0)[:2].astype(int); r = a[max(0, y-95):y+15, max(0, x-75):x+75]; v = lab(cv2.GaussianBlur(r[..., :3], (0, 0), 1.5)); L, A, B = v[..., 0], v[..., 1], v[..., 2]
+    return int(((r[..., 3] > 200) & (L > 34) & (L < 68) & (A > 4) & (A < 26) & (B > 36)).sum())
+def check(img, guide, box=None, has=tuple(CEN), hips=None):
     big, how = cut(img); a = small(big); g = small(guide); al = a[..., 3]; out = []; add = lambda ok, t: out.append((bool(ok), t))
     add('NOT' not in how, 'background: '+how); add(abs(img.shape[0]/img.shape[1]-1.5) < .02 and img.shape[1] >= 1000, 'canvas %d x %d' % (img.shape[1], img.shape[0]))
     add(max(al[0].max(), al[-1].max(), al[:, 0].max(), al[:, -1].max()) < 128, 'nothing cut off at the edge')
@@ -49,12 +52,13 @@ def check(img, guide, box=None, has=tuple(CEN)):
         if k not in C: add(False, 'no %s color found' % k); continue
         v = C[k][0]
         d = min(float(np.linalg.norm(v-r[k][0])) for r in RC if k in r); add(d < (6 if box else 9), '%s color off by %.1f' % (k, d))
+    if hips: n = brass(a, hips); add(n < 240, 'no buckle on his back (%d gold pixels)' % n)
     gr = grain(a); add(min(RG)*.7 < gr < max(RG)*1.4, 'clay texture %.1f (current art %.1f to %.1f)' % (gr, min(RG), max(RG))); return out, big, a, g
 def on(a, bg=(120, 120, 120)): k = a[..., 3:]/255.; return (a[..., :3]*k+np.array(bg)*(1-k)).astype('u1')
 if __name__ == '__main__':
     D = sys.argv[1]; ids = sys.argv[2:] or [l.strip() for l in open(os.path.join(HERE, 'jobs/order.txt')) if os.path.exists(os.path.join(D, l.strip()+'.png'))]; bad = 0; rows = []; os.makedirs(os.path.join(D, 'fitted'), exist_ok=True)
     for i in ids:
-        gu = cv2.imread(os.path.join(HERE, 'jobs', i, 'shape.png'), 0); gu = np.dstack([gu]*4); out, big, a, g = check(cv2.imread(os.path.join(D, i+'.png'), -1), gu, json.load(open(os.path.join(HERE, 'jobs', i, 'pose.json')))['head'] if i.startswith('pose') else None, HAS.get(i, tuple(CEN))); f = [t for ok, t in out if not ok]; bad += bool(f)
+        J = json.load(open(os.path.join(HERE, 'jobs', i, 'pose.json'))); gu = cv2.imread(os.path.join(HERE, 'jobs', i, 'shape.png'), 0); gu = np.dstack([gu]*4); out, big, a, g = check(cv2.imread(os.path.join(D, i+'.png'), -1), gu, J['head'] if i.startswith('pose') else None, HAS.get(i, tuple(CEN)), J['joints']['hip'] if i not in ('piece-shoes', 'piece-arm') else None); f = [t for ok, t in out if not ok]; bad += bool(f)
         print(('FAIL ' if f else 'PASS ')+i); [print('   '+('ok   ' if ok else 'FAIL ')+t) for ok, t in out]
         cv2.imwrite(os.path.join(D, 'fitted', i+'.png'), cv2.resize(big, (1024, 1536), interpolation=cv2.INTER_AREA)); cv2.imwrite(os.path.join(D, 'fitted', i+'-640.png'), a)
         e = cv2.Canny((g[..., 3] > 128).astype('u1')*255, 50, 100); ov = on(a); ov[cv2.dilate(e, np.ones((2, 2), 'u1')) > 0] = (255, 80, 0); rows.append(np.hstack([on(REF[0]), on(a), ov]))
