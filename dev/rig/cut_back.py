@@ -96,4 +96,25 @@ for side, P, a, c in (("R", rgb, A, clean), ("L", flip(rgb), flip(A), flip(rgb))
     TH = [(321, 583), (410, 583), (411, 630), (416, 640), (418.5, 652), (412, 663), (397, 668), (370, 669), (340, 669), (326, 664), (322, 650), (323, 640), (321, 628)]
     leghole = poly([(333, 656), (345, 655), (370, 654), (396, 656), (397, 680), (332, 680)])
     save("short"+side, q, poly(TH)*qa*(1-leghole))
+# the default look's backpack, from its own painting of the same pose: worn over the tee, under the head and the chalk bag
+d = np.asarray(Image.open(os.path.join(HERE, "../../assets/mascot/climber/default/climb/climb-hang-two.png")).convert("RGBA")).astype(np.float32)
+PACK = [(160+x/1.8806, 300+y/1.8826) for x, y in [(163, 60), (222, 60), (226, 120), (236, 176), (262, 171), (330, 168), (362, 174), (372, 130), (386, 60), (438, 60), (437, 108), (424, 150), (413, 196), (420, 225), (423, 310), (428, 395), (426, 418), (404, 428),
+    (398, 470), (390, 520), (384, 552), (330, 564), (240, 562), (236, 588), (202, 588), (198, 562), (152, 556), (142, 530), (100, 520), (96, 480), (94, 418), (102, 402), (98, 366), (92, 362), (92, 330), (100, 326), (106, 302), (124, 290), (134, 232), (160, 204), (190, 192), (180, 150), (170, 108)]]
+pm = poly(PACK); gc = np.where(pm > 0.5, cv2.GC_PR_FGD, cv2.GC_BGD).astype(np.uint8); gc[cv2.erode(pm, np.ones((19, 19))) > 0.9] = cv2.GC_FGD; gc[d[..., 3] < 200] = cv2.GC_BGD
+bgd = np.array([210, 190, 160]); flat = np.where(d[..., 3:] > 200, d[..., :3], bgd).astype(np.uint8)
+cv2.grabCut(cv2.cvtColor(flat, cv2.COLOR_RGB2BGR), gc, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK)
+pk = cv2.morphologyEx(np.isin(gc, (1, 3)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))); pk = cv2.erode(cv2.morphologyEx(pk, cv2.MORPH_CLOSE, np.ones((9, 9))), np.ones((3, 3))).astype(np.float32)
+save("pack", d[..., :3], cv2.GaussianBlur(pk, (0, 0), 0.9))
 json.dump({"size": [W, H], "parts": parts, "half": prof}, open(os.path.join(OUT, "parts.json"), "w"), indent=1); print({k: (v["x"], v["y"], v["w"], v["h"]) for k, v in parts.items()})
+
+# one picture for the app (assets/mascot/climber/bend/back.webp) and the table that goes with it (BEND_CUT in crux.html)
+order = sorted(parts, key=lambda k: -parts[k]["h"]); AW, G = 760, 6; x = y = G; row = 0; at = {}
+for k in order:
+    w, h = parts[k]["w"], parts[k]["h"]
+    if x+w+G > AW: x, y, row = G, y+row+G, 0
+    at[k] = (x, y); x += w+G; row = max(row, h)
+sheet = Image.new("RGBA", (AW, y+row+G))
+for k in order: sheet.paste(Image.open(os.path.join(OUT, k+".png")), at[k])
+os.makedirs(os.path.join(HERE, "../../assets/mascot/climber/bend"), exist_ok=True); sheet.save(os.path.join(HERE, "../../assets/mascot/climber/bend/back.webp"), quality=93, method=6, exact=True)
+table = "{ "+", ".join("%s:[%s]" % (k, ",".join(str(v) for v in (*at[k], parts[k]["x"], parts[k]["y"], parts[k]["w"], parts[k]["h"]))) for k in sorted(parts))+" }"
+print("BEND_CUT =", table); print("BEND_HALF =", json.dumps({"arm": prof["armR"], "leg": prof["legR"]}).replace(" ", "")); print(sheet.size)
