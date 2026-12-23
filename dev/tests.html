@@ -277,6 +277,40 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!visible("logDock") && !D.body.classList.contains("has-log-dock"), "the dock stayed after the session");
   });
 
+  // ---- rest that starts itself (2026-12-23) ----
+  test("Auto rest: logging a climb starts one rest that ends by itself; Undo takes it back; the switch turns it off", async function(){
+    var seed = clone(TEMPLATE); seed.settings.mode = "simple"; seed.timerDefaults = { workSec:45, restSec:3 }; delete seed.settings.autoRest;
+    await boot(seed); await startOrResume();
+    expect($("phaseLabel").textContent==="READY", "timer isn't free at the start");
+    await log("send");
+    expect($("phaseLabel").textContent==="REST" && $("startBtn").textContent==="Pause", "rest didn't start: "+$("phaseLabel").textContent);
+    expect(/^Rest 0?0:0\d/.test($("logDockFor").textContent), "dock reads "+$("logDockFor").textContent);
+    expect(!$("restPlus").disabled && !q("#presets .chip").disabled, "you can't change the rest while it runs");
+    await wait(3400);
+    expect($("phaseLabel").textContent==="READY" && $("startBtn").textContent==="Start", "after the rest: "+$("phaseLabel").textContent);
+    expect(saved().sessions[0].timerState.phase==="idle", "saved timer is "+saved().sessions[0].timerState.phase);
+    for(var i=0;i<20;i++) $("restPlus").click();
+    await log("fall"); await boot();
+    expect($("phaseLabel").textContent==="REST", "rest lost on a reload");
+    await log("send"); var undo = qa("#toastStack .toast-action").pop(); await click(undo, 250);
+    expect($("phaseLabel").textContent==="READY", "Undo left its rest running");
+    await log("send"); await click("resetBtn"); expect($("phaseLabel").textContent==="READY", "Reset didn't clear it");
+    await goHome(); await click("openSettingsBtn"); await click(q('.switch[data-setting="autoRest"]')); await click("closeSettingsBtn");
+    await startOrResume(); await log("send");
+    expect(saved().settings.autoRest===false && $("phaseLabel").textContent==="READY", "it started with the switch off");
+  });
+  test("Auto rest: never touches a timer you started or loaded; a preset picked during it takes over", async function(){
+    var seed = clone(TEMPLATE); seed.settings.mode = "simple"; await boot(seed); await startOrResume();
+    await click("startBtn"); await log("send");
+    expect($("phaseLabel").textContent==="WORK", "it replaced your running timer");
+    await click("resetBtn"); await click(q('#presets [data-sets="5"]')); await log("send");
+    expect(/READY/.test($("phaseLabel").textContent) && $("phaseLabel").textContent!=="READY", "it replaced a loaded program: "+$("phaseLabel").textContent);
+    await click("startBtn"); await click("startBtn"); await click("resetBtn"); await click("tbClearBtn");
+    await log("send"); expect($("phaseLabel").textContent==="REST", "no rest on a free timer");
+    await click(q('#presets [data-work="240"]'));
+    expect($("phaseLabel").textContent==="READY" && saved().timerDefaults.restSec===240, "the preset didn't take over: "+$("phaseLabel").textContent);
+  });
+
   test("Forgotten session: asks after 4 quiet hours and finishes it at the last climb, not now", async function(){
     await boot(openSeed(20, 18.5)); await wait(200);
     expect(visible("staleOverlay"), "it didn't ask about a session left open overnight");
