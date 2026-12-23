@@ -598,6 +598,27 @@ Built on the timestamp engine and `loadTimerProgram()`; free mode (no program) i
 - **Per-set log:** see the Workouts section above. Off by default, Advanced only.
 - **Tests:** `dev/tests.html`, sections "timer builder", "skip", "sound", "full screen", "saved custom timers", "Set log".
 
+## Home, calm and fluid (2026-12-23)
+
+Owner: Home was "getting busier but looking messier"; climbing should be "natural and smooth", "no glitching between poses", and removing things is fine. No new art.
+- **Pets are smaller** (dogs `w` 14, cat 11.5, birds 7, squirrel 8.5) and sit on real things. `petPerches()` lists every edge on screen: the top of a hold, hangboard or picture (`PET_TOPS`,
+  fractions of the picture) plus ledges painted in each room (`PET_LEDGES`, scene fractions; **a new room needs a row**). Spots under the top buttons, at the crop or by his head are dropped.
+  Floor pets take the clearest floor (`petFloorSpot`), away from decorations, his legs and each other. `.character-scene` is isolated, so pets sort by depth and never cover the buttons.
+- **Birds make room:** a bird sitting on the climbing board, or on the piece he is hanging from, flies elsewhere (`petLeaveClimber`), and those spots are not offered while he is there.
+- **One thing at a time** (`petAmbient`): by themselves only one pet acts, 4 to 8 s after the last thing that moved, never while the climber moves.
+- **Pet motion** (`petMove`): walks ease in and out and the legs follow the ground covered (`PET_STRIDE`), flights are an arc with a bank, pose changes go through a dip (`petPose`), a reaction by itself starts where the idle
+  loop ends (`p.next`). Sleep holds the curl-up clip's own last frames (no swap to the `asleep` sheet on Home) and waking plays it backwards. The ball bounces, rolls and has a shadow.
+- **Pet art cleaned:** `dev/pet-despill.py` took the teal backdrop tint off the dogs, cat and squirrel and pink scraps off `green-fly`. File names are the same, so the blob ids in `IMG.pets` still
+  point at the OLD pictures: **re-upload the sheets of maggie, pablo, cat and squirrel and `green-fly` and update their ids before the next Artifact publish** (rule 2). The installed app has the new ones.
+- **Light:** each room tints its pets (`--pet-light`), contact shadows, and `.scene-layers::after` dims the room's edges.
+- **Dock:** Start and Customize share one row (`.dock-main`), which gives the room about 50 px.
+- **Climbing** (replaces the "swing" in Home climb): `climbMoveDrawings` / `climbPreviewSpec` play let go, pull up, reach, catch. His body follows one cubic about the holding hand through all the drawings and each drawing shows only
+  near its own place on it; both mid frames are used in every move. The holding hand is exact at both ends and may give up to about 7 px mid-move, so the body never hops. Moves are 440 ms, faster after a finger.
+  With an outfit (no mid frames) it is stance to stance, up to about 40 degrees of turn. Hanging sways about the hand (`hangSettle` / `hangStill`, the `rotate` property on `#characterBody`).
+- **Floor climber:** he steps the way he faces and turns only at the end of his floor. A breath is 3.4 s and one movement: `mascotFadeTo` fades the next chest drawing in over the current one. That is only for these
+  near-identical drawings; never cross-fade two poses.
+- **Tests:** "Pets on Home:", "Home climb: a move ...", "Home: a breath ...", "Home: the climber keeps walking ...". Not verified on a real phone.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
