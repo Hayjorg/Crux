@@ -530,6 +530,11 @@ Hayden: "I want it to always be on holds. And not jump off and go back up when y
 - **Attempts are stored newest first.** The after-session head-shake read the oldest climb by mistake; `cmAfterSession` now reads `attempts[0]`.
 - Tests: "Log dock", "Forgotten session", "Keep climbing", "Backup reminder", "Grade row". Not verified on a real phone.
 
+## Progress over time (2026-12-23)
+
+"Over time" at the top of the Progress sheet (`renderTrends()`): hardest boulder and route with the first date you sent that grade, sessions per week for 12 weeks
+(Monday to Sunday, local time), and graded sends and flashes by grade and month for 6 months. Worked out from the log each time it opens; nothing is saved. Tests: "Progress over time:".
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.

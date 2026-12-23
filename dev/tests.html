@@ -337,6 +337,29 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/\d[:.]\d\d/.test(q("#detailAttemptList .r-time").textContent), "time reads "+q("#detailAttemptList .r-time").textContent);
   });
 
+  test("Progress over time: sessions per week, sends by grade per month and the hardest send come from the log", async function(){
+    var seed = clone(TEMPLATE), now = new Date(), n = 0; seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true;
+    function att(ts, result, grade, type, name){ n++; return { id:"tr"+n, result:result, xp:5, ts:ts, seq:n, effort:null, reason:null, note:"", gradeType:type||"boulder", grade:grade, photos:[], climbName:name||"", projectId:null }; }
+    function sess(id, ts, atts){ return { id:id, startedAt:ts, endedAt:ts+60000, timerConfig:{ workSec:45, restSec:90 }, attempts:atts, note:"", photos:[], satisfaction:null, setLog:[], location:"" }; }
+    var t0 = Date.now()-120000, lastMonth = new Date(now.getFullYear(), now.getMonth()-1, 10, 12).getTime(), old = new Date(now.getFullYear()-2, 0, 10, 12).getTime();
+    seed.sessions = [ sess("a", t0, [att(t0, "send", "V4"), att(t0, "flash", "V4"), att(t0, "fall", "V9"), att(t0, "send", "5.11", "route")]),
+      sess("empty", t0-1000, []), sess("b", lastMonth, [att(lastMonth, "send", "V3")]), sess("c", old, [att(old, "send", "V5", "boulder", "<i>Old one</i>")]) ];
+    seed.activeSessionId = null; await boot(seed); var before = JSON.stringify(saved().sessions);
+    await toTrain(); await click("trainProgressBtn", 250);
+    var weeks = q("#trendsContent .tr-weeks").getAttribute("aria-label").split(": ")[1].split(", ").map(Number);
+    expect(weeks.length===12 && weeks[11]===1 && weeks.reduce(function(x, y){ return x+y; })===2, "weeks are "+weeks);
+    var tables = qa("#trendsContent .tr-months"), rows = Array.prototype.map.call(tables[0].querySelectorAll("tbody tr"), function(tr){ return Array.prototype.map.call(tr.children, function(c){ return c.textContent; }).join("|"); });
+    expect(rows.join(" / ")==="V4||||||2 / V3|||||1|", "boulder months: "+rows.join(" / "));
+    expect(tables.length===2 && tables[1].querySelector("tbody th").textContent==="5.11", "no route table");
+    var tiles = qa("#trendsContent .tr-tile");
+    expect(tiles[0].querySelector("b").textContent==="V5" && /<i>Old one<\/i>/.test(tiles[0].textContent) && tiles[1].querySelector("b").textContent==="5.11", "hardest sends are wrong, or a name was read as markup");
+    expect($("trendsContent").scrollWidth<=$("trendsContent").clientWidth, "it's wider than the sheet");
+    await click("closeProgressBtn"); expect(JSON.stringify(saved().sessions)===before, "looking at progress changed the log");
+    var none = clone(TEMPLATE); none.sessions = []; none.activeSessionId = null; await boot(none); await toTrain(); await click("trainProgressBtn", 250);
+    expect(/Finish a session/.test($("trendsHint").textContent) && !$("trendsContent").children.length, "the empty state is wrong");
+    await click("closeProgressBtn");
+  });
+
   test("An old save (before projects) loads with every attempt detail unchanged", async function(){
     var old = oldFormatSave(); await boot(old); await goHome();
     var s = saved() || old; // the app may not re-save until something changes
