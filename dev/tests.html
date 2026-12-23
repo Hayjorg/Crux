@@ -1126,7 +1126,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="READY" && !$("workInput").disabled, "a workout's program leaked into a plain session");
     await click("startBtn", 300);
     expect($("phaseLabel").textContent==="WORK", "plain timer label: "+$("phaseLabel").textContent);
-    await click("resetBtn", 200);
+    await click("resetBtn", 100); await click("resetBtn", 200); /* work phase: two taps */
     expect($("countdown").textContent==="00:45" && $("phaseLabel").textContent==="READY", "reset: "+$("countdown").textContent);
   });
 
