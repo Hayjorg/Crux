@@ -4336,10 +4336,51 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Pets on Home: falling asleep and getting up never swap to another picture", async function(){
     await boot(petSeed()); await goHome(); await wait(300);
     var P = W.__cruxPets, dog = P.list()[0], pic = dog.pic;
-    P.touch("maggie", "hold"); var sheet = pic.style.backgroundImage; for(var i=0; i<60 && dog.clip!=="asleep"; i++) await wait(100);
+    P.touch("maggie", "hold"); await until(function(){ return dog.clip==="curlup" && !dog.wait; }, 5000, "the curl-up picture"); var sheet = pic.style.backgroundImage; for(var i=0; i<60 && dog.clip!=="asleep"; i++) await wait(100);
     expect(dog.clip==="asleep" && pic.style.backgroundImage===sheet && dog.frame>=42, "she jumped into another sleeping picture: "+dog.clip+" "+dog.frame);
     P.touch("maggie", "tap"); await wait(60); expect(pic.style.backgroundImage===sheet && dog.frame>35, "she didn't get up from where she lay: "+dog.frame);
     for(i=0; i<40 && dog.mode!=="idle"; i++) await wait(100); expect(dog.mode==="idle", "she never got up");
+  });
+  // ---- steady light and the hangboard's mount (2026-12-23) ----
+  function lightOf(img, box, half){ // mean colour of the solid pixels in a box of a picture; half = "l" / "r" of the figure
+    var c = D.createElement("canvas"); c.width = box[2]; c.height = box[3]; var x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(img, -box[0], -box[1]);
+    var d = x.getImageData(0, 0, box[2], box[3]).data, s = [0,0,0], n = 0;
+    for(var i=0;i<d.length;i+=4){ var l = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; if(d[i+3]>250 && (!half || l>110)){ s[0]+=d[i]; s[1]+=d[i+1]; s[2]+=d[i+2]; n++; } }
+    return s.map(function(v){ return v/Math.max(1, n); });
+  }
+  function picture(src){ return new Promise(function(ok, no){ var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ no(new Error("missing "+src)); }; im.src = src; }); }
+  test("Steady light: a pet's idle clip ends as bright as it starts, so the loop doesn't blink", async function(){
+    for(var a of ["maggie", "pablo", "cat", "blue", "green", "squirrel"]){
+      var im = await picture("../assets/pets/"+a+"-idle.sheet.webp"), w = im.naturalWidth/8, h = im.naturalHeight/6;
+      var f = lightOf(im, [0, 0, w, h]), l = lightOf(im, [7*w, 5*h, w, h]), d = ((l[0]+l[1]+l[2])/(f[0]+f[1]+f[2]) - 1)*100;
+      expect(Math.abs(d)<2, a+": the last frame is "+d.toFixed(1)+"% brighter than the first");
+    }
+  });
+  test("Steady light: the climber's head has no cold side, and the same brightness on the floor and on the wall", async function(){
+    for(var look of ["default", "variants/nopack"]){
+      var base = null;
+      for(var f of ["idle/idle-01", "step/step-02", "jump/jump-01", "climb/climb-reach-left", "climb/climb-reach-right", "climb/climb-mid-reach-left-v2", "climb/climb-hang-two"]){
+        var im = await picture("../assets/mascot/climber/"+look+"/"+f+".png");
+        var c = D.createElement("canvas"); c.width = 640; c.height = 960; var x = c.getContext("2d", { willReadFrequently:true }); x.drawImage(im, 0, 0); var d = x.getImageData(0, 0, 640, 960).data, n = 0, s = 0, cold = 0;
+        for(var i=0;i<d.length;i+=4){ var r = d[i], g = d[i+1], b = d[i+2]; if(d[i+3]>250 && r>150 && r>g && g>b && r-b>30 && r-b<130){ n++; s += r*0.3+g*0.59+b*0.11; } if(/^(idle|step|jump)/.test(f) && look!=="default" && d[i+3]>250 && b>r+4 && r>110) cold++; }
+        s /= n; if(base===null) base = s;
+        expect(Math.abs(s-base)<9, look+" "+f+": skin and shirt brightness "+s.toFixed(0)+" against "+base.toFixed(0)); expect(cold<500, look+" "+f+": "+cold+" cold blue pixels on him");
+      }
+    }
+  });
+  test("Hangboard: it is bolted to a backing with posts in every room, and they move with it in Arrange", async function(){
+    for(var env of ["garage", "homewall", "local", "club", "dream"]){
+      var seed = clone(TEMPLATE); seed.settings.pets = false; seed.settings.devLevel = 50; seed.character.selectedEnvironmentId = env; seed.character.decorations = ["hangboard"]; await boot(seed); await goHome(); await wait(300);
+      var hb = D.querySelector('#sceneLayers [data-decor-id="hangboard"]').getBoundingClientRect(), m = D.querySelector('#sceneLayers [data-mount-for="hangboard"] img'); expect(m, env+": no mount");
+      var r = m.getBoundingClientRect(), hero = $("homeHero").getBoundingClientRect();
+      expect(r.left<hb.left && r.right>hb.right && r.bottom>hb.bottom, env+": the backing doesn't surround the board"); expect(r.top<=hero.top+1, env+": the posts stop in mid-air "+Math.round(r.top-hero.top)+"px below the ceiling");
+    }
+    $("arrangeToggleBtn").click(); await wait(100);
+    var el = D.querySelector('#sceneLayers [data-decor-id="hangboard"]'), q = el.getBoundingClientRect(), x0 = q.left+q.width/2, y0 = q.top+q.height/2;
+    function ev(t, x, y){ el.dispatchEvent(new W.PointerEvent(t, { pointerId:1, pointerType:"mouse", button:0, buttons:1, bubbles:true, cancelable:true, clientX:x, clientY:y })); }
+    ev("pointerdown", x0, y0); for(var k=1;k<=5;k++) ev("pointermove", x0+k*3, y0+k*8); 
+    var mt = D.querySelector('#sceneLayers [data-mount-for="hangboard"]').getBoundingClientRect(), now = el.getBoundingClientRect(); ev("pointerup", x0+15, y0+40);
+    expect(now.top>q.top+5, "the board didn't move"); expect(Math.abs(mt.left-now.left)<1.5 && Math.abs(mt.top-now.top)<1.5, "the mount stayed behind: "+[mt.left-now.left, mt.top-now.top].map(Math.round));
   });
   test("Pets on Home: birds sitting on the climbing wall make room when he climbs it", async function(){
     await boot(petSeed("homewall")); await goHome(); await wait(400); var P = W.__cruxPets, C = W.__cruxClimb;
@@ -5168,9 +5209,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     P.dismount(); await wait(200);
     // off the board (the room on the right) and nowhere near a target: just a tap
     var sc = $("characterScene").getBoundingClientRect(), vis = P.vis();
-    var cx = stageCenter(); ptr("pointerdown", "mouse", cx.x, cx.y); await wait(420); ptr("pointermove", "mouse", sc.left+sc.width*0.9, sc.top+sc.height*0.3); await wait(30);
+    var cx = stageCenter(); ptr("pointerdown", "mouse", cx.x, cx.y); await wait(420); ptr("pointermove", "mouse", sc.left+sc.width*0.93, sc.top+sc.height*0.42); await wait(30);
     expect(P.gesture()==="armed" && !D.getElementById("perchRing"), "off the board, far from targets, should only be armed: "+P.gesture());
-    ptr("pointerup", "mouse", sc.left+sc.width*0.9, sc.top+sc.height*0.3); await wait(100);
+    ptr("pointerup", "mouse", sc.left+sc.width*0.93, sc.top+sc.height*0.42); await wait(100);
     expect(C.state()===null && P.state()===null && !P.running(), "a drop off the board started something");
   });
 

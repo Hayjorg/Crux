@@ -619,6 +619,20 @@ Owner: Home was "getting busier but looking messier"; climbing should be "natura
   near-identical drawings; never cross-fade two poses.
 - **Tests:** "Pets on Home:", "Home climb: a move ...", "Home: a breath ...", "Home: the climber keeps walking ...". Not verified on a real phone.
 
+## Steady light and the hangboard's mount (2026-12-23)
+
+Owner: "glitchy lighting on the character", rarer ones on the pets, and hangboards that "look like they are floating".
+- **Climber art:** `dev/climber-light.py` evens the painted light on the head (one cheek was bluer, and jumped sides when he was mirrored) and matches skin, shirt and shorts between poses.
+  Done for `default/` and `variants/nopack/`, their faces and the five move sheets; run it **once** on any new frame of those looks. Desert, slate and moss are untouched. Outlines (alpha) never change.
+- **Pet art:** `dev/pet-steady.py` holds each clip to the light of its first frame, so a loop doesn't blink when it restarts. Run it on any new sheet (`--report` measures).
+- **Pet clips:** `petPlay` keeps the old picture until the new sheet has loaded (`p.wait`, `PET_SHEETS`), instead of going blank.
+- **Lamps** swell slowly (`lampFlicker`, 11 s, 7%): a quick dip reads as a glitch on him.
+- **Hangboard:** `mount:` on its `ACCESSORIES` row draws `assets/decor/hangboard-mount.webp` (posts from the ceiling and a plank, made by `dev/hangboard-mount.py`) behind it; the mount follows it in Arrange.
+  It may hang in a room's `rig` area (`ROOM_ZONES`), which only the hangboard uses, and stays clear of the climbing wall. `--mount-light` tones it per room.
+- **Before the next Artifact publish** (rule 2; file names did not change, so nothing warns): re-upload every `default/` and `nopack/` climber frame, the default faces, the five move sheets
+  and all pet sheets, and update their blob ids. `IMG.decor.hangboardMount` has no blob id yet. The installed app has the new ones.
+- **Tests:** "Steady light:" and "Hangboard:". Not verified on a real phone.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".

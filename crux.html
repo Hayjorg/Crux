@@ -386,8 +386,8 @@
     background:radial-gradient(circle, rgba(var(--gc,255,196,110),0.5) 0%, rgba(var(--gc2,255,176,90),0.16) 45%, transparent 72%);
     filter:blur(1px);
   }
-  .lamp-glow.flicker{animation:lampFlicker 4.5s ease-in-out infinite;}
-  @keyframes lampFlicker{0%,100%{opacity:1;}45%{opacity:0.85;}52%{opacity:1;}78%{opacity:0.92;}}
+  .lamp-glow.flicker{animation:lampFlicker 11s ease-in-out infinite;} /* one slow swell: the quick dip it used to have washed over the climber like a glitch */
+  @keyframes lampFlicker{0%,100%{opacity:1;}50%{opacity:0.93;}}
   .dust-mote{
     position:absolute;width:3px;height:3px;border-radius:50%;
     background:rgba(255,232,190,0.75);animation:dustFloat 9s ease-in-out infinite;
@@ -407,8 +407,15 @@
      stops mobile from scrolling the page instead of moving the piece. */
   .decor-zones{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
   .decor-zones polygon{fill:color-mix(in srgb, var(--accent) 24%, transparent);stroke:var(--accent);stroke-width:2px;stroke-linejoin:round;vector-effect:non-scaling-stroke;}
+  /* What the hangboard is bolted to: posts from the ceiling and a plank backing (dev/hangboard-mount.py, 500 x 1300, the board at 30..470 across, 26 above its foot). */
+  .decor-mount{position:absolute;aspect-ratio:1/0.326;pointer-events:none;}
+  .scene-layers .decor-mount img{left:-6.8%;bottom:-18.2%;width:113.6%;filter:var(--mount-light, none) drop-shadow(4px 5px 5px rgba(12,7,3,0.45));}
+  .scene-layers [data-decor-id="hangboard"]{filter:var(--mount-light, none);} /* its shadow is painted on the backing */
+  .scene-layers[data-room="club"]{--mount-light:brightness(.86) saturate(1.05);}
+  .scene-layers[data-room="local"]{--mount-light:brightness(.92) saturate(.85);}
+  .scene-layers[data-room="dream"]{--mount-light:brightness(1.06) saturate(.88);}
   .scene-layers.arrange-mode{pointer-events:auto;}
-  .scene-layers.arrange-mode img{cursor:grab;touch-action:none;outline:2px dashed color-mix(in srgb, var(--accent) 65%, transparent);outline-offset:3px;border-radius:6px;}
+  .scene-layers.arrange-mode .scene-layer-img{cursor:grab;touch-action:none;outline:2px dashed color-mix(in srgb, var(--accent) 65%, transparent);outline-offset:3px;border-radius:6px;}
   .scene-layers.arrange-mode img.dragging{cursor:grabbing;z-index:5;outline-color:var(--accent);filter:drop-shadow(0 5px 10px var(--shadow));}
   /* The climber sits above the decoration layer, and its sprite's box (transparent padding
      included) covers a large part of the wall — in Arrange mode that swallowed presses meant
@@ -8193,6 +8200,7 @@
       holdGray:      asset("decor/hold-gray.png",      "244dfba43e7705f8d81c5517d295589f"),
       wallVolume:    asset("decor/wall-volume.png",    "6749f3f8422e43189dd018899f200da6"),
       hangboard:     asset("decor/hangboard.png",      "200fbf4df0909564b7bcb2e00e55ff84"),
+    hangboardMount: asset("decor/hangboard-mount.webp", ""), // the posts and backing it is bolted to; blob id empty until Claude uploads it
     hangboardClean: asset("decor/hangboard-clean.png", "438930c65acc153eb7a1158abce13359"),      // round 3 redraws: the older two were cut off at the edges
     mountainPrintClean: asset("decor/mountain-print-clean.png", "0be77aaba5ba3cb88d1fdb67c76f6b58"),
       mountainPrint: asset("decor/mountain-print.png", "756709da6e5dab92a39fb038e737ee54"),
@@ -8832,7 +8840,7 @@
     { id:"holdpurple", perch:"hang",  name:"Purple Hold",   img:IMG.wall.r2_hold_purple,  ar:1.884, x:22,   y:67.8,  w:4.6 },
     { id:"holdgray", perch:"hang",    name:"Gray Hold",     img:IMG.wall.r2_hold_grey,    ar:0.992, x:12,   y:74.1,  w:6.4 },
     { id:"holdvolume", perch:"hang",  name:"Wall Volume",   img:IMG.wall.r2_hold_blue,    ar:0.869, x:27.5, y:13.75, w:6.8 },
-    { id:"hangboard", perch:"hang",   name:"Hangboard",     img:IMG.decor.hangboardClean, ar:0.326, x:48, y:19,   w:26 },
+    { id:"hangboard", perch:"hang",   name:"Hangboard",     img:IMG.decor.hangboardClean, mount:IMG.decor.hangboardMount, ar:0.326, x:54.5, y:19,   w:26 },
     { id:"artprint",    name:"Mountain Print",img:IMG.decor.mountainPrintClean, ar:1.071, x:61.5, y:36.65, w:11 },
     { id:"wallshelf", perch:"sit",   name:"Wall Shelf",    img:IMG.wall.r2_shelf,        ar:0.933, x:71,   y:49, w:20 },
     { id:"climbshoes", perch:"stand",  name:"Climbing Shoes",img:IMG.wall.r2_shoes,        ar:0.8, x:60.5, y:83.24, w:10 },
@@ -8846,7 +8854,7 @@
     { from:"homewall", id:"stepstool", perch:"sit",  name:"Step Stool",    img:IMG.rooms.homewall.stepStool,   ar:0.903, w:15, x:6,  foot:96 },
     { from:"homewall", id:"toolbox", perch:"sit",    name:"Toolbox",       img:IMG.rooms.homewall.toolbox,     ar:0.913, w:16, x:23, foot:98 },
     { from:"homewall", id:"deskfan",    name:"Desk Fan",      img:IMG.rooms.homewall.deskFan,     ar:1.285, w:14, x:4,  foot:84 },
-    { from:"homewall", id:"campusrungs", perch:"hang",name:"Campus Rungs",  img:IMG.rooms.homewall.campusRungs, ar:1.203, w:12, x:56, y:24 },
+    { from:"homewall", id:"campusrungs", perch:"hang",name:"Campus Rungs",  img:IMG.rooms.homewall.campusRungs, ar:1.203, w:12, x:56, y:30 },
     { from:"homewall", id:"beanbag", perch:"sit",    name:"Beanbag",       img:IMG.rooms.homewall.beanbag,     ar:0.866, w:20, x:40, foot:99 },
     { from:"local", id:"chalkbucket", perch:"stand",   name:"Chalk Bucket",  img:IMG.rooms.local.chalkBucket,    ar:0.869, w:16, x:8,  foot:97 },
     { from:"local", id:"brushstick",    name:"Brush Stick",   img:IMG.rooms.local.brushStick,     ar:1.039, w:20, x:56, foot:90 },
@@ -8869,24 +8877,24 @@
   function accessoryAvailable(a){ return !a.from || roomUnlocked(a.from); }
   // ---- where each piece may go (see "Decoration zones" in AGENTS.md) ----
   // Four kinds of place per room, as convex polygons in percent of the scene (x across, y down), read off the paintings:
-  // board = the climbing wall, wall = the back wall, beam = beams / headers / door frames, floor = the floor (its top edge is the floor line).
+  // board = the climbing wall, wall = the back wall, beam = beams / headers / door frames, rig = open air where the hangboard may hang from its own posts, floor = the floor (its top edge is the floor line).
   // lean = how far the board's left and right edges travel sideways per unit of height, tilt = the slope of its rows at the top
   // (they are level at the bottom): together they give a hold the angle of the wall at the exact spot it is bolted to.
   var ROOM_ZONES = {
     garage:  { board:[[[4,76],[24,76],[57,6],[59,0],[16,0]]],       lean:[0.13,0.38], tilt:0.16,
       wall:[[[28,71],[85,71],[85,22],[52,22]]], beam:[[[53,13],[86,13],[86,22],[51,22]]], floor:79.5 },
     homewall:{ board:[[[5,76],[23,76],[55.5,2],[55.5,-9],[20,-9]]], lean:[0.14,0.35], tilt:0.16,
-      wall:[[[29,72],[74,72],[74,23],[50,23]], [[74,72],[92,72],[92,38],[74,38]]], beam:[[[50,19],[90,12],[90,18],[49,24]]], floor:79.5 },
+      wall:[[[29,72],[74,72],[74,23],[50,23]], [[74,72],[92,72],[92,38],[74,38]]], beam:[[[50,19],[90,12],[90,18],[49,24]]], rig:[[[57,8],[92,8],[92,36],[49,36]]], floor:79.5 },
     local:   { board:[[[0,78],[28,74],[59,0],[0,0]]],               lean:[0.05,0.34], tilt:0.14,
-      wall:[[[34,66],[66,66],[66,38],[45,38]]], beam:[[[52,26],[92,23],[92,32],[49,35]]], floor:75.5 },
+      wall:[[[34,66],[66,66],[66,38],[45,38]]], beam:[[[52,26],[92,23],[92,32],[49,35]]], rig:[[[60,8],[92,8],[92,36],[49,36]]], floor:75.5 },
     club:    { board:[[[4,71],[25,69],[36,48],[52,9],[50,0],[12,0]]], lean:[0.10,0.34], tilt:0.18,
       wall:[[[31,73],[43,73],[43,39],[41,39]], [[51,20],[90,11],[90,27],[49,35]]], beam:[[[51,24],[88,16],[88,24],[49,33]]], floor:80 },
     dream:   { board:[[[0,79],[24,79],[41,41],[57,9],[53,0],[0,0]]], lean:[0.10,0.37], tilt:0.12,
-      wall:[[[36,74],[46,74],[46,48],[44,48]], [[46,75],[92,75],[92,65],[46,65]]], beam:[[[48,36],[92,24],[92,32],[47,45]]], floor:80.5 }
+      wall:[[[36,74],[46,74],[46,48],[44,48]], [[46,75],[92,75],[92,65],[46,65]]], beam:[[[48,36],[92,24],[92,32],[47,45]]], rig:[[[58,8],[92,8],[92,40],[47,40]]], floor:80.5 }
   };
   // Which places suit each piece. Anything not listed stands on the floor. `at` is the part of the piece that has to be there:
   // its middle, or "top" for things that hang from straps.
-  var DECOR_ZONE = { hangboard:{ in:["wall","beam"] }, campusrungs:{ in:["wall","beam"] }, rings:{ in:["beam"], at:"top" },
+  var DECOR_ZONE = { hangboard:{ in:["wall","beam","rig"], keep:0.46 }, campusrungs:{ in:["wall","beam"] }, rings:{ in:["beam"], at:"top" },
     artprint:{ in:["wall"] }, clubmap:{ in:["wall"] }, iceaxes:{ in:["wall"] }, wallshelf:{ in:["wall"] } };
   ["jug","slottedhold","foothold","holdred","holdblue","holdyellowtri","holdgreentri","holdpurple","holdgray","holdvolume","holdsand","holdwood"].forEach(function(id){ DECOR_ZONE[id] = { in:["board"] }; });
   function decorZone(a){ return DECOR_ZONE[a.id] || { in:["floor"], at:"foot" }; }
@@ -8894,7 +8902,7 @@
   function decorZones(a, envId){ // [{ kind, poly }]
     var z = ROOM_ZONES[envId] || ROOM_ZONES.garage, out = [];
     decorZone(a).in.forEach(function(k){
-      (k==="floor" ? [[[0,z.floor],[100,z.floor],[100,101],[0,101]]] : z[k]).forEach(function(p){ out.push({ kind:k, poly:p }); });
+      (k==="floor" ? [[[0,z.floor],[100,z.floor],[100,101],[0,101]]] : z[k] || []).forEach(function(p){ out.push({ kind:k==="rig" ? "beam" : k, poly:p }); });
     });
     return out;
   }
@@ -8903,7 +8911,7 @@
   function decorSnap(a, envId, x, y, v){
     var w = a.w, h = a.w*perchDecorRatio(a)/1.25, at = decorZone(a).at, ay = at==="foot" ? h : at==="top" ? 0 : h/2, best = null;
     decorZones(a, envId).forEach(function(z){
-      var keep = DECOR_KEEP[z.kind], hx = w*keep, hy = at ? 0 : h*keep, px = x+w/2, py = y+ay, poly = z.poly, n = poly.length, cx = 0, cy = 0, i, pass;
+      var keep = DECOR_KEEP[z.kind], hx = w*(decorZone(a).keep || keep), hy = at ? 0 : h*keep, px = x+w/2, py = y+ay, poly = z.poly, n = poly.length, cx = 0, cy = 0, i, pass;
       poly.forEach(function(q){ cx += q[0]/n; cy += q[1]/n; });
       for(pass=0; pass<40; pass++){
         var moved = false;
@@ -9126,7 +9134,12 @@
       var pos = decorPosition(a, env.id);
       return '<img class="scene-layer-img" data-decor-id="'+a.id+'" src="'+a.img+'" style="left:'+pos.x+'%;top:'+pos.y+'%;width:'+a.w+'%;transform:'+(decorTransform(a, env.id, pos.x, pos.y, decorFlipped(a, env.id))||'none')+'" alt="">';
     });
-    layerHost.innerHTML = envPieces.concat(decorPieces).join("");
+    var hung = activeDecorations().filter(function(a){ return a.mount; }).map(function(a){ // behind every other piece
+      var pos = decorPosition(a, env.id);
+      return '<div class="decor-mount" data-mount-for="'+a.id+'" style="left:'+pos.x+'%;top:'+pos.y+'%;width:'+a.w+'%" aria-hidden="true"><img src="'+a.mount+'" alt="" draggable="false"></div>';
+    });
+    layerHost.setAttribute("data-room", env.id);
+    layerHost.innerHTML = hung.concat(envPieces, decorPieces).join("");
     // "Next unlock" tracks real progress (how many are unlocked), not this env's own
     // position — you might have picked an earlier gym to look at while sitting on a much
     // higher level, and the hint should still reflect what's actually still locked.
@@ -9179,6 +9192,7 @@
       var a = accessoryOf(el), envId = selectedEnvironment().id; if(!a) return { x:x, y:y };
       var p = decorSnap(a, envId, x, y, sceneVisible());
       el.style.transform = decorTransform(a, envId, p.x, p.y, decorFlipped(a, envId)) || "none";
+      var mt = document.querySelector('#sceneLayers [data-mount-for="'+a.id+'"]'); if(mt){ mt.style.left = p.x+"%"; mt.style.top = p.y+"%"; } // its posts come along
       return p;
     },
     onTap:function(el){ // a tap turns a floor piece to face the other way
@@ -10258,15 +10272,20 @@
     if(f===p.frame) return; p.frame = f;
     p.pic.style.backgroundPosition = ((f%8)/7*100)+"% "+(Math.floor(f/8)/5*100)+"%";
   }
+  var PET_SHEETS = {}; // the sheets asked for so far, kept so a change of clip never waits for a picture it had
   // Start a clip from its first frame. then = the clip that follows a clip that doesn't loop.
   function petPlay(p, clip, loop, then, fps){
     if(!IMG.pets[p.art+"_"+clip]) clip = then && IMG.pets[p.art+"_"+then] ? then : "idle";
     if(prefersReducedMotion && !loop && then){ clip = then; loop = true; }
-    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : size.sit;
+    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : size.sit, url = IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)];
     p.clip = clip; p.loop = loop; p.then = then || null; p.fps = fps || 16; p.t0 = performance.now(); p.frame = -1; p.lap = 0; p.rev = false; p.next = null;
-    p.pic.style.width = (g[0]/size.sit[0]*100)+"%"; p.pic.style.aspectRatio = g[0]+" / "+g[1];
-    p.pic.style.backgroundImage = 'url("'+IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)]+'")';
-    p.el.setAttribute("data-clip", clip); petDraw(p, 0);
+    p.el.setAttribute("data-clip", clip); p.url = url; p.wait = false;
+    function show(){ p.pic.style.width = (g[0]/size.sit[0]*100)+"%"; p.pic.style.aspectRatio = g[0]+" / "+g[1]; p.pic.style.backgroundImage = 'url("'+url+'")'; p.frame = -1; petDraw(p, 0); }
+    var im = PET_SHEETS[url] || (PET_SHEETS[url] = new Image()); if(!im.src) im.src = url;
+    if((im.complete && im.naturalWidth) || !p.pic.style.backgroundImage) return show();
+    p.wait = true; // not here yet: he holds still in the picture he has, instead of blinking out until it arrives
+    im.addEventListener("load", function(){ if(p.wait && p.url===url){ p.wait = false; p.t0 = performance.now(); show(); } }, { once:true });
+    im.addEventListener("error", function(){ delete PET_SHEETS[url]; if(p.wait && p.url===url){ p.wait = false; p.t0 = performance.now(); } }, { once:true });
   }
   function petIdle(p){ p.mode = "idle"; p.el.classList.remove("walking","sleeping"); petPlay(p, "idle", true, null, 12); }
   // A change of pose with weight: he dips, the picture changes at the bottom of the dip, and he comes back up.
@@ -10297,6 +10316,7 @@
     if(prefersReducedMotion || document.hidden || (games && !games.hidden)) return; // a game or a hidden page gets the whole frame budget
     petList.forEach(function(p){
       if(p.trip){ petMove(p, now); if(!p.trip || !p.trip.fly) return; }
+      if(p.wait) return;
       var t = (now - p.t0)/1000, f = Math.floor(t*p.fps);
       if(p.clip==="asleep") return petDraw(p, 47 - Math.round(2.5 - 2.5*Math.cos(t*1.6))); // curlup's own last frames, slowly to and fro: no jump into another picture
       if(p.rev) f = 47 - f;
@@ -10589,7 +10609,7 @@
     if(!petTimer){ // fetch the sheets ahead (idle clips first), so a first tap doesn't flash empty; after the first screen, one at a time, never on Data Saver / 2G
       var want = [], rest = []; petList.forEach(function(p){ Object.keys(IMG.pets).forEach(function(k){ if(k.indexOf(p.art+"_")===0) (/_(idle|happy|tilt|surprise)$/.test(k) ? want : rest).push(IMG.pets[k]); }); });
       want = want.concat(rest);
-      if(!lowData()) whenIdle(function(){ (function next(){ if(!want.length) return; if(document.hidden){ setTimeout(next, 3000); return; } var i = new Image(); i.onload = i.onerror = function(){ setTimeout(next, 150); }; i.src = want.shift(); })(); }, 3000);
+      if(!lowData()) whenIdle(function(){ (function next(){ if(!want.length) return; if(document.hidden){ setTimeout(next, 3000); return; } var u = want.shift(); if(PET_SHEETS[u]) return next(); var i = PET_SHEETS[u] = new Image(); i.addEventListener("load", function(){ setTimeout(next, 150); }); i.addEventListener("error", function(){ delete PET_SHEETS[u]; setTimeout(next, 150); }); i.src = u; })(); }, 3000);
     }
     layer.setAttribute("data-room", selectedEnvironment().id);
     var plan = petPlan(b); // only when the room, its decorations or the screen changed: a spot he walked to is kept otherwise
