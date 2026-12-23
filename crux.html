@@ -814,7 +814,7 @@
   .streak-row .big{font-family:"Bebas Neue",sans-serif;font-size:26px;line-height:1;}
   .streak-row .cap{font-size:10.5px;color:var(--text-dim);letter-spacing:0.08em;text-transform:uppercase;}
 
-  .log-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+  .log-buttons{scroll-margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
   .log-btn{--c:var(--accent);border-radius:var(--radius-md);border:1px solid color-mix(in srgb, var(--c) 50%, var(--border));
     background:linear-gradient(180deg, color-mix(in srgb, var(--c) 8%, var(--surface)), color-mix(in srgb, var(--c) 22%, var(--surface)));
     box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 color-mix(in srgb, var(--c) 42%, var(--border));
@@ -1258,6 +1258,37 @@
     .games-overlay.gm-closing .games-card{transform:none;}
     .gm-card:active .gm-card-go{transform:none;}
   }
+
+  /* ================= LOG DOCK (session) ================= */
+  /* Flash / Send / Fall stay in thumb's reach while the log card is scrolled away. Same dark glass as the nav bar,
+     which is never on screen during a session. */
+  .log-dock{
+    position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0 auto;max-width:560px;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background:rgba(22,16,10,0.88);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);
+    border:1px solid rgba(255,255,255,0.16);border-bottom:0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow:0 -8px 24px -10px rgba(0,0,0,0.5);
+  }
+  .log-dock-for{margin:0 4px 6px;font-size:12px;font-weight:600;color:rgba(251,246,232,0.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .log-dock-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .log-dock-btn{--c:#FFC24D;min-height:50px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:var(--radius-md);
+    border:1px solid color-mix(in srgb, var(--c) 55%, transparent);background:color-mix(in srgb, var(--c) 20%, transparent);
+    color:#FBF6E8;font:inherit;font-size:14px;font-weight:700;touch-action:manipulation;}
+  .log-dock-btn.send{--c:#4FE28F;} .log-dock-btn.fall{--c:#FF7A6E;}
+  .log-dock-btn svg{width:20px;height:20px;color:var(--c);flex-shrink:0;}
+  .log-dock-btn:active{transform:translateY(2px);}
+  .log-dock-btn:focus-visible{outline:2px solid #FBF6E8;outline-offset:1px;}
+  .log-dock[hidden], body:has(.modal-overlay:not([hidden])) .log-dock, body:has(.wl-sheet, .cel-sheet, .timer-full) .log-dock,
+  body:has(#view-session :is(input:not([type="range"]), textarea):focus) .log-dock{display:none;}
+  body.has-log-dock .toast-stack{bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+  body.has-log-dock .update-banner{bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+
+  /* End summary: one quiet line about backing up, now and then. */
+  .end-backup{display:flex;align-items:center;gap:10px;margin:10px 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-md);text-align:left;font-size:13px;line-height:1.4;}
+  .end-backup[hidden]{display:none;}
+  .end-backup span{flex:1;min-width:0;}
+  .end-keep{display:flex;margin:10px auto 0;}
+  .end-keep[hidden]{display:none;}
 
   /* ================= FINISH SESSION ================= */
   .finish-cta{background:var(--send);color:var(--send-contrast);margin-top:4px;margin-bottom:0;}
@@ -2460,6 +2491,26 @@
 
 </div>
 
+<!-- ================= LOG DOCK: Flash / Send / Fall while the log card is off screen ================= -->
+<div class="log-dock" id="logDock" role="group" aria-label="Log an attempt" hidden>
+  <p class="log-dock-for" id="logDockFor" hidden></p>
+  <div class="log-dock-row">
+    <button type="button" class="log-dock-btn flash" data-log="flash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>Flash</button>
+    <button type="button" class="log-dock-btn send" data-log="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>Send</button>
+    <button type="button" class="log-dock-btn fall" data-log="fall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fall</button>
+  </div>
+</div>
+
+<!-- ================= FORGOTTEN SESSION ================= -->
+<div class="modal-overlay" id="staleOverlay" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="staleTitle">
+    <h2 id="staleTitle" style="margin:0 0 8px;">Still climbing?</h2>
+    <p class="settings-section-hint" id="staleText"></p>
+    <button type="button" class="btn btn-primary end-done-btn" id="staleFinishBtn" style="margin-bottom:8px;">Finish that session</button>
+    <button type="button" class="btn btn-ghost end-done-btn" id="staleKeepBtn">Keep it going</button>
+  </div>
+</div>
+
 <!-- ================= APP NAV: Home / Train / Wall ================= -->
 <nav class="app-nav" id="appNav" aria-label="Main">
   <button type="button" class="nav-tab" id="navHomeBtn" data-nav="home">
@@ -2980,7 +3031,9 @@
     <!-- THE WALL: a way straight onto the wall when this session earned a new hold -->
     <button type="button" class="btn btn-primary end-done-btn" id="endSummaryWallBtn" hidden><img class="ic" alt="">Climb a hold on the Wall</button>
     <!-- END THE WALL -->
+    <div class="end-backup" id="endBackup" hidden><span id="endBackupText"></span><button type="button" class="link-btn" id="endBackupBtn">Back up</button></div>
     <button type="button" class="btn btn-primary end-done-btn" id="endSummaryDoneBtn">Back to home</button>
+    <button type="button" class="link-btn end-keep" id="endKeepBtn" hidden>Not done yet? Keep climbing</button>
   </div>
 </div>
 
@@ -3938,6 +3991,8 @@
     // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
     merged.settings.appSound = merged.settings.appSound !== false;
     merged.settings.music = merged.settings.music === true;
+    // Backup reminder (2026-12): when the last backup was made and when the summary last mentioned it (0 = never).
+    ["backupAt", "backupAskedAt"].forEach(function(k){ var n = Number(merged.settings[k]); merged.settings[k] = isFinite(n) && n>0 ? n : 0; });
     // Heart rate (2026-12): off unless turned on. A session's hr is optional; normHr() keeps only clean samples.
     merged.settings.hrShow = merged.settings.hrShow === true;
     merged.sessions.forEach(function(se){ if(se && typeof se==="object" && se.hr!==undefined){ var h = normHr(se.hr); if(h) se.hr = h; else delete se.hr; } });
@@ -4001,6 +4056,7 @@
       se.id = okId(se.id);
       se.startedAt = num(se.startedAt, 0);
       if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
+      if(se.activeAt!==undefined){ se.activeAt = num(se.activeAt, 0); if(!(se.activeAt>0)) delete se.activeAt; } // only on a running session
       if(se.satisfaction!==undefined && se.satisfaction!==null) se.satisfaction = num(se.satisfaction, null);
       // A damaged session must not be able to break every screen: the session screens read timerConfig and workout.doc/steps directly.
       var tc = se.timerConfig, td = st.timerDefaults || {};
@@ -5746,6 +5802,19 @@
         celebrateBest(attempt);
       });
     });
+    // Open the row at the grade you'd most likely pick (this project's last grade, else your last one) instead of at the easiest.
+    var near = attempt.grade || likelyGrade(attempt), chip = near && row.querySelector('.grade-chip[data-val="'+near+'"]');
+    if(chip) row.scrollLeft = Math.max(0, chip.offsetLeft - row.offsetLeft - (row.clientWidth-chip.offsetWidth)/2);
+  }
+  function likelyGrade(attempt){
+    var last = null, scale = attempt.gradeType==="route" ? ROUTE_GRADES : BOULDER_GRADES;
+    for(var i=0;i<state.sessions.length;i++) for(var j=0;j<state.sessions[i].attempts.length;j++){ // both newest first
+      var a = state.sessions[i].attempts[j];
+      if(a.id===attempt.id || a.gradeType!==attempt.gradeType || scale.indexOf(a.grade)<0) continue;
+      if(!attempt.projectId || a.projectId===attempt.projectId) return a.grade;
+      if(!last) last = a.grade;
+    }
+    return last;
   }
   // A send or flash graded harder than every earlier one of its kind gets a card. The first graded send is just a start.
   var bestShown = {};
@@ -6121,22 +6190,101 @@
     switchView("session");
     sfx("start");
   }
-  function finishSession(){
+  // ---- a session left open by mistake ----
+  // The last sign of someone actually climbing: a climb, a noted set, a heart rate reading, or a tap on the timer /
+  // "Keep it going" (session.activeAt). A timer looping by itself in a pocket doesn't count.
+  var STALE_MS = 4*3600000, STALE_TIMER_MS = 8*3600000;
+  function lastActivity(s){
+    var t = Math.max(s.startedAt||0, s.activeAt||0);
+    s.attempts.forEach(function(a){ if(a.ts>t) t = a.ts; });
+    (s.setLog||[]).forEach(function(e){ if(e.ts>t) t = e.ts; });
+    if(s.hr && s.hr.samples && s.hr.samples.length) t = Math.max(t, s.startedAt + s.hr.samples[s.hr.samples.length-1][0]*1000);
+    return Math.min(t, Date.now());
+  }
+  function sessionIsStale(s){ return !!s && !s.endedAt && Date.now()-lastActivity(s) >= (timer.running ? STALE_TIMER_MS : STALE_MS); }
+  function markActive(){ var s = getActiveSession(); if(s) s.activeAt = Date.now(); } // the caller saves
+  function staleWhen(ts){
+    var d = new Date(ts), time = d.toLocaleTimeString(undefined, { hour:"numeric", minute:"2-digit" });
+    var days = planDayNum(Date.now()) - planDayNum(ts);
+    return days===0 ? "today at "+time : days===1 ? "yesterday at "+time : "on "+d.toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" })+" at "+time;
+  }
+  function checkStaleSession(){
+    var s = getActiveSession(), box = document.getElementById("staleOverlay");
+    if(!box.hidden){ if(!sessionIsStale(s)) box.hidden = true; return; }
+    if(!state.settings.ackSafety || !sessionIsStale(s)) return;
+    if(document.querySelector(".modal-overlay:not([hidden]), .cel-sheet, .wl-sheet")) return; // never on top of something else; asked again next time
+    var last = lastActivity(s), climbed = s.attempts.length>0;
+    document.getElementById("staleText").textContent = "The session you started "+staleWhen(s.startedAt)+" is still open. "+
+      (climbed ? "Your last climb was "+staleWhen(s.attempts.reduce(function(m,a){ return Math.max(m, a.ts||0); }, 0))+"." : "Nothing is logged in it.")+
+      " Finishing it sets its end to "+staleWhen(last)+", so its length stays right.";
+    box.hidden = false;
+    document.getElementById("staleFinishBtn").focus();
+  }
+  function keepStaleSession(){
+    document.getElementById("staleOverlay").hidden = true;
+    markActive(); saveState();
+  }
+  document.getElementById("staleKeepBtn").addEventListener("click", function(){ keepStaleSession(); switchView("session"); });
+  document.getElementById("staleFinishBtn").addEventListener("click", function(){
+    document.getElementById("staleOverlay").hidden = true;
+    finishForgotten(true);
+  });
+  // Ends a forgotten session at its last sign of life. show: with the summary, or quietly.
+  function finishForgotten(show){ var s = getActiveSession(); if(s) finishSession({ endAt:lastActivity(s), quiet:!show }); }
+  // "Not done yet?" on the summary: the session goes on as if Finish was never tapped. Not for workouts, which have ended theirs.
+  function reopenSession(){
+    var s = endSummarySession;
+    if(!s || !s.endedAt || s.workout || getActiveSession()) return;
+    if(coachCtl) coachCtl.abort();
+    s.endedAt = null; s.activeAt = Date.now();
+    state.activeSessionId = s.id;
+    pendingMascotMoods = null; pendingMove = null;
+    document.getElementById("endSessionOverlay").hidden = true;
+    saveState(); resetTimer(); updateWakeLock();
+    switchView("session");
+  }
+  document.getElementById("endKeepBtn").addEventListener("click", reopenSession);
+
+  // Asks the browser not to clear this site's storage when space runs low. No data leaves the device.
+  function keepStorage(){
+    try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); }catch(e){}
+  }
+  // A backup nudge on the summary: 5+ finished sessions, no backup in 30 days, no account saving by itself. At most every 30 days.
+  var BACKUP_NUDGE_MS = 30*86400000;
+  function backupNudgeDue(){
+    var now = Date.now(), n = state.sessions.filter(function(x){ return x.endedAt; }).length, a = acctGet();
+    if(n<5 || (syncOn() && a && a.rev!=null)) return false;
+    return now-(state.settings.backupAt||0) >= BACKUP_NUDGE_MS && now-(state.settings.backupAskedAt||0) >= BACKUP_NUDGE_MS;
+  }
+  function renderBackupNudge(){
+    var due = backupNudgeDue(), n = state.sessions.filter(function(x){ return x.endedAt; }).length;
+    document.getElementById("endBackup").hidden = !due;
+    if(!due) return;
+    document.getElementById("endBackupText").textContent = "Your "+n+" sessions are saved only on this device.";
+    state.settings.backupAskedAt = Date.now(); saveState();
+  }
+  document.getElementById("endBackupBtn").addEventListener("click", function(){
+    closeEndSummary(); openSettings();
+    document.getElementById("backupSection").scrollIntoView({ block:"start" });
+  });
+  function finishSession(opts){
+    opts = opts || {};
     var s = getActiveSession();
     if(!s) return;
-    sfx("finish");
+    if(!opts.quiet) sfx("finish");
     flushPendingSaves();
     pauseTimer();
     setLogDismiss();
     finalizeWorkout(s);
-    s.endedAt = Date.now();
-    delete s.timerState;
+    s.endedAt = opts.endAt ? Math.max(opts.endAt, s.startedAt+60000) : Date.now();
+    delete s.timerState; delete s.activeAt;
     state.activeSessionId = null;
     resetTimer();
     hideComposer();
     saveState();
     updateWakeLock();
-    showEndSummary(s);
+    keepStorage();
+    if(!opts.quiet){ showEndSummary(s); if(opts.endAt) document.getElementById("endKeepBtn").hidden = true; }
     acctSave(false); // optional account
   }
   // Read-only list of the sets noted with the timer; nothing at all unless Advanced and there are some.
@@ -6162,7 +6310,7 @@
     var durMin = Math.max(1, Math.round((s.endedAt-s.startedAt)/60000));
     document.getElementById("endTitle").textContent = total>0 ? "Session complete" : "Session ended";
     document.getElementById("endSub").textContent =
-      total>0 ? (durMin+" min · "+total+" attempt"+(total===1?"":"s")+" · +"+xpEarned+" XP")
+      total>0 ? (durText(durMin)+" · "+total+" attempt"+(total===1?"":"s")+" · +"+xpEarned+" XP")
                : (durMin+" min · nothing logged this time");
     document.getElementById("endStats").innerHTML =
       '<div class="stat-tile flash"><div class="n">'+counts.flash+'</div><div class="l">Flash</div></div>'+
@@ -6190,6 +6338,8 @@
     endCoachText.hidden = true; endCoachText.textContent = "";
     document.getElementById("endSessionOverlay").hidden = false;
     document.getElementById("endShareBtn").hidden = !bestSend(s);
+    document.getElementById("endKeepBtn").hidden = !!s.workout;
+    renderBackupNudge();
     if(typeof wallEndSummary==="function") wallEndSummary(); // THE WALL hook
     wireSessionCoach(document.getElementById("endCoach"), document.getElementById("endCoachBtn"), endCoachText, s);
     if(total>0) spawnConfetti(document.getElementById("confettiLayer"));
@@ -6332,7 +6482,7 @@
     if(h<24) return h+"h ago";
     return Math.floor(h/24)+"d ago";
   }
-  function attemptRowHTML(a, editable){
+  function attemptRowHTML(a, editable, clock){ // clock: the time of day (history), else "5m ago"
     var meta = [];
     if(a.climbName) meta.push("<b>"+escapeHtml(a.climbName)+"</b>");
     if(a.grade) meta.push("felt "+escapeHtml(a.grade));
@@ -6347,7 +6497,7 @@
         '<span class="dot '+escapeHtml(a.result)+'"></span>'+
         '<span class="r-name">'+escapeHtml(a.result)+'</span>'+
         '<span class="r-xp">+'+escapeHtml(a.xp)+' XP</span>'+
-        '<span class="r-time">'+relTime(a.ts)+'</span>'+
+        '<span class="r-time">'+(clock ? new Date(a.ts).toLocaleTimeString(undefined,{ hour:"numeric", minute:"2-digit" }) : relTime(a.ts))+'</span>'+
       '</div>'+metaHtml+
     '</li>';
   }
@@ -7186,16 +7336,46 @@
     renderWorkoutCard(session);
     renderProjectBar(session);
 
-    var finishSub = document.getElementById("finishCtaSub");
-    if(finishSub && session){
-      if(session.attempts.length===0){
-        finishSub.textContent = "Nothing logged yet";
-      } else {
-        var sessionXp = session.attempts.reduce(function(sum,a){ return sum+a.xp; }, 0);
-        finishSub.textContent = session.attempts.length+" logged · "+sessionXp+" XP so far";
-      }
-    }
+    renderFinishSub();
+    syncLogDock();
   }
+  function durText(min){ return min<60 ? min+" min" : Math.floor(min/60)+" h"+(min%60 ? " "+(min%60)+" min" : ""); }
+  function renderFinishSub(){
+    var finishSub = document.getElementById("finishCtaSub"), session = getActiveSession();
+    if(!finishSub || !session) return;
+    var time = durText(Math.max(1, Math.round((Date.now()-session.startedAt)/60000)));
+    if(session.attempts.length===0){ finishSub.textContent = time+" · nothing logged yet"; return; }
+    var sessionXp = session.attempts.reduce(function(sum,a){ return sum+a.xp; }, 0);
+    finishSub.textContent = time+" · "+session.attempts.length+" logged · "+sessionXp+" XP";
+  }
+  setInterval(function(){ if(!document.getElementById("view-session").hidden) renderFinishSub(); }, 20000);
+
+  // ---- log dock: Flash / Send / Fall in reach whenever the log card's own buttons are off screen ----
+  // Steps aside when those buttons, or Finish, are in view. Nothing is saved.
+  var dockSees = { log:false, finish:false };
+  function syncLogDock(){
+    var s = getActiveSession(), dock = document.getElementById("logDock");
+    var show = !!s && currentViewName==="session" && "IntersectionObserver" in window && !dockSees.log && !dockSees.finish;
+    dock.hidden = !show;
+    document.body.classList.toggle("has-log-dock", show);
+    if(!show) return;
+    var p = state.settings.mode==="advanced" ? findProject(s.projectId) : null, el = document.getElementById("logDockFor");
+    el.hidden = !p; el.textContent = p ? "Logging to "+p.name : "";
+  }
+  if("IntersectionObserver" in window){
+    var dockIO = new IntersectionObserver(function(list){
+      list.forEach(function(e){ dockSees[e.target.id==="finishSessionBtn" ? "finish" : "log"] = e.isIntersecting; });
+      syncLogDock();
+    }, { threshold:0.6 });
+    dockIO.observe(document.querySelector("#view-session .log-buttons"));
+    dockIO.observe(document.getElementById("finishSessionBtn"));
+  }
+  document.getElementById("logDock").addEventListener("click", function(e){
+    var b = e.target.closest("[data-log]"); if(!b) return;
+    logAttempt(b.dataset.log);
+    // Details to fill in (Advanced)? They open in the log card, so go there. Otherwise stay put: the toast confirms it.
+    if(document.getElementById("composerDone")) document.querySelector("#view-session .log-buttons").scrollIntoView({ block:"start", behavior:prefersReducedMotion ? "auto" : "smooth" });
+  });
 
   var historyExpanded = false;
   function renderHome(){
@@ -7263,7 +7443,7 @@
     var durMin = s.endedAt ? Math.max(1, Math.round((s.endedAt-s.startedAt)/60000)) : null;
     document.getElementById("detailMeta").textContent =
       (s.location ? s.location+" · " : "") +
-      (durMin!==null ? durMin+" min · " : "") + s.timerConfig.workSec+"s work / "+s.timerConfig.restSec+"s rest";
+      (durMin!==null ? durText(durMin)+" · " : "") + s.timerConfig.workSec+"s work / "+s.timerConfig.restSec+"s rest";
     var detailRatingRow = document.getElementById("detailRatingRow");
     var detailRatingLabel = document.getElementById("detailRatingLabel");
     hrSummaryLine(document.getElementById("detailHr"), s);
@@ -7281,7 +7461,7 @@
 
     var list = document.getElementById("detailAttemptList");
     list.innerHTML = s.attempts.length ? s.attempts.map(function(a){
-      var html = attemptRowHTML(a, true);
+      var html = attemptRowHTML(a, true, true);
       if(editingAttemptId===a.id) html += attemptEditorHTML(a);
       return html;
     }).join("") : '<li class="empty-note">No attempts were logged in this session.</li>';
@@ -10172,7 +10352,7 @@
   }
   // Which move fits what just happened. After a session: a fall on the last climb = a head-shake, a very long session = a slump.
   function cmAfterSession(s){
-    var n = s.attempts.length, last = n ? s.attempts[n-1] : null;
+    var n = s.attempts.length, last = n ? s.attempts[0] : null; // newest first
     if(last && last.result==="fall") pendingMove = "headshake";
     else if(s.endedAt && s.startedAt && s.endedAt - s.startedAt >= 90*60000) pendingMove = "slump";
   }
@@ -12844,6 +13024,7 @@
     if(name==="train") renderTrain();
     currentViewName = name;
     syncNav();
+    syncLogDock();
     window.scrollTo(0,0);
     rememberView(name);
     if(name==="wall") onWallShown(); // THE WALL hook
@@ -12887,7 +13068,7 @@
   document.getElementById("navHomeBtn").addEventListener("click", function(){ switchView("home"); });
   document.getElementById("navTrainBtn").addEventListener("click", function(){ switchView("train"); });
   document.getElementById("sessionHomeBtn").addEventListener("click", function(){ flushPendingSaves(); switchView("home"); });
-  document.getElementById("finishSessionBtn").addEventListener("click", finishSession);
+  document.getElementById("finishSessionBtn").addEventListener("click", function(){ finishSession(); });
   document.getElementById("endSummaryDoneBtn").addEventListener("click", closeEndSummary);
   document.getElementById("endSessionOverlay").addEventListener("click", function(e){ if(e.target.id==="endSessionOverlay") closeEndSummary(); });
   document.getElementById("backFromDetailBtn").addEventListener("click", function(){ switchView("home"); });
@@ -13117,6 +13298,7 @@
     ["legalOverlay", closeLegal],
     ["mediaLightboxOverlay", closeLightbox],
     ["endSessionOverlay", closeEndSummary],
+    ["staleOverlay", keepStaleSession],
     ["customizeOverlay", closeCustomize],
     ["workoutEditorOverlay", closeWorkoutEditor],
     ["workoutsOverlay", closeWorkouts],
@@ -13199,6 +13381,7 @@
   });
 
   document.getElementById("startBtn").addEventListener("click", function(){
+    markActive();
     if(timer.running) pauseTimer(); else { startTimer(); document.getElementById("timerSettings").open = false; }
   });
   document.getElementById("resetBtn").addEventListener("click", function(){ resetTimer({ keepCustom:true }); });
@@ -13526,18 +13709,19 @@
     var json = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:state }, null, 2);
     saveBackupText(json, backupFilename());
   }
+  function backupMade(){ state.settings.backupAt = Date.now(); saveState(); }
   function saveBackupText(json, filename){
     document.getElementById("exportFallback").hidden = true;
     if(!downloadsNS){
       if(STANDALONE){
-        saveFileLocal(filename, new Blob([json], { type:"application/json" })).then(function(){ showToast("Backup ready"); })
+        saveFileLocal(filename, new Blob([json], { type:"application/json" })).then(function(){ backupMade(); showToast("Backup ready"); })
           .catch(function(err){ if(!(err && err.name==="AbortError")) showExportFallback(json); });
         return;
       }
       showExportFallback(json); return;
     }
     downloadsNS.save({ filename:filename, data:json }).then(function(res){
-      if(res && res.status==="saved") showToast("Backup saved");
+      if(res && res.status==="saved"){ backupMade(); showToast("Backup saved"); }
     }).catch(function(err){
       var code = err && err.code;
       if(code==="declined") return; // the viewer said no — never re-prompt
@@ -14127,6 +14311,7 @@
       }catch(e){}
     }
     if(!state.settings.ackSafety) return; // first run: the safety notice comes first, nothing is logged behind it
+    if(sessionIsStale(getActiveSession())) finishForgotten(false); // last week's open session doesn't get today's climb
     if(!getActiveSession()) startSession();
     logAttempt(m[1]);
   }
@@ -14255,5 +14440,7 @@
   var first = startView();
   if(first.name==="detail") currentDetailId = first.id;
   switchView(first.name);
+  checkStaleSession();
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") checkStaleSession(); });
 })();
 </script>
