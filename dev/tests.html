@@ -4296,6 +4296,65 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!D.querySelector('[data-pet-buddy="climber"]'), "the chip shows for a look that can't be drawn");
   });
 
+  // ---- Home, calm and grounded (2026-12-23) ----
+  function petSeed(room){ var s = clone(TEMPLATE); s.settings.pets = true; s.settings.petsHidden = []; s.settings.devLevel = 50; s.character.selectedEnvironmentId = room || "garage"; s.character.decorations = ["hangboard","holdred","holdblue","holdyellowtri","artprint","beanbag","gearbag","climbshoes"]; return s; }
+  test("Pets on Home: in every room the birds and the squirrel sit on a real edge, clear of the top buttons and of each other; floor pets don't pile up", async function(){
+    var rooms = ["garage","homewall","local","club","dream"];
+    for(var i=0; i<rooms.length; i++) for(var bare=0; bare<2; bare++){
+      var s = petSeed(rooms[i]); if(bare) s.character.decorations = []; await boot(s); await goHome(); await wait(250);
+      var P = W.__cruxPets, spots = P.perches(), top = q(".home-top").getBoundingClientRect(), where = rooms[i]+(bare ? " (bare)" : "");
+      var birds = P.list().filter(function(p){ return p.kind==="bird"; }), floor = P.list().filter(function(p){ return p.kind!=="bird"; });
+      expect(spots.length>=(bare ? 2 : 4), where+": only "+spots.length+" edges to sit on");
+      birds.forEach(function(p){
+        expect(spots.some(function(t){ return Math.hypot(t.x-p.x, t.y-p.y)<1; }), where+": "+p.id+" sits on nothing");
+        expect(p.el.getBoundingClientRect().top>=$("openSettingsBtn").getBoundingClientRect().bottom-2, where+": "+p.id+" is over the top buttons");
+      });
+      if(!bare) birds.forEach(function(p, a){ birds.slice(a+1).forEach(function(o){ expect(Math.hypot(o.x-p.x, o.y-p.y)>$("characterScene").clientWidth*0.1, where+": "+p.id+" and "+o.id+" share a spot"); }); });
+      floor.forEach(function(p, a){ floor.slice(a+1).forEach(function(o){ expect(Math.abs(o.x-p.x)>$("characterScene").clientWidth*0.09, where+": "+p.id+" and "+o.id+" overlap"); }); });
+    }
+  });
+  test("Pets on Home: a walk picks up speed, slows down and never jumps; the legs follow the ground; a tap stops him where he is", async function(){
+    await boot(petSeed()); await goHome(); await wait(300);
+    var P = W.__cruxPets, dog = P.list().filter(function(p){ return p.id==="maggie"; })[0], went = false;
+    for(var i=0; i<60 && !went; i++) went = P.walk("maggie"); expect(went, "she never found somewhere to walk");
+    for(i=0; i<40 && !dog.trip; i++) await wait(20); expect(dog.trip, "the walk didn't start");
+    var tr = dog.trip, len = Math.hypot(tr.x1-tr.x0, tr.y1-tr.y0), seen = [], end = Date.now()+tr.ms+1500;
+    while(dog.trip && Date.now()<end){ seen.push([W.performance.now(), Math.hypot(dog.x-tr.x0, dog.y-tr.y0), tr.steps]); await wait(16); }
+    expect(!dog.trip && Math.abs(dog.x-tr.x1)<1, "she didn't arrive");
+    var top = len/(tr.ms*(1-tr.a)); // px per ms at full speed
+    for(i=1; i<seen.length; i++){ var dt = seen[i][0]-seen[i-1][0], dx = seen[i][1]-seen[i-1][1]; expect(dx>=-0.2 && dx<=top*(dt+40)+1, "she jumped "+dx.toFixed(1)+" px in "+dt.toFixed(0)+" ms"); }
+    var mid = seen[Math.floor(seen.length/2)]; expect(Math.abs(mid[2]*tr.stride - mid[1])<2, "the legs and the ground are out of step");
+    await wait(500); went = false; for(i=0; i<60 && !went; i++) went = P.walk("maggie"); for(i=0; i<40 && !dog.trip; i++) await wait(20); await wait(300);
+    var x = dog.x; P.touch("maggie", "tap"); await wait(300); expect(!dog.trip && Math.abs(dog.x-x)<6 && dog.mode==="react", "a tap didn't stop her where she was");
+  });
+  test("Pets on Home: left alone, only one of them does something at a time, with a pause in between", async function(){
+    await boot(petSeed()); await goHome(); await wait(300);
+    var P = W.__cruxPets, acts = 0, was = false, most = 0;
+    for(var i=0; i<900; i++){ P.tick(); var n = P.list().filter(function(p){ return (p.mode!=="idle" && p.mode!=="sleep") || p.next; }).length; most = Math.max(most, n); if(n && !was) acts++; was = n>0; if(i%6===0) await wait(12); }
+    expect(acts>0, "nobody ever moved"); expect(most<=1, most+" pets moved at once");
+  });
+  test("Pets on Home: falling asleep and getting up never swap to another picture", async function(){
+    await boot(petSeed()); await goHome(); await wait(300);
+    var P = W.__cruxPets, dog = P.list()[0], pic = dog.pic;
+    P.touch("maggie", "hold"); var sheet = pic.style.backgroundImage; for(var i=0; i<60 && dog.clip!=="asleep"; i++) await wait(100);
+    expect(dog.clip==="asleep" && pic.style.backgroundImage===sheet && dog.frame>=42, "she jumped into another sleeping picture: "+dog.clip+" "+dog.frame);
+    P.touch("maggie", "tap"); await wait(60); expect(pic.style.backgroundImage===sheet && dog.frame>35, "she didn't get up from where she lay: "+dog.frame);
+    for(i=0; i<40 && dog.mode!=="idle"; i++) await wait(100); expect(dog.mode==="idle", "she never got up");
+  });
+  test("Pets on Home: birds sitting on the climbing wall make room when he climbs it", async function(){
+    await boot(petSeed("homewall")); await goHome(); await wait(400); var P = W.__cruxPets, C = W.__cruxClimb;
+    function onWall(){ return P.list().filter(function(p){ return p.kind==="bird" && !p.trip && C.inside(C.boardPx(), [p.x, p.y])>0; }).length; }
+    expect(onWall()>0, "no bird on the wall to begin with"); expect(C.mount(), "he couldn't get on the wall");
+    await until(function(){ return onWall()===0 && P.list().every(function(p){ return !p.trip; }); }, 6000, "the birds to leave the wall"); C.end();
+  });
+  test("Home: the climber keeps walking the way he faces and turns only at the end of his floor; Start and Customize share one row", async function(){
+    await boot(clone(TEMPLATE)); await goHome(); var M = W.__cruxMotion, x = function(){ var m = /translate\((-?[\d.]+)px.*scaleX\((-?[\d.]+)\)/.exec($("characterWander").style.transform); return m ? [Number(m[1]), Number(m[2])] : [0, 1]; }, turns = 0, last = x();
+    for(var i=0; i<9; i++){ M.play("tap"); for(var k=0; k<60 && M.playing(); k++) await wait(30); var now = x(); if(now[1]!==last[1]) turns++; else expect((now[0]-last[0])*now[1]>=-0.5, "he stepped backwards"); last = now; }
+    expect(turns>=1 && turns<=3, "he turned "+turns+" times in 9 steps");
+    var a = $("startSessionBtn").getBoundingClientRect(), b = $("openCustomizeBtn").getBoundingClientRect();
+    expect(b.left>=a.right && Math.abs(a.top-b.top)<2 && b.width>=56, "Start and Customize aren't side by side");
+  });
+
   test("Pets: a flicked ball is fetched and brought back; Customize picks which pets are out and that survives a reload", async function(){
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = [];
     await boot(seed);
@@ -4916,7 +4975,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await climbDragUp(100); await wait(500);
     expect(C.state().idx===2, "100 px of drag should climb two holds, on hold "+C.state().idx);
     var key2 = C.state().key; expect(key2==="RL", "stance 2 is a left-hand stance, got "+key2);
-    expect(C.drift()<0.6, "the pinned fist moved: max drift "+C.drift().toFixed(3)+" px");
+    expect(C.drift()<9, "the holding hand slid off its hold in a move: max "+C.drift().toFixed(3)+" px");
     // a long pull stops at the top; and a pull down (slowly) climbs back
     await climbDragUp((R.n-3)*48+40); await wait(900);
     expect(C.state() && C.state().idx===R.n-1, "didn't stop on the top hold: "+C.state().idx+" of "+R.n);
@@ -4924,7 +4983,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     for(var k=1;k<=5;k++){ ptr("pointermove", "mouse", c.x, c.y+k*8); await wait(40); }
     ptr("pointerup", "mouse", c.x, c.y+40); await wait(800);
     expect(C.state().mode==="wall" && C.state().idx<R.n-1 && C.state().idx>=R.n-2, "a slow pull down should climb back one hold: "+JSON.stringify(C.state().idx));
-    expect(C.drift()<0.6, "the pinned fist moved on the way down: "+C.drift().toFixed(3));
+    expect(C.drift()<9, "the holding hand slid off its hold on the way down: "+C.drift().toFixed(3));
     expect(C.pending()<=1, "timers left running: "+C.pending()); // (only the rest timer)
   });
 
@@ -4964,6 +5023,32 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.state() && layers.length>=1, "outfit: climb state "+JSON.stringify(C.state() && C.state().mode)+" layers "+layers.length+" src "+stageSrc());
     expect(layers.length>=1 && layers.every(function(l){ return /^[a-z-]+\/climb\/climb-reach-(left|right)$/.test(layerKey(l)); }), "outfit layers aren't on the stance frame: "+layers.map(layerKey).join());
     expect(layers.every(function(l){ return l.previousElementSibling && (l.previousElementSibling.id==="characterStage" || l.previousElementSibling.classList.contains("outfit-layer")); }), "outfit layers aren't stacked right after the sprite");
+  });
+  test("Home climb: a move is let go, pull up, reach, catch: the body follows one smooth path about the holding hand and no drawing is turned far", async function(){
+    for(var o=0;o<2;o++){
+      await climbBoot(function(s){ if(o) s.character.outfit = { headband:"teal-knit" }; }); var C = W.__cruxClimb; await climbOn();
+      var R = C.route();
+      for(var i=0;i<2;i++){
+        var last = null, keys = [], worst = 0, pop = 0;
+        for(var p=0;p<=1.0001;p+=0.02){
+          var sp = C.preview(i, 1, p), a = C.anchors[sp.key], h = C.scr(sp, a.head), t = C.scr(sp, a.torso), c = [h[0]*0.7+t[0]*0.3, h[1]*0.7+t[1]*0.3];
+          if(keys[keys.length-1]!==sp.key) keys.push(sp.key);
+          worst = Math.max(worst, Math.abs(sp.th - R.st[i].th - (R.st[i+1].th-R.st[i].th)*p)); if(last) pop = Math.max(pop, Math.hypot(c[0]-last[0], c[1]-last[1])); last = c;
+          var slip = Math.hypot(sp.P[0]-R.hold[i][0], sp.P[1]-R.hold[i][1]); expect(slip<(p<0.01 || p>0.99 ? 0.01 : 9), "the holding hand is "+slip.toFixed(1)+" px off its hold at "+p.toFixed(2));
+        }
+        expect(keys.length===(o ? 2 : 4), "drawings in move "+i+": "+keys.join());
+        expect(worst<(o ? 52 : 48), "a drawing is turned "+worst.toFixed(0)+" degrees in move "+i);
+        expect(pop<3.5, "his body jumps "+pop.toFixed(1)+" px in move "+i);
+      }
+      C.end(); await wait(60);
+    }
+  });
+  test("Home: a breath is one movement (the next chest drawing fades in over the current one) and hanging still sways about the hand", async function(){
+    await boot(clone(TEMPLATE)); await goHome(); var seen = 0;
+    for(var i=0;i<60 && seen<4;i++){ await wait(80); var n = $("breathNext"), v = n ? Number(W.getComputedStyle(n).opacity) : 0; if(v>0.1 && v<0.9) seen++; }
+    expect(seen>=4, "no fade between the chest drawings");
+    await climbBoot(); await climbOn(); await wait(900); expect($("characterBody").classList.contains("hang-sway") && /%|px/.test($("characterBody").style.transformOrigin), "he hangs frozen");
+    W.__cruxClimb.end(); expect(!$("characterBody").classList.contains("hang-sway") && !$("characterBody").style.transformOrigin, "the sway stayed on the floor");
   });
   test("Home climb: the no-backpack climber plays its own in-between frames", async function(){
     await climbBoot(function(s){ s.character.variant = "nopack"; });
@@ -5782,15 +5867,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     try{
       await mountNow();
       var hs = wallHolds(), hi = hs.slice().sort(function(a, b){ return b.j-a.j; })[0], lo = hs.slice().sort(function(a, b){ return a.j-b.j; })[0];
+      function onIt(h){ return !!C.state() && fistDist(C, h.t)<1.5; } // which stance that is depends on the scene's size
       var seen = {}, running = true; (async function(){ while(running){ seen[dev_frameName()] = 1; await wait(6); } })();
       tapScene(hi.x, hi.y); await wait(30);
-      expect(C.state() && C.state().idx===hi.j && C.state().mode==="wall" && !C.state().busy && !C.state().goal, "reduced motion didn't place him on stance "+hi.j+" at once: "+JSON.stringify(C.state()));
+      expect(onIt(hi) && C.state().mode==="wall" && !C.state().busy && !C.state().goal, "reduced motion didn't place his fist on the hold at once: "+JSON.stringify(C.state()));
       expect(C.pending()===0, "reduced motion left timers: "+C.pending());
       tapScene(lo.x, lo.y); await wait(30);
-      expect(C.state() && C.state().idx===lo.j && C.pending()===0, "reduced motion didn't go back down at once: "+JSON.stringify(C.state()));
+      expect(onIt(lo) && C.pending()===0, "reduced motion didn't go back down at once: "+JSON.stringify(C.state()));
       running = false;
       var names = Object.keys(seen); expect(names.every(function(f){ return /climb\/climb-reach-(left|right)\.png$/.test(f); }), "reduced motion should only show stance frames: "+names.join());
-      var R = C.route(), hi2 = C.dom(C.anchors[C.state().key].hi); expect(Math.hypot(hi2[0]-R.hold[lo.j][0], hi2[1]-R.hold[lo.j][1])<0.6, "fist off the hold");
+      expect(onIt(lo), "fist off the hold");
       await wait(3400); expect(C.state().mode==="wall", "reduced motion went into the chalk rest: "+C.state().mode);
       expect(!/climbGoal|goal/.test(STORE[KEY]||""), "a goal reached the save");
     } finally { P.reduced(false); }
