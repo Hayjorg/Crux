@@ -4162,6 +4162,7 @@
     st.sessions.forEach(function(se){
       se.id = okId(se.id);
       se.startedAt = num(se.startedAt, 0);
+      ['location','note'].forEach(function(k){ if(se[k]!==undefined && typeof se[k]!=="string") se[k] = ""; });
       if(se.endedAt!==undefined && se.endedAt!==null) se.endedAt = num(se.endedAt, null);
       if(se.activeAt!==undefined){ se.activeAt = num(se.activeAt, 0); if(!(se.activeAt>0)) delete se.activeAt; } // only on a running session
       if(se.added!==undefined && se.added!==true) delete se.added; // typed in afterwards ("Add a past session")
@@ -4188,6 +4189,7 @@
           a.id = okId(a.id);
           if(a.result!=="flash" && a.result!=="send" && a.result!=="fall") a.result = "fall"; // anything else would break counting and drawing
           if(a.reason!==undefined && a.reason!==null && typeof a.reason!=="string") a.reason = "";
+          ['climbName','note'].forEach(function(k){ if(a[k]!==undefined && typeof a[k]!=="string") a[k] = ""; }); // linkProjects() and the editor call string methods on these
           a.ts = num(a.ts, se.startedAt);
           if(a.xp!==undefined) a.xp = num(a.xp, 0);
           if(a.seq!==undefined) a.seq = num(a.seq, undefined);
@@ -6903,7 +6905,7 @@
     container.querySelector(".ae-close").addEventListener("click", function(){ editingAttemptId=null; onStructuralChange(); });
     container.querySelector(".ae-delete").addEventListener("click", function(){
       var idx = session.attempts.findIndex(function(x){ return x.id===a.id; });
-      if(idx>-1) { session.attempts.splice(idx,1); cancelAutoRest(attempt.id); }
+      if(idx>-1) { session.attempts.splice(idx,1); cancelAutoRest(a.id); }
       workoutOnRemove(session, a.id);
       editingAttemptId = null;
       var outcome = recomputeProfile();
