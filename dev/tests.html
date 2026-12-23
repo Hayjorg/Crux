@@ -4649,6 +4649,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     var P = W.__cruxPerch, t = P.targets(env, P.sceneBox()).filter(function(x){ return x.id===id; })[0], r = $("characterScene").getBoundingClientRect();
     return { x:r.left + t.x + t.w/2, y:r.top + t.y + t.h/2, t:t };
   }
+  function emptySpot(){ // a point on the right of the Home Wall room, off the climbing board, as far from every target as it gets
+    var P = W.__cruxPerch, r = $("characterScene").getBoundingClientRect(), all = P.targets("homewall", P.sceneBox()), best = null;
+    for(var fx=0.66; fx<0.95; fx+=0.04) for(var fy=0.12; fy<0.7; fy+=0.03){
+      var x = fx*r.width, y = fy*r.height, d = Math.min.apply(null, all.map(function(t){ return Math.hypot(Math.max(t.x-x, 0, x-t.x-t.w), Math.max(t.y-y, 0, y-t.y-t.h)); }));
+      if(!best || d>best.d) best = { x:r.left+x, y:r.top+y, d:d };
+    }
+    expect(best.d>r.width*0.125, "no empty spot in the room: "+Math.round(best.d)); return best;
+  }
   async function until(fn, ms, what){ var t0 = Date.now(); while(!fn() && Date.now()-t0 < (ms||3000)) await wait(20); expect(fn(), "timed out waiting for "+(what||"the state")); }
   async function settleRun(ms){ var t0 = Date.now(); while(W.__cruxPerch.running() && Date.now()-t0 < (ms||5000)) await wait(50); await wait(60); }
   async function dragDrop(ptype, to){ // press the climber, hold past the arm time, move to `to`, release
@@ -5218,10 +5226,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.state()===null && P.state() && P.state().id==="wallshelf", "the shelf perch changed: "+JSON.stringify(P.state()));
     P.dismount(); await wait(200);
     // off the board (the room on the right) and nowhere near a target: just a tap
-    var sc = $("characterScene").getBoundingClientRect(), vis = P.vis();
-    var cx = stageCenter(); ptr("pointerdown", "mouse", cx.x, cx.y); await wait(420); ptr("pointermove", "mouse", sc.left+sc.width*0.93, sc.top+sc.height*0.42); await wait(30);
+    var sc = $("characterScene").getBoundingClientRect(), vis = P.vis(), free = emptySpot();
+    var cx = stageCenter(); ptr("pointerdown", "mouse", cx.x, cx.y); await wait(420); ptr("pointermove", "mouse", free.x, free.y); await wait(30);
     expect(P.gesture()==="armed" && !D.getElementById("perchRing"), "off the board, far from targets, should only be armed: "+P.gesture());
-    ptr("pointerup", "mouse", sc.left+sc.width*0.93, sc.top+sc.height*0.42); await wait(100);
+    ptr("pointerup", "mouse", free.x, free.y); await wait(100);
     expect(C.state()===null && P.state()===null && !P.running(), "a drop off the board started something");
   });
 
@@ -5853,8 +5861,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!w.modes.fall && !w.modes.mount && !w.gone && w.jumps===0 && !P.state() && !P.running(), "the drop made him leave the wall: "+JSON.stringify(w.modes));
     w.on = false;
     // a still press that goes nowhere puts him back on his hold and he can still be dragged
-    var sc = $("characterScene").getBoundingClientRect(), c = stageCenter(), idx0 = C.state().idx;
-    ptr("pointerdown", "mouse", c.x, c.y); await wait(420); ptr("pointermove", "mouse", sc.left+sc.width*0.9, sc.top+sc.height*0.3); await wait(30); ptr("pointerup", "mouse", sc.left+sc.width*0.9, sc.top+sc.height*0.3); await wait(200);
+    var free = emptySpot(), c = stageCenter(), idx0 = C.state().idx;
+    ptr("pointerdown", "mouse", c.x, c.y); await wait(420); ptr("pointermove", "mouse", free.x, free.y); await wait(30); ptr("pointerup", "mouse", free.x, free.y); await wait(200);
     expect(C.state() && C.state().idx===idx0 && C.state().mode==="wall" && !C.state().drag && !C.state().dragging && !P.running() && !D.getElementById("perchRing"), "a pick-up that went nowhere changed something: "+JSON.stringify(C.state()));
     await climbDragUp(0 + 0, 18).catch(function(){}); await wait(20);
     await climbDragUp(Math.max(48, 0), 18); await wait(700);
