@@ -765,6 +765,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/s work/.test($("detailMeta").textContent), "workout session detail didn't open");
   });
 
+  test("Import safety: a number where a climb name or gym should be can't stop the app loading", async function(){
+    var bad = oldFormatSave(), s1 = bad.sessions.find(function(s){ return s.id==="s1"; });
+    s1.location = 42; s1.note = 7; s1.attempts[0].climbName = 5; s1.attempts[0].note = {};
+    await boot(TEMPLATE); await importText(JSON.stringify(bad));
+    var a1 = saved().sessions.find(function(s){ return s.id==="s1"; });
+    expect(a1.location==="" && a1.attempts[0].climbName==="" && a1.attempts[0].note==="", "text fields not repaired");
+    await goHome(); await click(q('#historyList .session-card[data-id="s1"]'), 250);
+    expect(/s work/.test($("detailMeta").textContent), "session detail didn't open");
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
