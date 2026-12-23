@@ -619,6 +619,31 @@ Owner: Home was "getting busier but looking messier"; climbing should be "natura
   near-identical drawings; never cross-fade two poses.
 - **Tests:** "Pets on Home:", "Home climb: a move ...", "Home: a breath ...", "Home: the climber keeps walking ...". Not verified on a real phone.
 
+## Steady light and the hangboard's mount (2026-12-23)
+
+Owner: "glitchy lighting on the character", rarer ones on the pets, and hangboards that "look like they are floating".
+- **Climber art:** `dev/climber-light.py` evens the painted light on the head (one cheek was bluer, and jumped sides when he was mirrored) and matches skin, shirt and shorts between poses.
+  Done for `default/` and `variants/nopack/`, their faces and the five move sheets; run it **once** on any new frame of those looks. Desert, slate and moss are untouched. Outlines (alpha) never change.
+- **Pet art:** `dev/pet-steady.py` holds each clip to the light of its first frame, so a loop doesn't blink when it restarts. Run it on any new sheet (`--report` measures).
+- **Pet clips:** `petPlay` keeps the old picture until the new sheet has loaded (`p.wait`, `PET_SHEETS`), instead of going blank.
+- **Lamps** swell slowly (`lampFlicker`, 11 s, 7%): a quick dip reads as a glitch on him.
+- **Hangboard:** `mount:` on its `ACCESSORIES` row draws `assets/decor/hangboard-mount.webp` (posts from the ceiling and a plank, made by `dev/hangboard-mount.py`) behind it; the mount follows it in Arrange.
+  It may hang in a room's `rig` area (`ROOM_ZONES`), which only the hangboard uses, and stays clear of the climbing wall. `--mount-light` tones it per room.
+- **Before the next Artifact publish** (rule 2; file names did not change, so nothing warns): re-upload every `default/` and `nopack/` climber frame, the default faces, the five move sheets
+  and all pet sheets, and update their blob ids. `IMG.decor.hangboardMount` has no blob id yet. The installed app has the new ones.
+- **Tests:** "Steady light:" and "Hangboard:". Not verified on a real phone.
+
+## Small touches on Home (2026-12-23)
+
+Joins between moments, no new art, nothing extra happening by itself.
+- **Pets change pose cleanly:** every clip starts and ends sitting, so `petMidway` says when a cut would jump; then the change goes through the dip (`petPose`). `petWake(p, then)` gets a pet up
+  from however far it has lain down (the curl-up clip backwards), also before it fetches or flies. An awake pet is picked to fetch first.
+- **Birds:** one turning in the air bends its path from the way it was going (`trip.turned`). On the climber's head it follows his breath every frame and leaves the moment he moves; he takes no step by himself while one sits there.
+- **Ball:** let go in the air, it falls, bounces and rolls home (`petBallDrop`). Pets don't sit on it.
+- **A changed layout** (room, decorations, size) stops trips and any ball in flight (`petBall.go`) and re-seats everyone.
+- **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
+- **Tests:** "Small touches:". Not verified on a real phone.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
