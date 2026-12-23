@@ -633,6 +633,17 @@ Owner: "glitchy lighting on the character", rarer ones on the pets, and hangboar
   and all pet sheets, and update their blob ids. `IMG.decor.hangboardMount` has no blob id yet. The installed app has the new ones.
 - **Tests:** "Steady light:" and "Hangboard:". Not verified on a real phone.
 
+## Small touches on Home (2026-12-23)
+
+Joins between moments, no new art, nothing extra happening by itself.
+- **Pets change pose cleanly:** every clip starts and ends sitting, so `petMidway` says when a cut would jump; then the change goes through the dip (`petPose`). `petWake(p, then)` gets a pet up
+  from however far it has lain down (the curl-up clip backwards), also before it fetches or flies. An awake pet is picked to fetch first.
+- **Birds:** one turning in the air bends its path from the way it was going (`trip.turned`). On the climber's head it follows his breath every frame and leaves the moment he moves; he takes no step by himself while one sits there.
+- **Ball:** let go in the air, it falls, bounces and rolls home (`petBallDrop`). Pets don't sit on it.
+- **A changed layout** (room, decorations, size) stops trips and any ball in flight (`petBall.go`) and re-seats everyone.
+- **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
+- **Tests:** "Small touches:". Not verified on a real phone.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".

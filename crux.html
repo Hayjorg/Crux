@@ -1701,6 +1701,8 @@
   .pet-shadow{ position:absolute; left:50%; bottom:-3%; width:66%; height:15%; transform:translateX(-50%); border-radius:50%; pointer-events:none;
     background:radial-gradient(ellipse closest-side, rgba(20,14,8,.62) 0%, rgba(20,14,8,.32) 50%, transparent 100%); transition:width .25s ease-out; }
   .pet.walking .pet-shadow, .pet.sleeping .pet-shadow{ width:78%; }
+  .pets-layer .pet, .pets-layer .pet-ball{ animation:pet-in .4s ease-out; } /* they appear softly, also after Arrange */
+  @keyframes pet-in{ from{ opacity:0; } }
   .pets-layer .pet-bird .pet-pic{ rotate:var(--bank, 0deg); filter:var(--pet-light) drop-shadow(2px 4px 3px rgba(20,14,8,.42)); }
   .pets-layer .pet-bird.flying .pet-pic{ filter:var(--pet-light) drop-shadow(5px 14px 6px rgba(20,14,8,.25)); }
   .pet.sleeping .pet-pic{ animation:pet-breathe 3.9s ease-in-out infinite; }
@@ -1762,7 +1764,7 @@
   @keyframes rb-tuck{ 50%{ transform:scale(1.08,.9); } }
   @keyframes rb-bobs{ 50%{ transform:translateY(-7px); } }
   @media (prefers-reduced-motion: reduce){ .rb-z i{ animation:none; } .rb-z i:first-child{ opacity:1; font-size:14px; } }
-  @media (prefers-reduced-motion: reduce){ .pet-pic, .pet-heart{ animation:none !important; } }
+  @media (prefers-reduced-motion: reduce){ .pet-pic, .pet-heart, .pets-layer .pet, .pets-layer .pet-ball{ animation:none !important; } }
   /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
   #view-wall, .wl-sheet, .wl-card{--wl-purple:#8A6FD1;--wl-gold:#E0A83A;--wl-gold-hi:#FBE7B0;--wl-rope:#C2562F;--wl-rope-hi:#F08A5D;}
@@ -9544,7 +9546,7 @@
     dismountHome();
     setTimeout(function(){ playMotion(motionClipFor("jump")); }, 450);
   }
-  function autoHopOnce(){ if(!document.getElementById("view-home").hidden && !homePerch && !petsBusy()) playMotion(motionClipFor("auto")); } // never while perched
+  function autoHopOnce(){ if(!document.getElementById("view-home").hidden && !homePerch && !petsBusy() && !petList.some(function(p){ return p.onClimber; })) playMotion(motionClipFor("auto")); } // never while perched
   function scheduleAutoHop(){
     if(prefersReducedMotion) return; // ambient/automatic motion only — taps still respond
     var delay = 12000 + Math.random()*8000; // an occasional step, every 12-20s
@@ -10303,8 +10305,9 @@
   function petMove(p, now){
     var m = p.trip, u = Math.max(0, Math.min(1, (now - m.t0)/m.ms));
     if(m.fly){
-      var e = u*u*u*(u*(6*u-15)+10), k = 1-e, x = k*k*m.x0 + 2*k*e*m.cx + e*e*m.x1, y = k*k*m.y0 + 2*k*e*m.cy + e*e*m.y1;
-      p.el.style.setProperty("--bank", (Math.sin(Math.PI*u)*m.lean).toFixed(2)+"deg"); petPlace(p, x, y);
+      var e = m.turned ? u*(1 + u - u*u) : u*u*u*(u*(6*u-15)+10), k = 1-e, x = k*k*m.x0 + 2*k*e*m.cx + e*e*m.x1, y = k*k*m.y0 + 2*k*e*m.cy + e*e*m.y1, dt = now - (m.at || m.t0);
+      if(dt>4){ m.vx = (x - p.x)/dt; m.vy = (y - p.y)/dt; m.at = now; }
+      m.bank = Math.sin(Math.PI*u)*m.lean + m.bank0*(1-u)*(1-u); p.el.style.setProperty("--bank", m.bank.toFixed(2)+"deg"); petPlace(p, x, y);
     } else {
       var d = petEase(u, m.a); petPlace(p, m.x0 + (m.x1-m.x0)*d, m.y0 + (m.y1-m.y0)*d);
       m.steps += Math.hypot(p.x - m.px, p.y - m.py)/m.stride; m.px = p.x; m.py = p.y; // the legs follow the ground, not the clock
@@ -10318,6 +10321,10 @@
     if(prefersReducedMotion || document.hidden || (games && !games.hidden)) return; // a game or a hidden page gets the whole frame budget
     petList.forEach(function(p){
       if(p.trip){ petMove(p, now); if(!p.trip || !p.trip.fly) return; }
+      if(p.onClimber && !p.trip){ // rides along with his breath; off the moment he moves
+        if(petClimberBusy()){ if(p.mode!=="fly") petLeaveClimber(p); }
+        else { var hd = petHead(); petPlace(p, p.x + (hd[0]-p.x)*0.3, p.y + (hd[1]-p.y)*0.3); }
+      }
       if(p.wait) return;
       var t = (now - p.t0)/1000, f = Math.floor(t*p.fps);
       if(p.clip==="asleep") return petDraw(p, 47 - Math.round(2.5 - 2.5*Math.cos(t*1.6))); // curlup's own last frames, slowly to and fro: no jump into another picture
@@ -10362,6 +10369,7 @@
       if(q===p || q.kind==="bird" || !q.goal) return; var qw = W*q.w/100;
       taken.push({ x0:q.goal[0]-qw/2, x1:q.goal[0]+qw/2, y0:q.goal[1]-qw, y1:q.goal[1], k:2.5 });
     });
+    if(petBall && !petBall.busy && p.id!=="ball" && petBall.style.left){ var bx = parseFloat(petBall.style.left), by = parseFloat(petBall.style.top); taken.push({ x0:bx-12, x1:bx+12, y0:by-24, y1:by, k:1 }); } // not on top of the ball
     for(var fx=0.09; fx<0.92; fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
       var x = b.x + b.w*fx, y = b.h*fy, s = petDepth(y, b)*w, cost = Math.abs(fx-want[0])*0.9 + Math.abs(fy-want[1])*1.5;
       taken.forEach(function(r){
@@ -10401,7 +10409,7 @@
   }
   // A walk on the floor: he gets up, picks up speed, slows down and sits; paws and ground stay in step (petMove).
   function petGo(p, x, y, speed, clip, then){
-    p.mode = "walk"; p.next = null; p.goal = [x, y];
+    p.mode = "walk"; p.next = null; p.trip = null; p.goal = [x, y];
     if(prefersReducedMotion){ petFace(p, x); petPlace(p, x, y); petPlay(p, clip, true); petAfter(0, function(){ (then || petIdle)(p); }); return; }
     var start = function(){
       var b = petBox(), dist = Math.hypot(x - p.x, y - p.y), ms = Math.max(450, dist/speed*1000 + 350);
@@ -10421,14 +10429,16 @@
     return [img.left - sc.left + img.width*0.5, img.top - sc.top + img.height*0.27];
   }
   function petFly(p, x, y){ // takes off, arcs over and flares in to land
-    p.mode = "fly"; p.next = null;
+    var air = p.trip && p.trip.fly ? p.trip : null; p.mode = "fly"; p.next = null; p.trip = null;
     if(prefersReducedMotion){ petFace(p, x); petPlace(p, x, y); return petIdle(p); }
-    petPose(p, function(){
+    var go = function(){
       var W = petBox().sc.clientWidth, dist = Math.hypot(x - p.x, y - p.y), up = Math.min(W*0.2, W*0.05 + dist*0.28);
       petFace(p, x); p.el.classList.remove("sleeping"); p.el.classList.add("flying"); petPlay(p, "fly", true, null, 30);
-      p.trip = { fly:true, t0:performance.now(), ms:Math.min(1900, 650 + dist/W*1500), x0:p.x, y0:p.y, x1:x, y1:y, cx:(p.x+x)/2, cy:Math.min(p.y, y) - up, lean:Math.max(-14, Math.min(14, (x - p.x)/W*34)),
-        done:function(){ p.el.classList.remove("flying"); p.el.style.setProperty("--bank", "0deg"); petPose(p, function(){ petIdle(p); }); } };
-    });
+      p.trip = { fly:true, t0:performance.now(), ms:Math.min(1900, 650 + dist/W*1500), x0:p.x, y0:p.y, x1:x, y1:y, cx:(p.x+x)/2, cy:Math.min(p.y, y) - up, lean:Math.max(-14, Math.min(14, (x - p.x)/W*34)), bank0:0,
+        done:function(){ p.el.classList.remove("flying"); p.el.style.setProperty("--bank", "0deg"); petPose(p, function(){ petIdle(p); }); if(p.onClimber) petDelight([["surprised",700],["stoked",2200]]); } };
+      if(air){ var k = p.trip.ms/2; p.trip.turned = true; p.trip.bank0 = air.bank || 0; p.trip.cx = p.x + (air.vx || 0)*k; p.trip.cy = p.y + (air.vy || 0)*k; } // he bends his path from the way he was going
+    };
+    if(air) go(); else if(p.clip==="asleep" || p.clip==="curlup" && p.frame>4) petWake(p, function(){ p.mode = "fly"; petPose(p, go); }); else petPose(p, go);
   }
   function petLeaveClimber(p){ // off to a free resting place
     var spot = petFreePerch(p, petBox(), true); p.onClimber = false; p.rest = petClock + 25; if(!spot) return;
@@ -10440,15 +10450,23 @@
   }
   function petReact(p, list, calm){
     p.turn = (p.turn || 0) + 1; var clip = list[p.turn % list.length];
-    p.mode = "react"; p.after = null; petPlay(p, clip, false, "idle");
+    p.mode = "react"; p.after = null;
+    if(!calm && petMidway(p)) return petPose(p, function(){ petPlay(p, clip, false, "idle"); });
+    petPlay(p, clip, false, "idle");
     if(calm) return;
     p.pic.classList.remove("boing"); void p.pic.offsetWidth; p.pic.classList.add("boing"); // answers the finger at once
   }
-  function petSleep(p){ p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; petPlay(p, "curlup", false, "asleep"); }
-  function petWake(p){
+  // In the middle of a clip: cutting straight to another would jump from one pose to the next. Every clip starts and ends sitting, so near its ends it doesn't.
+  function petMidway(p){ return !prefersReducedMotion && !p.wait && p.clip!=="idle" && p.frame>4 && p.frame<43; }
+  function petSleep(p){
+    var go = function(){ petPlay(p, "curlup", false, "asleep"); };
+    p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; if(petMidway(p)) petPose(p, go); else go();
+  }
+  function petWake(p, then){ // then = what he does once he is up (else he sits)
+    var from = p.clip==="asleep" ? 47 : p.clip==="curlup" ? p.frame : 0;
     p.mode = "react"; p.after = null; p.el.classList.remove("sleeping");
-    if(p.clip!=="asleep" || prefersReducedMotion) return petPlay(p, "surprise", false, "idle");
-    petPlay(p, "curlup", false, "idle", 26); p.rev = true; petDraw(p, 47); // lying down, played backwards: he gets up again
+    if(from<5 || prefersReducedMotion){ if(then) return then(); return petPlay(p, "surprise", false, "idle"); }
+    petPlay(p, "curlup", false, "idle", 26); p.rev = true; p.t0 -= (47-from)/26*1000; petDraw(p, from); p.after = then || null; // lying down, played backwards from where he is: he gets up again
   }
   function petHeart(p){
     var h = document.createElement("span"); h.className = "pet-heart"; h.textContent = "\u2665"; p.el.appendChild(h);
@@ -10459,11 +10477,12 @@
     if(p.mode==="fetch" || p.mode==="walk" && what!=="tap") return;
     if(p.mode==="walk"){ p.trip = null; p.pose = (p.pose || 0) + 1; p.el.classList.remove("walking"); var at = petBox(); p.at = [(p.x - at.x)/at.w, p.y/at.h]; p.goal = [p.x, p.y]; } // he stops where he is
     if(p.mode==="fly") return; // let him land first
+    if(p.rev) return; // already getting up
     p.next = null; p.pose = (p.pose || 0) + 1;
     sfx("decor"); p.rest = petClock + 30;
     if(p.mode==="sleep") return petWake(p);
     if(what==="hold") return petSleep(p);
-    if(what==="stroke"){ petHeart(p); p.mode = "react"; return petPlay(p, "pet", false, "idle"); }
+    if(what==="stroke"){ petHeart(p); p.mode = "react"; p.after = null; var pet = function(){ petPlay(p, "pet", false, "idle"); }; return petMidway(p) ? petPose(p, pet) : pet(); }
     if(what==="double") return petReact(p, p.tricks);
     if(p.kind==="bird") return petLeaveClimber(p);
     petReact(p, p.taps);
@@ -10484,6 +10503,8 @@
     el.addEventListener("pointercancel", function(){ down = null; });
     el.addEventListener("click", function(e){ e.stopPropagation(); if(e.detail===0) petTouch(p, "tap"); }); // keyboard
   }
+  // Your climber notices his pets, with the faces he already has.
+  function petDelight(seq){ if(!petClimberBusy() && !cm && !mascotMood.current) playMascotMoods(seq); }
   // ---- the ball: hold it, flick it to the back of the gym, a dog or the cat brings it back ----
   function petBallHome(){ // a clear bit of floor, away from the pets
     var b = petBox(), at = petFloorSpot({ id:"ball", w:5 }, b, [0.62, 0.955]); return [b.x + b.w*at[0], b.h*at[1]];
@@ -10495,29 +10516,43 @@
   }
   function petBallReset(){ if(!petBall) return; petBall.hidden = false; petBall.busy = false; petBall.classList.remove("held"); var h = petBallHome(); petBallAt(h[0], h[1], 1); }
   function petBallRoll(x, y){ // put down at (x, y), it rolls back to its place
-    var h = petBallHome(), t0 = performance.now(), ball = petBall; if(!ball) return;
+    var h = petBallHome(), t0 = performance.now(), ball = petBall, go = ball && ball.go; if(!ball) return;
     if(prefersReducedMotion) return petBallReset();
     ball.hidden = false; petBallAt(x, y, 1);
-    (function roll(now){ if(ball!==petBall) return; var u = Math.max(0, Math.min(1, (now - t0)/750)), e = 1-(1-u)*(1-u); petBallAt(x + (h[0]-x)*e, y + (h[1]-y)*e, 1); if(u<1) requestAnimationFrame(roll); else petBallReset(); })(t0);
+    (function roll(now){ if(ball!==petBall || ball.go!==go) return; var u = Math.max(0, Math.min(1, (now - t0)/750)), e = 1-(1-u)*(1-u); petBallAt(x + (h[0]-x)*e, y + (h[1]-y)*e, 1); if(u<1) requestAnimationFrame(roll); else petBallReset(); })(t0);
+  }
+  function petBallDrop(){ // let go of: it falls to the floor, bounces once, and rolls home
+    var b = petBox(), x = Math.max(b.x + b.w*0.06, Math.min(b.x + b.w*0.94, parseFloat(petBall.style.left))), y0 = parseFloat(petBall.style.top), y = Math.max(b.h*0.89, Math.min(b.h*0.955, y0)), up = Math.max(0, y - y0);
+    if(prefersReducedMotion) return petBallReset();
+    var t0 = performance.now(), fall = Math.sqrt(up/b.h)*620, hop = fall*0.7, ball = petBall, go = ball.go; ball.busy = true; ball.classList.remove("held");
+    (function step(now){
+      if(ball!==petBall || ball.go!==go) return; var t = Math.max(0, now - t0), v = (t - fall)/Math.max(1, hop);
+      petBallAt(x, y, 1, t<fall ? up*(1 - t*t/(fall*fall)) : v<1 ? up*0.1225*4*v*(1-v) : 0);
+      if(up>4 && v<1) requestAnimationFrame(step); else petBallRoll(x, y);
+    })(t0);
   }
   function petFetcher(x){
     var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch"; });
-    free.sort(function(a, c){ return (a.fetched||0) - (c.fetched||0) || Math.abs(a.x-x) - Math.abs(c.x-x); });
+    free.sort(function(a, c){ return (a.mode==="sleep") - (c.mode==="sleep") || (a.fetched||0) - (c.fetched||0) || Math.abs(a.x-x) - Math.abs(c.x-x); });
     return free[0] || null;
   }
   function petFetch(x, y){
     var p = petFetcher(x); if(!p){ petAfter(1500, petBallReset); return; }
     var b = petBox(), home = petHome(p, b), dir = x<p.x ? -1 : 1, near = p.el.offsetWidth*petDepth(y, b)*0.25;
     p.fetched = petClock + 1; p.after = null;
-    petGo(p, x - dir*near, y + 2, 120, "walk", function(){
+    if((p.mode==="sleep" || p.rev) && !prefersReducedMotion){ // a sleeper gets up first
+      if(p.rev) p.after = run; else petWake(p, run);
+    } else run();
+    p.mode = "fetch";
+    function run(){ petGo(p, x - dir*near, y + 2, 120, "walk", function(){
       p.mode = "fetch"; petBall.hidden = true; petPlay(p, "pickup", false, "idle", 24);
       p.after = function(){
-        petGo(p, home[0], home[1], 100, "carry", function(){ petBallRoll(p.x + (p.el.classList.contains("left") ? -1 : 1)*p.el.offsetWidth*0.25, p.y); p.rest = petClock + 30; petHeart(p); p.mode = "react"; petPose(p, function(){ petPlay(p, "happy", false, "idle"); }); });
+        petGo(p, home[0], home[1], 100, "carry", function(){ petBallRoll(p.x + (p.el.classList.contains("left") ? -1 : 1)*p.el.offsetWidth*0.25, p.y); p.rest = petClock + 30; petHeart(p); petDelight([["stoked",2200]]); p.mode = "react"; petPose(p, function(){ petPlay(p, "happy", false, "idle"); }); });
         p.mode = "fetch";
       };
       if(prefersReducedMotion){ var back = p.after; p.after = null; back(); }
     });
-    p.mode = "fetch";
+    p.mode = "fetch"; }
   }
   function petThrow(vx, vy){ // finger speed in px per ms
     if(!petBall || petBall.busy) return false;
@@ -10526,9 +10561,9 @@
     petBall.busy = true; petBall.classList.remove("held");
     if(prefersReducedMotion){ petBallAt(x, y, petDepth(y, b)); petFetch(x, y); return true; }
     // One long arc, then two shorter, lower bounces (each takes the time its height needs), slowing along the floor.
-    var t0 = performance.now(), arc = b.h*(0.12 + 0.18*power), hop = [1, 0.5, 0.26], first = 520 + 260*power, dur = first*1.76, ball = petBall;
+    var t0 = performance.now(), arc = b.h*(0.12 + 0.18*power), hop = [1, 0.5, 0.26], first = 520 + 260*power, dur = first*1.76, ball = petBall, go = ball.go;
     (function step(now){
-      if(ball!==petBall) return;
+      if(ball!==petBall || ball.go!==go) return;
       var t = Math.max(0, now - t0), u = Math.min(1, t/dur), i = 0, left = t; while(i<2 && left>first*hop[i]){ left -= first*hop[i]; i++; }
       var v = Math.min(1, left/(first*hop[i])), e = 1-Math.pow(1-u, 1.7);
       petBallAt(x0 + (x-x0)*e, y0 + (y-y0)*e, 1 - (1 - petDepth(y, b))*e, arc*hop[i]*hop[i]*4*v*(1-v));
@@ -10549,7 +10584,7 @@
     });
     function end(e){
       if(!drag) return; var a = drag.trail[0], z = drag.trail[drag.trail.length-1], ms = Math.max(16, z[2]-a[2]), vx = (z[0]-a[0])/ms, vy = (z[1]-a[1])/ms; drag = null;
-      if(e.type==="pointerup" && vy< -0.15) petThrow(vx, vy); else petBallReset();
+      if(e.type==="pointerup" && vy< -0.15) petThrow(vx, vy); else petBallDrop();
     }
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     el.addEventListener("click", function(e){ e.stopPropagation(); if(e.detail===0) petThrow((Math.random()-0.5)*0.8, -1.2); }); // keyboard
@@ -10563,7 +10598,7 @@
     petList.forEach(function(p){
       if(p.onClimber){
         if(busy) petLeaveClimber(p);
-        else if(p.mode==="idle"){ var h = petHead(); if(Math.abs(h[0]-p.x)>1 || Math.abs(h[1]-p.y)>1) petPlace(p, h[0], h[1]); }
+        else if(prefersReducedMotion && p.mode==="idle"){ var h = petHead(); if(Math.abs(h[0]-p.x)>1 || Math.abs(h[1]-p.y)>1) petPlace(p, h[0], h[1]); } // else petFrames
         if(p.onClimber && petClock>p.rest) petLeaveClimber(p);
         return;
       }
@@ -10615,7 +10650,13 @@
     }
     layer.setAttribute("data-room", selectedEnvironment().id);
     var plan = petPlan(b); // only when the room, its decorations or the screen changed: a spot he walked to is kept otherwise
-    if(plan!==petPlanned){ petPlanned = plan; petList.forEach(function(p){ p.goal = null; }); petList.forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
+    if(plan!==petPlanned){ petPlanned = plan;
+      petList.forEach(function(p){ // whatever was under way was for the old layout
+        p.goal = null; if(!p.trip && p.mode!=="walk" && p.mode!=="fly" && p.mode!=="fetch") return;
+        p.trip = null; p.after = null; p.onClimber = false; p.pose = (p.pose || 0) + 1; p.el.classList.remove("walking","flying"); p.el.style.setProperty("--bank", "0deg"); petIdle(p);
+      });
+      if(petBall){ petBall.busy = petBall.hidden = false; petBall.go = (petBall.go || 0) + 1; }
+       petList.forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
     petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch" && p.mode!=="fly"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
     if(petBall && !petBall.busy) petBallReset();
     if(!petTimer) petTimer = setInterval(petTick, 200);
@@ -10740,7 +10781,7 @@
 
   if(window.__cruxTest) window.__cruxPets = { // dev/tests.html only
     list:function(){ return petList; }, tick:petTick, touch:function(id, what){ petList.forEach(function(p){ if(p.id===id) petTouch(p, what || "tap"); }); },
-    land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync, walk:function(id){ return petList.some(function(p){ return p.id===id && petWalk(p); }); }, busy:petsBusy, perches:function(){ return petPerches(petBox()); } };
+    land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync, walk:function(id){ return petList.some(function(p){ return p.id===id && petWalk(p); }); }, busy:petsBusy, head:petHead, relayout:function(){ petPlanned = ""; petsSync(); }, leave:function(id){ petList.forEach(function(p){ if(p.id===id) petLeaveClimber(p); }); }, perches:function(){ return petPerches(petBox()); } };
   /* ==== END PETS ==== */
 
   /* ==== CLIMBER MOVES (stretch, head-shake, slump, chalk blow on Home; the crash-pad rest buddy) ====

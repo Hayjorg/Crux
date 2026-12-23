@@ -4392,6 +4392,43 @@ and the project rules. It runs on its own private copy of the data, never your r
     var mt = D.querySelector('#sceneLayers [data-mount-for="hangboard"]').getBoundingClientRect(), now = el.getBoundingClientRect(); ev("pointerup", x0+15, y0+40);
     expect(now.top>q.top+5, "the board didn't move"); expect(Math.abs(mt.left-now.left)<1.5 && Math.abs(mt.top-now.top)<1.5, "the mount stayed behind: "+[mt.left-now.left, mt.top-now.top].map(Math.round));
   });
+  // ---- small touches (2026-12-23) ----
+  function sheetOf(p){ return (p.pic.style.backgroundImage.match(/-([a-z]+)\.sheet/) || [])[1]; }
+  async function sheetsIn(names){ await Promise.all(names.map(function(n){ return picture("../assets/pets/"+n+".sheet.webp"); })); }
+  test("Small touches: a dog woken half way into lying down gets up from there, and one in the middle of a trick dips before the next", async function(){
+    await boot(petSeed()); await goHome(); await wait(300); var P = W.__cruxPets, dog = P.list()[0];
+    P.touch("maggie", "hold"); await until(function(){ return dog.clip==="curlup" && !dog.wait && dog.frame>=16; }, 8000, "her to lie down half way");
+    var f0 = dog.frame, last = f0; P.touch("maggie", "tap"); expect(dog.clip==="curlup" && Math.abs(dog.frame-f0)<=1, "she jumped to another pose: "+dog.clip+" "+dog.frame);
+    P.touch("maggie", "tap"); await wait(80); expect(dog.clip==="curlup", "a second tap cut her off");
+    for(var i=0; i<60 && dog.mode!=="idle"; i++){ if(dog.clip==="curlup"){ expect(dog.frame<=last, "she lay down again: "+last+" to "+dog.frame); last = dog.frame; } await wait(50); }
+    expect(dog.mode==="idle" && last<6, "she didn't get all the way up: "+last);
+    P.touch("maggie", "tap"); await until(function(){ return !dog.wait && dog.frame>10; }, 5000, "her trick"); var s0 = sheetOf(dog); P.touch("maggie", "tap");
+    expect(sheetOf(dog)===s0, "she cut to the next trick without a dip"); await until(function(){ return sheetOf(dog)!==s0; }, 3000, "the next trick"); expect(dog.mode==="react", "mode "+dog.mode);
+  });
+  test("Small touches: a ball let go in the air falls and rolls home, a sleeping dog gets up before fetching, and a room change never leaves anyone stuck", async function(){
+    var seed = petSeed(); seed.settings.petsHidden = ["pablo", "cat", "blue", "bird1", "bird2", "squirrel"]; await boot(seed); await goHome(); await wait(400);
+    var P = W.__cruxPets, dog = P.list()[0], ball = $("petBall"), r = ball.getBoundingClientRect(), x = r.left+22, y = r.top+22;
+    function ev(type, px, py){ ball.dispatchEvent(new W.PointerEvent(type, { pointerId:1, pointerType:"mouse", button:0, buttons:1, bubbles:true, cancelable:true, clientX:px, clientY:py })); }
+    var home = [parseFloat(ball.style.left), parseFloat(ball.style.top)]; ev("pointerdown", x, y); for(var i=1;i<=5;i++){ ev("pointermove", x-10*i, y-30*i); await wait(30); } await wait(120); ev("pointermove", x-50, y-150); ev("pointermove", x-50, y-150); ev("pointermove", x-50, y-150); ev("pointermove", x-50, y-150); ev("pointermove", x-50, y-150); ev("pointerup", x-50, y-150);
+    var at = function(){ return parseFloat(ball.style.top) + parseFloat(ball.style.getPropertyValue("--up") || 0); }, a = at(); expect(Math.abs(a-(home[1]-150))<12, "it jumped when let go: "+Math.round(a-home[1]));
+    var big = 0, prev = [parseFloat(ball.style.left), a], t0 = Date.now(); while(Date.now()-t0<2500){ await new Promise(function(ok){ W.requestAnimationFrame(ok); }); var n = [parseFloat(ball.style.left), at()]; big = Math.max(big, Math.hypot(n[0]-prev[0], n[1]-prev[1])); prev = n; }
+    expect(big<60, "it jumped "+Math.round(big)+" px in one frame"); expect(Math.hypot(prev[0]-home[0], prev[1]-home[1])<3, "it didn't roll home");
+    await until(function(){ return dog.mode==="idle"; }, 8000, "her to be free"); // she may have gone for a walk by herself
+    P.touch("maggie", "hold"); await until(function(){ return dog.clip==="asleep"; }, 8000, "her to sleep");
+    P.throwBall(0.2, -1); await until(function(){ return dog.mode==="fetch"; }, 4000, "her to notice"); expect(dog.clip==="curlup" && dog.rev && dog.frame>30, "she leapt up from lying: "+dog.clip+" "+dog.frame);
+    await until(function(){ return dog.clip==="walk" && dog.trip; }, 6000, "her to go for it");
+    P.relayout(); await wait(100); // the layout changes under her
+    expect(!dog.trip && dog.mode==="idle" && !dog.el.classList.contains("walking"), "she kept walking to a place that moved: "+dog.mode); expect(!ball.hidden && !ball.busy, "the ball is lost");
+  });
+  test("Small touches: a bird on his head rides along, takes off when he moves, and turning in the air has no jolt", async function(){
+    await boot(petSeed()); await goHome(); await wait(500); var P = W.__cruxPets, bird = P.list().filter(function(p){ return p.kind==="bird"; })[0];
+    expect(P.land(bird.id), "it wouldn't land"); await until(function(){ return bird.trip; }, 3000, "take-off"); await wait(450);
+    var fl = bird.trip, v0 = [fl.vx, fl.vy]; bird.onClimber = false; W.__cruxPets.leave(bird.id); expect(bird.trip && bird.trip!==fl, "it stopped in the air to turn round");
+    var pos = [bird.x, bird.y], q = performance.now(); await wait(60); var v1 = [bird.trip.vx, bird.trip.vy]; expect(Math.hypot(v1[0]-v0[0], v1[1]-v0[1]) < 0.12 + Math.hypot(v0[0], v0[1])*0.7, "a jolt: "+v0.concat(v1).map(function(n){ return n.toFixed(2); }));
+    await until(function(){ return bird.mode==="idle"; }, 5000, "it to settle"); expect(P.land(bird.id), "no second landing"); await until(function(){ return bird.onClimber && bird.mode==="idle"; }, 6000, "it to land on him");
+    await wait(300); var h = P.head(); expect(Math.hypot(h[0]-bird.x, h[1]-bird.y)<2, "it floats "+Math.hypot(h[0]-bird.x, h[1]-bird.y).toFixed(1)+" px off his head");
+    $("characterStage").click(); await wait(120); expect(!bird.onClimber && bird.mode==="fly", "it stayed in the air where his head was"); await until(function(){ return bird.mode==="idle"; }, 5000, "it to land elsewhere");
+  });
   test("Pets on Home: birds sitting on the climbing wall make room when he climbs it", async function(){
     await boot(petSeed("homewall")); await goHome(); await wait(400); var P = W.__cruxPets, C = W.__cruxClimb;
     function onWall(){ return P.list().filter(function(p){ return p.kind==="bird" && !p.trip && C.inside(C.boardPx(), [p.x, p.y])>0; }).length; }
