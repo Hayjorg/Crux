@@ -3,7 +3,7 @@ import os, tempfile
 SIM=os.environ.get("CLAY_SIM", os.path.join(tempfile.gettempdir(),"clay-sim.pkl"))
 from mathutils import Matrix, Vector, noise
 a=sys.argv; mode=a[1]; frames=eval(a[2]); W,Hh,SPP=int(a[3]),int(a[4]),int(a[5]); outp=a[6]; view=a[7] if len(a)>7 else 'back'
-FR,SQ=pickle.load(open(SIM,'rb'))
+FR,SQ,HOLDS=(*pickle.load(open(SIM,'rb')),None)[:3]
 UP=.62
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def srgb(h): c=[int(h[i:i+2],16)/255 for i in (0,2,4)]; return [x/12.92 if x<.04045 else ((x+.055)/1.055)**2.4 for x in c]+[1]
@@ -144,12 +144,16 @@ if mode=='wall':
         for z in np.arange(-6,14,1.0):
             if abs(x)<7: 
                 bpy.ops.mesh.primitive_cylinder_add(radius=.045,depth=.02,location=(x+.5,.005,z+.15),rotation=(math.pi/2,0,0),vertices=12); bpy.context.object.data.materials.append(black)
-    for s in (1,-1):
-        for k in range(-3,14):
-            x,_,z=hold_h(s,k); z-= .02
-            if k%2==(1 if s==1 else 0): blob('H',[((x,-.10,z-.05),(.36,.30,.17),None),((x+.12,-.12,z-.10),(.25,.27,.15),None),((x-.14,-.08,z-.12),(.22,.2,.16),None)],ms[(k*3+s)%7],.05,6)
-            x,_,z=hold_f(s,k)
-            if k%2==(1 if s==1 else 0): blob('F',[((x,-.08,z-.20),(.22,.24,.12),None),((x+.08,-.05,z-.24),(.17,.18,.12),None)],ms[(k*5+s+3)%7],.05,5)
+    def hand_hold(x,z,c): z-=.02; blob('H',[((x,-.10,z-.05),(.36,.30,.17),None),((x+.12,-.12,z-.10),(.25,.27,.15),None),((x-.14,-.08,z-.12),(.22,.2,.16),None)],ms[c%7],.05,6)
+    def foot_hold(x,z,c): blob('F',[((x,-.08,z-.20),(.22,.24,.12),None),((x+.08,-.05,z-.24),(.17,.18,.12),None)],ms[c%7],.05,5)
+    if HOLDS:
+        for i,(l,x,z) in enumerate(HOLDS): (hand_hold if l=='hand' else foot_hold)(x,z,i*3)
+    else:
+        for s in (1,-1):
+            for k in range(-3,14):
+                if k%2==(1 if s==1 else 0):
+                    x,_,z=hold_h(s,k); hand_hold(x,z,k*3+s)
+                    x,_,z=hold_f(s,k); foot_hold(x,z,k*5+s+3)
 def light(loc,e,size,col,t=(0,-1,1)):
     d=bpy.data.lights.new('l','AREA'); d.energy=e; d.size=size; d.color=col; o=bpy.data.objects.new('l',d); o.location=loc; o.rotation_euler=(Vector(t)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o); return o
 Ls=[light((-6,-7,10),1050,4,(1,.86,.68)),light((8,-7,3),260,6,(1,.80,.62)),light((5,-2.2,9),320,2,(1,.75,.5))]

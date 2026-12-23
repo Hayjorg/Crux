@@ -11,3 +11,5 @@ A move is: the foot steps, the hips go over it, that leg pushes, then the opposi
 Hold positions (`hold_h`, `hold_f`, `UP`) are written in both files and must match.
 
 Still rough: simple hands and shoes, no cuffs on the shorts, specks of belt through the shirt hem.
+
+`CLAY_MOVES=climb.json` makes `climb.py` follow a real climb from `../climb-track/` instead of the planned one.

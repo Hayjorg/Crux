@@ -58,7 +58,41 @@ def pose_raw(t):
         reach[s]+=ss((u-.44)/.32)-ss((u-.95)/.5)
     p[0]=x
     return dict(p=p,tw=tw,roll=roll,look=look,hand=hand,foot=foot,grip=grip,toe=toe,reach=reach)
-TT=T0+N*CYC+.9; SUB=4; NF=int(TT*FPS)
+TT=T0+N*CYC+.9; SUB=4; HOLDS=None
+if os.environ.get("CLAY_MOVES"):      # a real climb from ../climb-track/moves.py drives him instead of the planned one
+    import json
+    D=json.load(open(os.environ["CLAY_MOVES"])); K=2.0; ft=np.arange(len(D['hips']))/D['fps']
+    HP=np.array(D['hips'])*K; HP[:,0]-=np.median(HP[:,0]); LE=np.radians(D['lean_deg']); x0=np.median(np.array(D['hips'])[:,0])*K
+    MV=[m for m in D['moves'] if m['kind']=='move' and not m.get('check')]; SD=dict(left=-1,right=1); LIM=[(l,s) for l in('hand','foot') for s in SD]
+    start={k:D['holds'][k[1]+'_'+k[0]][0]['pos'] for k in LIM}; EVT={k:[m for m in MV if m['limb']==k[1]+'_'+k[0]] for k in LIM}
+    # his legs and arms are shorter than a person's: slide all hand holds and all foot holds by one amount each (up/down, and
+    # out to the side because his head and shoulders are wide), so step sizes and order stay real
+    WIDE=dict(hand=.68,foot=.36)
+    def raw(k,t):
+        p=np.array(start[k],float); u=0
+        for m in EVT[k]:
+            if t>=m['lift']: q=(t-m['lift'])/max(.12,m['land']-m['lift']); p=p+(np.array(m['end'])-p)*ss(q); u=min(max(q,0),1)
+        return p*K-[x0-SD[k[1]]*WIDE[k[0]],0],(u if u<1 else 0)
+    hipz=lambda t: V(np.interp(t,ft,HP[:,0]),np.interp(t,ft,HP[:,1]))
+    ts=np.arange(0,ft[-1],.1); OFF={}
+    for l,far in(('hand',4.5),('foot',-2.95)):
+        dz=[raw((l,s),t)[0][1]-hipz(t)[1] for t in ts for s in SD if raw((l,s),t)[1]==0]; OFF[l]=far-(np.percentile(dz,97) if l=='hand' else np.percentile(dz,3))
+    def pose_raw(t):
+        h=hipz(t); p=V(h[0],-1.18,h[1]); tw=0; hand,foot,grip,toe,reach={}, {}, {}, {}, {}
+        for (l,sd) in LIM:
+            s=SD[sd]; q,u=raw((l,sd),t); b=math.sin(pi*u); z=V(q[0],0,q[1]+OFF[l])
+            if l=='hand': hand[s]=z+V(s*.16,-.46,.1)*b; grip[s]=1-b**.7 if b>0 else 1.; tw+=s*.3*b; reach[s]=b
+            else: foot[s]=z+V(s*.2,-.42,.12)*b; toe[s]=.55*b; p[1]-=.10*b
+        for _ in range(12):           # a planted hand or foot never lets go: the hips give way instead
+            for s in(1,-1):
+                for a,c,L in((p+V(s*.46,0,0),foot[s]+V(-s*.10,-.92,.36),2.40),(p+V(s*.86,-.06,2.0),hand[s]+V(-s*.02,-.34,-.30),2.74)):
+                    d=a-c; n=np.linalg.norm(d)
+                    if n>L: g=d*(L/n-1)*.6; p=p+V(g[0],g[1]*.3,g[2])
+        nx=[m for m in MV if 0<m['land']-t<.75]; lk=V(0,0)
+        if nx: q=(np.array(nx[0]['end'])*K-[x0,0])-h; lk=V(np.clip(q[0]*.35,-.5,.5),.32 if 'hand' in nx[0]['limb'] else -.42)
+        return dict(p=p,tw=tw,roll=float(np.interp(t,ft,LE)),look=lk,hand=hand,foot=foot,grip=grip,toe=toe,reach=reach)
+    TT=ft[-1]; HOLDS=[(l,)+tuple(np.array(q)*K-[x0-SD[s]*WIDE[l],-OFF[l]]) for l,s in LIM for q in [start[(l,s)]]+[m['end'] for m in EVT[(l,s)]]]
+NF=int(TT*FPS)
 class Spring:
     def __init__(s,x,f,z): s.x=np.array(x,float); s.v=s.x*0; s.w=2*pi*f; s.z=z
     def step(s,g,dt):
@@ -192,4 +226,4 @@ def bodyverts():
         seq.append(o)
     return seq
 if __name__=='__main__':
-    import pickle; S=bodyverts(); pickle.dump((FR,S),open(SIM,'wb')); print(len(S))
+    import pickle; S=bodyverts(); pickle.dump((FR,S,HOLDS),open(SIM,'wb')); print(len(S))
