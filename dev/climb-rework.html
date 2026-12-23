@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>One plain climb (dev only)</title>
+<!-- A test outside the app: one climber, one plain climb, on the Home Wall painting. ?key=1 shows him beside the two painted poses he is measured against. Run dev/rig/cut_back.py and dev/rig/cut_climb.py first. -->
+<style>body{margin:0;background:#2b221b}canvas{position:absolute;left:0;top:0}</style><canvas id="bg"></canvas><canvas id="gl"></canvas>
+<script src="rig/climb.js"></script><script src="rig/climb-draw.js"></script>
+<script>
+(async function(){
+  var W = 720, H = 1170, q = (new URLSearchParams(location.search).get("view")||"0,40,1.125").split(",").map(Number), V = q, K = 0.44, LEAN = 9*Math.PI/180, O = [165, 985], C = CLIMB, bg = document.getElementById("bg"), glc = document.getElementById("gl"); [bg, glc].forEach(function(c){ c.width = W; c.height = H; });
+  function load(u){ return new Promise(function(ok, no){ var i = new Image(); i.onload = function(){ ok(i); }; i.onerror = no; i.src = u; }); }
+  var info = await (await fetch("rig/parts-climb/parts.json")).json(), img = {}; for(var n of Object.keys(info.parts)) img[n] = await load("rig/parts-climb/"+n+".png");
+  var room = await load("../assets/rooms/homewall/background.jpg"), holds = {}; for(n of ["r2_hold_red", "r2_hold_mint", "r2_hold_blue", "r2_hold_yellow", "r2_hold_purple", "r2_hold_grey"]) holds[n] = await load("../assets/wall/"+n+".png");
+  var cs = Math.cos(LEAN), sn = Math.sin(LEAN); function map(x, y){ var a = x*K, b = y*K; return [(O[0]+a*cs-b*sn-V[0])*V[2], (O[1]+a*sn+b*cs-V[1])*V[2]]; }
+  var g = bg.getContext("2d"), light = { dir:[0.85, -0.52], key:[1, 0.82, 0.52], pow:0.34, amb:[1, 0.96, 0.90], shadow:0.5 };
+  function hold(n, x, y, size, turn){ var i = holds[n], p = map(x, y), k = size*K*V[2]/Math.max(i.width, i.height); g.save(); g.translate(p[0], p[1]); g.rotate(LEAN+turn); g.shadowColor = "rgba(40,20,5,.55)"; g.shadowBlur = 7; g.shadowOffsetX = -4; g.shadowOffsetY = 4; g.drawImage(i, -i.width*k/2, -i.height*k/2, i.width*k, i.height*k); g.restore(); }
+  function scene(lo, hi){ g.drawImage(room, V[0], V[1], W/V[2], H/V[2], 0, 0, W, H); for(var n=lo; n<=hi+2; n++){ var f = C.foothold(n), h = C.handhold(n); if(n<=hi+1) hold(["r2_hold_grey", "r2_hold_red"][((n%2)+2)%2], f[0]+C.side(n)*50, f[1]+56, 72, 0); hold(["r2_hold_mint", "r2_hold_yellow", "r2_hold_blue"][((n%3)+3)%3], h[0], h[1]-2, 82, 0); } }
+  var d = new ClimbDraw(glc, img, info); scene(0, 4);
+  window.lab = { W:W, H:H, set:function(m){ var P = C.pose(m); d.still(P); return d.draw(P, map, light, K*V[2]); }, step:function(m, dt, t){ var P = C.pose(m), b = Math.sin((t||0)*2.0); P.cy -= 1.6*b; P.y -= 0.5*b; d.step(P, dt); return d.draw(P, map, light, K*V[2]); }, scene:scene, view:V, map:map, bg:bg, gl:glc,
+    shot:function(){ var c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d"); x.drawImage(bg, 0, 0); x.drawImage(glc, 0, 0); return c.toDataURL("image/jpeg", 0.95); } };
+  lab.set(0);
+})();
+</script>
