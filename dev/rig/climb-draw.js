@@ -71,7 +71,7 @@
         limb("arm"+n, ribbon(s, e, w, function(v){ return hArm(1-v); }, 34, 4), 1, 0, function(v){ return 0.52+0.48*ss(0.30, 0.45, v); });
         part("hand"+n, function(x, y){ var q = rot([X(x), y], [X(482), 50], h[2]); return [q[0]+h[0]-X(482), q[1]+h[1]-50]; });
         var a0 = A.ar[i], a1 = mix(a0, near(a0, S["s"+i]), 0.8), len = clamp(Math.hypot(e[0]-s[0], e[1]-s[1]), 62, 112);
-        part("sleeve"+n, function(x, y){ var u = ((x-b[0])/b[2]*2-1)*sd, v = (y-b[1])/b[3], a = mix(a0, a1, v), al = mix(-32, len*0.60, v)+4*(1-u*u)*v, wd = u*mix(38, 32.5, ss(0.05, 0.9, v))*Math.sqrt(1-Math.pow(1-clamp(v*1.9+0.1, 0, 1), 2)), sag = 5*v*v*Math.abs(Math.cos(a)); return [s[0]+Math.cos(a)*al-Math.sin(a)*wd, s[1]+Math.sin(a)*al+Math.cos(a)*wd+sag]; });
+        part("sleeve"+n, function(x, y){ var u = ((x-b[0])/b[2]*2-1)*sd, v = (y-b[1])/b[3], a = mix(a0, a1, v), al = mix(-32, len*0.60, v)+4*(1-u*u)*v, wd = u*mix(38, 34.5, ss(0.05, 0.9, v))*Math.sqrt(1-Math.pow(1-clamp(v*1.9+0.1, 0, 1), 2)), sag = 5*v*v*Math.abs(Math.cos(a)); return [s[0]+Math.cos(a)*al-Math.sin(a)*wd, s[1]+Math.sin(a)*al+Math.cos(a)*wd+sag]; });
       });
       var order = P.s>0 ? [0, 1] : [1, 0]; // the high leg is in front
       order.forEach(function(i){
