@@ -303,12 +303,12 @@ and the project rules. It runs on its own private copy of the data, never your r
     var seed = clone(TEMPLATE); seed.settings.mode = "simple"; await boot(seed); await startOrResume();
     await click("startBtn"); await log("send");
     expect($("phaseLabel").textContent==="WORK", "it replaced your running timer");
-    await click("resetBtn"); await click(q('#presets [data-sets="5"]')); await log("send");
+    await click("resetBtn"); await click("resetBtn"); /* a running work phase needs two taps */ await click(q('#presets [data-sets="5"]')); await log("send");
     expect(/READY/.test($("phaseLabel").textContent) && $("phaseLabel").textContent!=="READY", "it replaced a loaded program: "+$("phaseLabel").textContent);
     await click("startBtn"); await click("startBtn"); await click("resetBtn"); await click("tbClearBtn");
     await log("send"); expect($("phaseLabel").textContent==="REST", "no rest on a free timer");
-    await click(q('#presets [data-work="240"]'));
-    expect($("phaseLabel").textContent==="READY" && saved().timerDefaults.restSec===240, "the preset didn't take over: "+$("phaseLabel").textContent);
+    await click(q('#presets [data-work="60"]'));
+    expect($("phaseLabel").textContent==="READY" && saved().timerDefaults.restSec===180, "the preset didn't take over: "+$("phaseLabel").textContent);
   });
 
   test("Forgotten session: asks after 4 quiet hours and finishes it at the last climb, not now", async function(){
@@ -1136,7 +1136,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="READY" && !$("workInput").disabled, "a workout's program leaked into a plain session");
     await click("startBtn", 300);
     expect($("phaseLabel").textContent==="WORK", "plain timer label: "+$("phaseLabel").textContent);
-    await click("resetBtn", 200);
+    await click("resetBtn", 100); await click("resetBtn", 200); /* work phase: two taps */
     expect($("countdown").textContent==="00:45" && $("phaseLabel").textContent==="READY", "reset: "+$("countdown").textContent);
   });
 
@@ -1183,7 +1183,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("tbClearBtn", 300);
     expect($("phaseLabel").textContent==="READY" && !$("workInput").disabled && $("countdown").textContent==="00:45" && $("tbClearBtn").hidden, "Clear: "+$("phaseLabel").textContent);
     // finishing a custom program must not touch a workout
-    await click("startBtn", 200); await click("resetBtn", 200);
+    await click("startBtn", 200); await click("resetBtn", 100); await click("resetBtn", 200); // a running work phase needs two taps
     expect($("phaseLabel").textContent==="READY", "plain timer after Clear");
   });
 
@@ -3824,10 +3824,22 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(JSON.stringify(C.get().program)===JSON.stringify(C.compile({ work:7, reps:6, repRest:3, sets:3, setRest:180, leadIn:10 })), "Repeaters program");
     await click(chips[0], 300);
     expect(JSON.stringify(C.get().program)===JSON.stringify(C.compile({ work:10, reps:1, repRest:0, sets:5, setRest:180, leadIn:10 })), "Max Hangs program");
+    await click(chips[4], 300);
+    expect(JSON.stringify(C.get().program)===JSON.stringify(C.compile({ work:240, reps:1, repRest:0, sets:4, setRest:240, leadIn:10 })), "4x4s program (4 rounds, 4 min rest)");
     await click(chips[3], 300);
     expect(!C.get().program && saved().timerDefaults.workSec===120 && saved().timerDefaults.restSec===120, "2 On / 2 Off didn't replace the program");
   });
 
+  test("Timer: Reset needs a second tap while the clock runs, one tap when paused", async function(){
+    await boot(ctSave("simple", [])); await startOrResume();
+    await click("startBtn", 200);
+    await click("resetBtn", 100);
+    expect(W.__cruxTimer.get().running && /tap/i.test($("resetBtn").textContent), "one tap reset a running timer");
+    await click("resetBtn", 200);
+    expect(!W.__cruxTimer.get().running && $("resetBtn").textContent==="Reset", "second tap didn't reset");
+    await click("startBtn", 100); await click("startBtn", 100); await click("resetBtn", 200);
+    expect(!W.__cruxTimer.get().running && W.__cruxTimer.get().phase==="idle", "paused reset needed two taps");
+  });
   test("Saved timers: pinned chips come first, load the right program, obey the guards; fixed presets unchanged", async function(){
     var list = [ctEntry("t1", "Alpha", CFG_A, true), ctEntry("t2", "Beta", CFG_B, true), ctEntry("t3", "Gamma", CFG_A, false)];
     await boot(ctSave("advanced", list)); await startOrResume(); $("timerSettings").open = true;
