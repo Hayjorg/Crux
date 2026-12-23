@@ -646,6 +646,9 @@ Joins between moments, no new art, nothing extra happening by itself.
 
 ## Bending climber (2026-12-23)
 
+**SWITCHED OFF (`BEND_LIVE = false`, 2026-12-23).** The owner rejected how he climbs here (knees pressed together, odd legs). The live app uses the drawn climb on Home Wall only, as before PR 89.
+Don't switch it on until the owner has approved a clip. `dev/motion-check.py` passed the rejected climb, so it is not proof that a move looks right: look at stills against real climbers.
+
 Owner: climbing should be "as fluid as a real life rock climber", on "the walls in each room", with more moves. On every room's climbing wall the climber is now one painting that bends, not a set of
 drawings. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
 - **Parts:** `dev/rig/cut_back.py` cuts `nopack` `climb-hang-two` (plus the side-on shoe from `climb-reach-left` and the default look's backpack) into one sheet, `assets/mascot/climber/bend/back.webp`, and prints
