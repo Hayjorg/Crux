@@ -1369,6 +1369,19 @@
   .drill-row b{font-weight:700;}
   .drill-caution{font-size:12px;line-height:1.5;color:var(--fall);margin-top:8px;}
 
+  /* Progress over time: hardest sends, sessions per week, sends by grade per month */
+  .tr-tiles{display:flex;gap:8px;margin-bottom:16px;}
+  .tr-tile{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;}
+  .tr-tile b{display:block;font-family:"IBM Plex Mono",monospace;font-size:24px;line-height:1.2;}
+  .tr-tile span{display:block;font-size:11.5px;color:var(--text-dim);overflow-wrap:anywhere;}
+  .tr-weeks{display:flex;align-items:flex-end;gap:4px;height:84px;border-bottom:1px solid var(--border);}
+  .tr-week{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--text-dim);}
+  .tr-week i{display:block;width:100%;max-width:24px;margin-top:3px;background:var(--accent);border-radius:4px 4px 0 0;}
+  .tr-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin:5px 0 18px;}
+  .tr-months{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font-family:"IBM Plex Mono",monospace;font-size:12px;}
+  .tr-months th{font-weight:600;color:var(--text-dim);font-size:11px;padding:2px 0;text-align:center;}
+  .tr-months tbody th{text-align:right;padding-right:5px;font-size:11.5px;color:var(--text);}
+  .tr-months td{height:28px;padding:0;text-align:center;border-radius:4px;background:var(--surface-2);}
   .pyramid-group{margin-bottom:14px;}
   .pyramid-group:last-child{margin-bottom:0;}
   .pyramid-group-title{font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em;margin:0 0 8px;}
@@ -2901,6 +2914,11 @@
       <button type="button" class="icon-btn" id="closeProgressBtn" aria-label="Close progress">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
+    </div>
+    <div class="settings-section" id="trendsSection">
+      <p class="settings-section-title">Over time</p>
+      <p class="settings-section-hint" id="trendsHint">—</p>
+      <div id="trendsContent"></div>
     </div>
     <div class="settings-section">
       <p class="settings-section-title">Grade Pyramid</p>
@@ -4602,6 +4620,78 @@
     }
     content.innerHTML = group("Boulder", boulderRows) + group("Route", routeRows);
   }
+  // ---- progress over time: worked out from the log every time it opens, nothing saved ----
+  var TREND_WEEKS = 12, TREND_MONTHS = 6;
+  function weekNum(ts){ return Math.floor((planDayNum(ts)+3)/7); } // local weeks, Monday to Sunday (day 0 was a Thursday)
+  // Finished sessions with something in them, per week: the last entry is this week.
+  function sessionsPerWeek(now, weeks){
+    var out = [], last = weekNum(now);
+    for(var i=0;i<weeks;i++) out.push(0);
+    state.sessions.forEach(function(s){
+      if(!s.endedAt || !(s.attempts.length || s.workout)) return;
+      var i = weeks-1-(last-weekNum(s.startedAt));
+      if(i>=0 && i<weeks) out[i]++;
+    });
+    return out;
+  }
+  // Sends and flashes with a grade, per calendar month: { months:[Date], rows:[{grade, counts}] }, hardest grade first.
+  function sendsByMonth(gradeType, now, count){
+    var scale = gradeType==="route" ? ROUTE_GRADES : BOULDER_GRADES, d = new Date(now), months = [], map = {};
+    for(var i=count-1;i>=0;i--) months.push(new Date(d.getFullYear(), d.getMonth()-i, 1));
+    state.sessions.forEach(function(s){ s.attempts.forEach(function(a){
+      if(a.gradeType!==gradeType || a.result==="fall" || scale.indexOf(a.grade)<0) return;
+      var t = new Date(a.ts), m = count-1-((d.getFullYear()-t.getFullYear())*12+d.getMonth()-t.getMonth());
+      if(m<0 || m>=count) return;
+      if(!map[a.grade]) map[a.grade] = months.map(function(){ return 0; });
+      map[a.grade][m]++;
+    }); });
+    return { months:months, rows:scale.filter(function(g){ return map[g]; }).reverse().map(function(g){ return { grade:g, counts:map[g] }; }) };
+  }
+  // Your hardest graded send of a kind, and the first time you did that grade.
+  function hardestSend(gradeType){
+    var scale = gradeType==="route" ? ROUTE_GRADES : BOULDER_GRADES, best = null;
+    state.sessions.forEach(function(s){ s.attempts.forEach(function(a){
+      if(a.gradeType!==gradeType || a.result==="fall" || scale.indexOf(a.grade)<0) return;
+      var d = best ? scale.indexOf(a.grade)-scale.indexOf(best.grade) : 1;
+      if(d>0 || (d===0 && a.ts<best.ts)) best = a;
+    }); });
+    return best;
+  }
+  function renderTrends(){
+    var now = Date.now(), weeks = sessionsPerWeek(now, TREND_WEEKS), hint = document.getElementById("trendsHint"), html = "";
+    var sum = function(list){ return list.reduce(function(n, x){ return n+x; }, 0); };
+    var recent = sum(weeks.slice(-4)), before = sum(weeks.slice(-8, -4));
+    if(!state.sessions.some(function(s){ return s.endedAt && (s.attempts.length || s.workout); })){
+      hint.textContent = "Finish a session and your weeks start showing up here.";
+      document.getElementById("trendsContent").innerHTML = "";
+      return;
+    }
+    hint.textContent = recent+" session"+(recent===1 ? "" : "s")+" in the last 4 weeks, "+before+" in the 4 before.";
+    var tiles = [["boulder", "Hardest boulder"], ["route", "Hardest route"]].map(function(k){
+      var a = hardestSend(k[0]); if(!a) return "";
+      return '<div class="tr-tile"><span>'+k[1]+'</span><b>'+escapeHtml(a.grade)+'</b><span>First sent '+
+        new Date(a.ts).toLocaleDateString(undefined, { month:"short", day:"numeric", year:"numeric" })+(a.climbName ? " · "+escapeHtml(a.climbName) : "")+'</span></div>';
+    }).join("");
+    if(tiles) html += '<div class="tr-tiles">'+tiles+'</div>';
+    var max = Math.max.apply(null, weeks.concat([1])), d = new Date(now);
+    var first = new Date(d.getFullYear(), d.getMonth(), d.getDate()-(d.getDay()+6)%7-7*(TREND_WEEKS-1));
+    html += '<p class="pyramid-group-title">Sessions per week</p>'+
+      '<div class="tr-weeks" role="img" aria-label="Sessions per week for the last '+TREND_WEEKS+' weeks, oldest first: '+weeks.join(", ")+'">'+
+      weeks.map(function(n){ return '<span class="tr-week">'+(n ? n+'<i style="height:'+Math.round(n/max*60)+'px"></i>' : "")+'</span>'; }).join("")+'</div>'+
+      '<div class="tr-axis" aria-hidden="true"><span>Week of '+first.toLocaleDateString(undefined, { month:"short", day:"numeric" })+'</span><span>This week</span></div>';
+    [["boulder", "Boulder sends by month"], ["route", "Route sends by month"]].forEach(function(k){
+      var g = sendsByMonth(k[0], now, TREND_MONTHS); if(!g.rows.length) return;
+      var top = Math.max.apply(null, g.rows.map(function(r){ return Math.max.apply(null, r.counts); }));
+      html += '<div class="pyramid-group"><p class="pyramid-group-title" id="tr-'+k[0]+'">'+k[1]+'</p><table class="tr-months" aria-labelledby="tr-'+k[0]+'"><thead><tr><th scope="col" aria-label="Grade"></th>'+
+        g.months.map(function(m){ return '<th scope="col">'+escapeHtml(m.toLocaleDateString(undefined, { month:"short" }))+'</th>'; }).join("")+'</tr></thead><tbody>'+
+        g.rows.map(function(r){
+          return '<tr><th scope="row">'+escapeHtml(r.grade)+'</th>'+r.counts.map(function(n){
+            return n ? '<td style="background:color-mix(in srgb, var(--send) '+Math.round(15+35*n/top)+'%, var(--surface))">'+n+'</td>' : '<td></td>';
+          }).join("")+'</tr>';
+        }).join("")+'</tbody></table></div>';
+    });
+    document.getElementById("trendsContent").innerHTML = html;
+  }
   // Grouped by projectId, so "Blue Arete" at two gyms is two projects. Newest first.
   function computeProjects(){
     var map = {};
@@ -4767,7 +4857,7 @@
     }
     document.getElementById("projectBarMeta").innerHTML = meta;
   }
-  function openProgress(){ renderPyramidSection(); renderProjectsSection(); document.getElementById("progressOverlay").hidden = false; }
+  function openProgress(){ renderTrends(); renderPyramidSection(); renderProjectsSection(); document.getElementById("progressOverlay").hidden = false; }
   function closeProgress(){ document.getElementById("progressOverlay").hidden = true; }
 
   function getActiveSession(){
