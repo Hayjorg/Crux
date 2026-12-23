@@ -5253,10 +5253,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.state()===null && $("characterWander").style.transformOrigin==="", "a level-up didn't dismount the climb");
     await wait(2200);
     expect(P.state()===null && C.pending()===0, "state after the level-up jump");
-    // every room has a climbing wall (owner, 2026-12-23): the same drop in the Garage climbs too
+    // a different room: no board, no climb; same drop is a plain tap
     await climbBoot(function(s){ s.character.selectedEnvironmentId = "garage"; });
-    var c4 = stageCenter(); ptr("pointerdown", "mouse", c4.x, c4.y); await wait(420); ptr("pointermove", "mouse", 40, 200); await wait(30); ptr("pointerup", "mouse", 40, 200); 
-    await until(function(){ var g4 = W.__cruxClimb.state(); return g4 && g4.mode==="wall"; }, 4000, "a climb on the Garage's wall"); W.__cruxClimb.end();
+    var c4 = stageCenter(); ptr("pointerdown", "mouse", c4.x, c4.y); await wait(420); ptr("pointermove", "mouse", 40, 200); await wait(30); ptr("pointerup", "mouse", 40, 200); await wait(80);
+    expect(W.__cruxClimb.state()===null && !D.getElementById("climbHolds") && !P.running(), "the Garage has no board but a climb started");
   });
 
   test("Home climb: dropping on a decoration or hold still perches; a drop off the board is a tap; a decoration near the finger wins over the board", async function(){

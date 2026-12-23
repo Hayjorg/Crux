@@ -10924,7 +10924,7 @@
   }
   // The painted board as a polygon in scene px (same mapping as paintedRoomSVG), or null when this room has no board.
   function climbBoardPx(env, g){
-    if(env && !env.climbBoard && ROOM_ZONES[env.id]) return ROOM_ZONES[env.id].board[0].map(function(p){ return [p[0]/100*g.W, p[1]/100*g.H]; }); // the other rooms' climbing walls, as measured for the decorations
+    if(bendUse && env && !env.climbBoard && ROOM_ZONES[env.id]) return ROOM_ZONES[env.id].board[0].map(function(p){ return [p[0]/100*g.W, p[1]/100*g.H]; }); // the other rooms' climbing walls, as measured for the decorations
     if(!env || !env.climbBoard || !env.bg) return null;
     var k = ROOM_VB_W/1024, yoff = Math.min(0, Math.max(ROOM_VB_H - 1536*k, ROOM_FLOOR_Y - env.bg.floor*k));
     return env.climbBoard.map(function(p){ return [p[0]*k*g.W/ROOM_VB_W, (p[1]*k + yoff)*g.H/ROOM_VB_H]; });
@@ -11662,7 +11662,8 @@
     club:    { dir:[0.90,-0.42], key:[1,0.66,0.32], pow:0.55, amb:[0.80,0.70,0.60], shadow:0.55 },
     dream:   { dir:[0.70,-0.71], key:[1,0.94,0.78], pow:0.40, amb:[1.00,0.98,0.95], shadow:0.32 }
   };
-  var bendKit = null, bendBad = false, bendWaiting = null, bendUse = !window.__cruxTest; // the older frames keep their own tests; "Bending climber:" turns this on
+  var BEND_LIVE = false; // off since 2026-12-23: the owner rejected how he climbs (knees together, odd legs). The drawn climb on Home Wall is used until a rework is approved.
+  var bendKit = null, bendBad = false, bendWaiting = null, bendUse = BEND_LIVE && !window.__cruxTest; // "Bending climber:" tests turn this on
   function bendLook(){ var v = climberVariantId(); return (v==="default" || v==="nopack") && !climbOutfitted(); }
   function bendOn(){ return bendUse && !bendBad && !!bendKit && bendLook(); }
   function bendLoad(cb){ // the sheet and the WebGL parts, once
