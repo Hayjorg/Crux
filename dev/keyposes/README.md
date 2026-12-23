@@ -20,7 +20,7 @@ It checks canvas, background, pose and size against the guide, head size, colors
 cut-out copies and `painted/fitted/check.jpg`. It can't see a sixth finger or a wrong fold, so always look at `check.jpg`.
 
 We only ever see his back, so no buckle, fly or button (Hayden, 2026-12-23). `climb-hang-two`, `climb-mid-reach-left-v2` and `climb-chalk-up` have a buckle there by mistake:
-don't use them as look pictures. A silver buckle or a fly without gold isn't caught, so look.
+don't use older copies of them as look pictures (`dev/buckle-off.py` fixed the app's). A silver buckle or a fly without gold isn't caught, so look.
 
 Tried on: the current painted pieces drawn in three of these poses (everything passes but the buckle they still have, also on a white background); and the same picture at 90% size, mirrored, moved,
 bluer, blurred, with a 12% bigger head, at the wrong moment, another pose, the slate climber and the 3D guide itself (all fail).

@@ -633,6 +633,13 @@ Owner: "glitchy lighting on the character", rarer ones on the pets, and hangboar
   and all pet sheets, and update their blob ids. `IMG.decor.hangboardMount` has no blob id yet. The installed app has the new ones.
 - **Tests:** "Steady light:" and "Hangboard:". Not verified on a real phone.
 
+## No buckle on his back (2026-12-23)
+
+Seen from behind, the climber has a plain belt: no buckle, no fly (Hayden). `dev/buckle-off.py` painted it out of 7 drawings (once; the originals are in git before that commit):
+`climb-chalk-up` in all five looks, and `climb-hang-two` and `climb-mid-reach-left-v2` in No backpack (the pack hides it elsewhere). Outlines didn't change.
+File names didn't change either, so before the next Artifact publish re-upload them; that adds `climb-chalk-up` of `sandstone`, `slate` and `moss` to the list above. The recoloured `outfit/shorts` `climb-chalk-up` layer lost a sliver that covered the buckle (re-upload it too). New back views must follow this.
+`mascot/climber/bend/back.webp` (switched off) was cut from the old hang and still has the buckle.
+
 ## Small touches on Home (2026-12-23)
 
 Joins between moments, no new art, nothing extra happening by itself.
