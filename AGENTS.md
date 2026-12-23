@@ -659,6 +659,8 @@ drawings. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), pl
 - **Loop:** one `requestAnimationFrame` loop, only while he is on a wall. Reduced motion places poses with no loop. Nothing is saved.
 - **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). `dev/motion-check.py clip.mp4` counts pops in a clip.
   Not verified on a real phone.
+- **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
+  Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
 
 ## Pet rest buddy (2026-12-21)
 

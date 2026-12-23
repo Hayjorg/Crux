@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bend studio</title>
+<!-- Dev only, never published with the app. Cut a painting into parts, place joints, make a move, check it, save it. How to: dev/studio/README.md.
+     Run node dev/serve.js and open http://localhost:8765/dev/bend-studio.html (add ?rig=cat to open dev/studio/rigs/cat.json). -->
+<style>
+  *{box-sizing:border-box;}
+  :root{--bg:#e9e1d2;--card:#fffaf0;--ink:#2e241b;--soft:#6d5d4c;--line:#cdbfa9;--hot:#ad4f0c;color-scheme:light;}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;}
+  header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);}
+  h1{font-size:18px;margin:0;} h2{font-size:15px;margin:0 0 8px;} p{margin:0 0 10px;color:var(--soft);}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px;align-items:start;}
+  .stage{position:sticky;top:12px;background:repeating-conic-gradient(#d8cdb9 0 25%,#dfd5c3 0 50%) 0 0/28px 28px;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:min(76vh,860px);touch-action:none;}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  button,select,input{font:inherit;color:inherit;min-height:38px;border-radius:9px;border:1px solid var(--line);background:#fff;padding:0 11px;}
+  button{font-weight:600;cursor:pointer;} button:hover{border-color:var(--ink);} button.main{background:var(--ink);color:#fff6e8;border-color:var(--ink);} button:disabled{opacity:.4;cursor:default;}
+  :focus-visible{outline:3px solid #d9731f;outline-offset:1px;}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;} .row label{display:flex;gap:6px;align-items:center;}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;} .tabs button{flex:1;} .tabs button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff;}
+  .parts{list-style:none;margin:0 0 10px;padding:0;} .parts li{display:flex;gap:6px;margin-bottom:4px;} .parts .name{flex:1;text-align:left;} .parts button{min-width:38px;} .parts .on{border-color:var(--hot);box-shadow:inset 3px 0 var(--hot);}
+  input[type=range]{padding:0;flex:1;min-width:90px;accent-color:var(--hot);} input[type=number]{width:74px;} input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--hot);}
+  .keys{position:relative;height:38px;background:#f1e8d8;border-radius:9px;margin:0 0 10px;} .keys button{position:absolute;top:4px;min-height:30px;width:16px;padding:0;margin-left:-8px;border-radius:6px;background:#fff;} .keys button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);} .keys i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);pointer-events:none;}
+  #msg{min-height:22px;color:var(--ink);} .good{color:#2c6b35;} .bad{color:#a5291a;} ul.res{margin:0 0 10px;padding-left:18px;}
+  [hidden]{display:none!important;}
+  @media (max-width:820px){main{grid-template-columns:1fr;padding:10px;} .stage{position:relative;top:0;height:58vh;}}
+</style>
+</head>
+<body>
+<header><h1>Bend studio</h1>
+  <label>Open <select id="open"><option value="">choose...</option></select></label>
+  <button id="loadBtn">Load a picture or rig</button><input type="file" id="file" accept="image/*,.json" hidden>
+  <button id="undo">Undo</button><span id="msg" role="status"></span></header>
+<main>
+  <div class="stage" id="stage"><canvas id="gl"></canvas><canvas id="over"></canvas></div>
+  <div>
+    <div class="tabs" id="tabs"><button data-tab="cut">1 Cut</button><button data-tab="joints">2 Joints</button><button data-tab="move">3 Move</button><button data-tab="save">4 Check</button></div>
+    <div class="panel" id="partsPanel"><h2>Parts, front to back</h2><ul class="parts" id="parts"></ul>
+      <div class="row"><button id="addPart">Add a part</button><button id="rename">Rename</button><button id="delPart">Delete part</button></div></div>
+    <div class="panel" data-for="cut"><h2>Cut out the part</h2><p>Click round the part to draw its outline. Drag a dot to move it, double-click it to remove it. Go a little past the joint, under the part behind: what was hidden gets painted in for you. A part with no outline is everything left over.</p><div class="row"><button id="clearCut">Clear this outline</button></div></div>
+    <div class="panel" data-for="joints"><h2>Place its joints</h2><p>Click where it hangs on, then each bend, then the tip. An arm is shoulder, elbow, hand. A leg is hip, knee, ankle, toe.</p>
+      <div class="row"><label>Hangs on <select id="on"></select></label></div>
+      <div class="row"><label>How soft the bend is <input type="range" id="soft" min="3" max="60"></label></div>
+      <div class="row"><label>Hangs loose <input type="range" id="loose" min="0" max="1.5" step="0.1"></label></div>
+      <div class="row"><label><input type="checkbox" id="planted"> Foot stays on the floor</label><button id="kneeFlip">Bend the other way</button></div>
+      <div class="row"><button id="clearJoints">Clear joints</button></div></div>
+    <div class="panel" data-for="move"><h2>Make a move</h2>
+      <div class="row"><select id="moves" aria-label="Move"></select><button id="newMove">New</button><button id="delMove">Delete</button></div>
+      <div class="row"><button class="main" id="play">Play</button><label>Seconds <input type="number" id="dur" min="0.2" max="20" step="0.1"></label><label><input type="checkbox" id="loop"> Loop</label></div>
+      <input type="range" id="time" min="0" max="1" step="0.001" style="width:100%" aria-label="Time"><div class="keys" id="keys"></div>
+      <p>Pick a time, then drag a joint on the picture: that saves a pose there. Drag the ring at the bottom part's first joint to move the whole body.</p>
+      <div class="row"><button id="copyKey">Copy pose</button><button id="pasteKey">Paste</button><button id="delKey">Delete pose</button><button id="restKey">Back to painted pose</button></div>
+      <div class="row"><label>Stretch <input type="range" id="stretch" min="0.7" max="1.4" step="0.005"></label></div>
+      <h2>Ready-made, for the picked part</h2><div class="row"><button data-make="breathe">Breathe</button><button data-make="swing">Swing</button><button data-make="nod">Nod</button><button data-make="bounce">Bounce (whole body)</button></div></div>
+    <div class="panel" data-for="save"><h2>Check the move</h2><p>Follows every bit of skin through the whole move, 60 times a second.</p><div class="row"><button class="main" id="check">Run the check</button></div><ul class="res" id="res"></ul>
+      <h2>Save</h2><div class="row"><button id="saveRig">Rig (.json)</button><button id="savePng">This pose (.png)</button><button id="saveSheet">Animation sheet (48 frames)</button></div><p>The sheet is 8 across and 6 down, the same kind the app plays for pets and climber moves.</p></div>
+  </div>
+</main>
+<script src="studio/bend.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); }, gl = $("gl"), over = $("over"), ox = over.getContext("2d");
+  var OPEN = [["", "Rigs"], ["rig:cat", "Cat, sitting"], ["rig:slate", "Slate climber, standing"], ["", "Pictures"], ["mascot/climber/variants/nopack/idle/idle-01.png", "Climber, no backpack"], ["mascot/climber/default/idle/idle-01.png", "Climber"], ["mascot/climber/variants/sandstone/idle/idle-01.png", "Desert climber"], ["mascot/climber/variants/moss/idle/idle-01.png", "Moss climber"],
+    ["pets/maggie-idle.sheet.webp", "Maggie", 8, 6], ["pets/pablo-idle.sheet.webp", "Pablo", 8, 6], ["pets/cat-idle.sheet.webp", "Cat", 8, 6], ["pets/green-idle.sheet.webp", "Green parrot", 8, 6], ["pets/squirrel-idle.sheet.webp", "Squirrel", 8, 6]];
+  var rig = null, R = null, tab = "cut", sel = "", moveName = "", now = 0, playing = false, clip = null, undo = [], drag = null, last = 0, view = [0, 0, 1, 1], seen = [0, 0, 1, 1], image = null, DRAFT = "crux-bend-studio-draft";
+  (function(){ var g = null; OPEN.forEach(function(o, i){ if(!o[0]){ g = document.createElement("optgroup"); g.label = o[1]; $("open").appendChild(g); return; } var e = document.createElement("option"); e.value = i; e.textContent = o[1]; g.appendChild(e); }); })();
+  function say(t, bad){ $("msg").textContent = t||""; $("msg").className = bad ? "bad" : ""; }
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function part(){ return rig && rig.parts.filter(function(p){ return p.name===sel; })[0]; }
+  function move(){ return rig && rig.moves[moveName]; }
+  function mark(){ undo.push(JSON.stringify(rig)); if(undo.length>60) undo.shift(); }
+  function keep(){ try{ var s = JSON.stringify(rig); if(s.length<3e6) localStorage.setItem(DRAFT, s); }catch(e){} }
+
+  // ---------------------------------------------------------------- opening
+  function picture(src){ return new Promise(function(ok, no){ var i = new Image(); i.onload = function(){ ok(i); }; i.onerror = function(){ no(new Error("Couldn't load the picture.")); }; i.src = /^data:image\//.test(src) ? src : "../assets/"+String(src).replace(/^(\.*\/)+|\.\.|:/g, ""); }); }
+  function clean(r){ // a rig file can come from anywhere: keep only what the studio knows
+    var num = function(v, d){ v = +v; return isFinite(v) ? v : d; }, pts = function(a){ return (Array.isArray(a) ? a : []).slice(0, 400).map(function(p){ return [num(p&&p[0], 0), num(p&&p[1], 0)]; }); }, o = { picture:String(r.picture||""), crop:Array.isArray(r.crop) ? r.crop.slice(0, 4).map(function(v){ return num(v, 0); }) : null, parts:[], moves:{} }, used = {};
+    (r.parts||[]).slice(0, 40).forEach(function(p){ var n = String(p.name||"part").replace(/[^\w -]/g, "").slice(0, 24) || "part"; while(used[n] || n==="root") n += "2"; used[n] = 1; o.parts.push({ name:n, poly:pts(p.poly), joints:pts(p.joints), on:p.on ? String(p.on) : "", soft:num(p.soft, 16), loose:num(p.loose, 0), planted:!!p.planted, knee:num(p.knee, 0) }); });
+    if(!o.parts.length) o.parts.push({ name:"body", poly:[], joints:[], on:"", soft:16, loose:0, planted:false, knee:0 });
+    Object.keys(r.moves||{}).slice(0, 40).forEach(function(k){ var m = r.moves[k], keys = (m.keys||[]).slice(0, 200).map(function(q){ var P = {}, s = q.pose||{}; if(s.root) P.root = [0, 1, 2].map(function(i){ return num(s.root[i], 0); }); o.parts.forEach(function(p){ var v = s[p.name]; if(!v) return; var t = P[p.name] = {}; if(v.a) t.a = [].slice.call(v.a, 0, 12).map(function(x){ return num(x, 0); }); if(v.s!=null) t.s = num(v.s, 1); if(v.e) t.e = [num(v.e[0], 0), num(v.e[1], 0)]; }); return { t:num(q.t, 0), pose:P }; }); o.moves[k.replace(/[^\w -]/g, "").slice(0, 24) || "move"] = { dur:Math.max(0.2, Math.min(20, num(m.dur, 2))), loop:!!m.loop, keys:keys.length ? keys : [{ t:0, pose:{} }] }; });
+    o.parts.forEach(function(p, i){ p.hidden = i>0 && p.poly.length<3; });
+    if(!Object.keys(o.moves).length) o.moves.move = { dur:2, loop:true, keys:[{ t:0, pose:{} }] }; return o;
+  }
+  function start(r, img){
+    rig = clean(r); undo = []; var c = document.createElement("canvas"), k = rig.crop || [0, 0, img.width, img.height]; c.width = k[2]; c.height = k[3]; c.getContext("2d").drawImage(img, k[0], k[1], k[2], k[3], 0, 0, k[2], k[3]); image = c;
+    var px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, x0 = c.width, y0 = c.height, x1 = 0, y1 = 0; for(var y=0;y<c.height;y+=2) for(var x=0;x<c.width;x+=2) if(px[(y*c.width+x)*4+3]>20){ x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } seen = x1>x0 && y1>y0 ? [x0, y0, x1-x0, y1-y0] : [0, 0, c.width, c.height];
+    var g = document.createElement("canvas"); g.id = "gl"; gl.replaceWith(g); gl = g; R = BendRig(gl, image, rig); sel = rig.parts[rig.parts.length-1].name; moveName = Object.keys(rig.moves)[0]; now = 0; playing = false; refresh(); keep();
+  }
+  async function open(r){ try{ say("Opening..."); start(r, await picture(r.picture)); say(""); }catch(e){ say(e.message, true); } }
+  async function openRig(name){ try{ var q = await fetch("studio/rigs/"+name.replace(/[^\w-]/g, "")+".json", { cache:"no-store" }); if(!q.ok) throw new Error("No rig called "+name+"."); await open(await q.json()); }catch(e){ say(e.message, true); } }
+  $("open").onchange = async function(){ var o = OPEN[this.value]; if(!o) return; if(o[0].indexOf("rig:")===0) return openRig(o[0].slice(4)); try{ var i = await picture(o[0]); start({ picture:o[0], crop:o[2] ? [0, 0, Math.round(i.width/o[2]), Math.round(i.height/o[3])] : null }, i); tab = "cut"; refresh(); }catch(e){ say(e.message, true); } };
+  $("loadBtn").onclick = function(){ $("file").click(); };
+  $("file").onchange = function(){ var f = this.files[0]; this.value = ""; if(!f) return; var rd = new FileReader(); rd.onload = function(){ if(/json/.test(f.type) || /\.json$/i.test(f.name)){ var r; try{ r = JSON.parse(rd.result); }catch(e){ return say("That file isn't a rig.", true); } open(r); } else picture(rd.result).then(function(i){ // big photos are brought down to a size that stays quick
+      var s = Math.min(1, 1400/Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.round(i.width*s); c.height = Math.round(i.height*s); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); open({ picture:c.toDataURL("image/webp", 0.95) }); }, function(e){ say(e.message, true); }); }; if(/json/.test(f.type) || /\.json$/i.test(f.name)) rd.readAsText(f); else rd.readAsDataURL(f); };
+
+  // ---------------------------------------------------------------- the panels
+  function refresh(){
+    if(!rig) return; [].forEach.call(document.querySelectorAll("[data-tab]"), function(b){ b.setAttribute("aria-pressed", b.dataset.tab===tab); }); [].forEach.call(document.querySelectorAll("[data-for]"), function(p){ p.hidden = p.dataset.for!==tab; });
+    var ul = $("parts"); ul.textContent = ""; rig.parts.slice().reverse().forEach(function(p){ var li = document.createElement("li"), b = document.createElement("button"), i = rig.parts.indexOf(p); b.className = "name"+(p.name===sel ? " on" : ""); b.textContent = p.name; b.setAttribute("aria-pressed", p.name===sel); b.onclick = function(){ sel = p.name; refresh(); }; li.appendChild(b);
+      [["\u2191", 1, "Move "+p.name+" forward"], ["\u2193", -1, "Move "+p.name+" back"]].forEach(function(a){ var u = document.createElement("button"); u.textContent = a[0]; u.setAttribute("aria-label", a[2]); u.disabled = !rig.parts[i+a[1]]; u.onclick = function(){ mark(); rig.parts.splice(i, 1); rig.parts.splice(i+a[1], 0, p); R.build(); changed(); }; li.appendChild(u); }); ul.appendChild(li); });
+    var p = part()||{}, on = $("on"); on.textContent = ""; [""].concat(rig.parts.map(function(q){ return q.name; }).filter(function(n){ return n!==sel && !under(n, sel); })).forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n || "nothing (it leads)"; on.appendChild(o); }); on.value = p.on||""; $("soft").value = p.soft; $("loose").value = p.loose||0; $("planted").checked = !!p.planted; $("delPart").disabled = rig.parts.length<2;
+    var mv = $("moves"); mv.textContent = ""; Object.keys(rig.moves).forEach(function(n){ var o = document.createElement("option"); o.value = o.textContent = n; mv.appendChild(o); }); mv.value = moveName; var m = move(); $("dur").value = m.dur; $("loop").checked = m.loop; $("time").max = m.dur; clip = R.mover(m); timeline(); show();
+  }
+  function under(n, top){ for(var i=0; n && i<50; i++){ if(n===top) return true; var p = rig.parts.filter(function(q){ return q.name===n; })[0]; n = p && p.on; } return false; }
+  function changed(){ refresh(); keep(); }
+  function timeline(){ var m = move(), k = $("keys"); k.textContent = ""; m.keys.forEach(function(q){ var b = document.createElement("button"); b.style.left = 2+q.t/m.dur*96+"%"; b.setAttribute("aria-label", "Pose at "+q.t.toFixed(2)+" seconds"); b.setAttribute("aria-pressed", Math.abs(q.t-now)<0.02); b.onclick = function(){ stop(); now = q.t; timeline(); show(); }; k.appendChild(b); }); var i = document.createElement("i"); i.style.left = 2+now/m.dur*96+"%"; k.appendChild(i); $("time").value = now; var o = pose()[sel]; $("stretch").value = o && o.s || 1; }
+  $("tabs").onclick = function(e){ if(e.target.dataset.tab){ tab = e.target.dataset.tab; if(tab!=="move") stop(); refresh(); } };
+  $("addPart").onclick = function(){ if(!rig) return; mark(); var n = 1; while(rig.parts.some(function(p){ return p.name==="part "+n; })) n++; rig.parts.push({ name:"part "+n, poly:[], joints:[], on:(lead()||rig.parts[0]).name, soft:16, loose:0, planted:false, knee:0, hidden:true }); sel = "part "+n; tab = "cut"; rename(sel); };
+  function rename(old){ var n = (prompt("Name of the part", old)||"").replace(/[^\w -]/g, "").trim().slice(0, 24); if(!n || n===old || n==="root" || rig.parts.some(function(p){ return p.name===n; })){ rebuild(); return; } rig.parts.forEach(function(p){ if(p.name===old) p.name = n; if(p.on===old) p.on = n; }); Object.keys(rig.moves).forEach(function(k){ rig.moves[k].keys.forEach(function(q){ if(q.pose[old]){ q.pose[n] = q.pose[old]; delete q.pose[old]; } }); }); sel = n; rebuild(); }
+  $("rename").onclick = function(){ if(rig){ mark(); rename(sel); } };
+  $("delPart").onclick = function(){ if(!rig || rig.parts.length<2) return; mark(); var p = part(); rig.parts.splice(rig.parts.indexOf(p), 1); rig.parts.forEach(function(q){ if(q.on===p.name) q.on = p.on||""; }); sel = rig.parts[rig.parts.length-1].name; rebuild(); };
+  function rebuild(){ rig.parts.forEach(function(p, i){ p.hidden = i>0 && p.poly.length<3; }); R.build(); changed(); }
+  $("clearCut").onclick = function(){ if(!rig) return; mark(); part().poly = []; rebuild(); };
+  $("clearJoints").onclick = function(){ if(!rig) return; mark(); part().joints = []; R.place(); changed(); };
+  $("on").onchange = function(){ mark(); part().on = this.value; R.place(); changed(); };
+  ["soft", "loose"].forEach(function(n){ $(n).oninput = function(){ if(!rig) return; part()[n] = +this.value; R.place(); show(); }; $(n).onpointerdown = function(){ if(rig) mark(); }; $(n).onchange = keep; });
+  $("planted").onchange = function(){ mark(); part().planted = this.checked; R.place(); changed(); if(this.checked && part().joints.length<3) say("A planted leg needs at least hip, knee and ankle."); };
+  $("kneeFlip").onclick = function(){ if(!rig) return; mark(); part().knee = part().knee>0 ? -1 : 1; show(); keep(); };
+  $("undo").onclick = function(){ if(!undo.length) return; var o = JSON.parse(undo.pop()); rig.parts.length = 0; [].push.apply(rig.parts, o.parts); rig.moves = o.moves; if(!part()) sel = rig.parts[rig.parts.length-1].name; if(!move()) moveName = Object.keys(rig.moves)[0]; rebuild(); };
+
+  // ---------------------------------------------------------------- moves
+  function pose(){ return clip ? clip(now) : {}; }
+  function keyNow(){ var m = move(), k = m.keys.filter(function(q){ return Math.abs(q.t-now)<0.02; })[0]; if(!k){ k = { t:+now.toFixed(3), pose:clone(pose()) }; m.keys.push(k); m.keys.sort(function(a, b){ return a.t-b.t; }); } return k; }
+  function edited(){ clip = R.mover(move()); timeline(); show(); }
+  function stop(){ playing = false; $("play").textContent = "Play"; }
+  $("play").onclick = function(){ if(!rig) return; if(playing) return stop(), show(); playing = true; if(!move().loop && now>=move().dur-0.01) now = 0; last = 0; $("play").textContent = "Stop"; requestAnimationFrame(frame); };
+  function frame(t){ if(!playing) return; var dt = last ? Math.min(0.05, (t-last)/1000) : 0; last = t; var m = move(); now += dt; if(now>m.dur){ if(m.loop) now %= m.dur; else { now = m.dur; stop(); } } R.solve(pose(), dt||1/60); paint(true); $("time").value = now; var i = $("keys").querySelector("i"); if(i) i.style.left = 2+now/m.dur*96+"%"; if(playing) requestAnimationFrame(frame); else timeline(); }
+  $("time").oninput = function(){ if(!rig) return; stop(); now = +this.value; timeline(); show(); };
+  $("moves").onchange = function(){ stop(); moveName = this.value; now = 0; refresh(); };
+  $("newMove").onclick = function(){ if(!rig) return; var n = (prompt("Name of the move", "move "+(Object.keys(rig.moves).length+1))||"").replace(/[^\w -]/g, "").trim().slice(0, 24); if(!n || rig.moves[n]) return; mark(); rig.moves[n] = { dur:2, loop:true, keys:[{ t:0, pose:{} }] }; moveName = n; now = 0; changed(); };
+  $("delMove").onclick = function(){ if(!rig || Object.keys(rig.moves).length<2) return; mark(); delete rig.moves[moveName]; moveName = Object.keys(rig.moves)[0]; now = 0; changed(); };
+  $("dur").onchange = function(){ if(!rig) return; var d = Math.max(0.2, Math.min(20, +this.value||2)), m = move(); mark(); m.keys.forEach(function(k){ k.t = +(k.t*d/m.dur).toFixed(3); }); now = now*d/m.dur; m.dur = d; changed(); };
+  $("loop").onchange = function(){ if(rig){ mark(); move().loop = this.checked; changed(); } };
+  var copied = null; $("copyKey").onclick = function(){ if(rig){ copied = clone(pose()); say("Pose copied."); } };
+  $("pasteKey").onclick = function(){ if(rig && copied){ mark(); keyNow().pose = clone(copied); edited(); keep(); } };
+  $("delKey").onclick = function(){ if(!rig) return; var m = move(), k = m.keys.filter(function(q){ return Math.abs(q.t-now)<0.02; })[0]; if(!k || m.keys.length<2) return say("Pick a pose on the line first."); mark(); m.keys.splice(m.keys.indexOf(k), 1); edited(); keep(); };
+  $("restKey").onclick = function(){ if(rig){ mark(); keyNow().pose = {}; edited(); keep(); } };
+  $("stretch").onpointerdown = function(){ if(rig){ stop(); mark(); } };
+  $("stretch").oninput = function(){ if(!rig) return; var k = keyNow(); (k.pose[sel] = k.pose[sel] || {}).s = +this.value; edited(); };
+  $("stretch").onchange = keep;
+  var MAKE = { // each adds to the poses already there, over the whole move
+    breathe:function(u, P, p){ o(P, p.name).s = 1+0.014*Math.sin(Math.PI*2*u); }, swing:function(u, P, p){ var a = o(P, p.name); a.a = a.a || []; a.a[0] = 14*Math.sin(Math.PI*2*u); if(p.joints.length>2) a.a[1] = 12*Math.sin(Math.PI*2*u-0.7); },
+    nod:function(u, P, p){ var a = o(P, p.name); a.a = a.a || []; a.a[0] = 6*Math.sin(Math.PI*2*u)*Math.sin(Math.PI*u); }, bounce:function(u, P){ P.root = P.root || [0, 0, 0]; P.root[1] = R.H*0.035*Math.pow(Math.sin(Math.PI*2*u), 2); } };
+  function o(P, n){ return P[n] = P[n] || {}; }
+  [].forEach.call(document.querySelectorAll("[data-make]"), function(b){ b.onclick = function(){ if(!rig) return; mark(); var m = move(), was = R.mover(m), keys = []; for(var i=0;i<=8;i++){ var P = clone(was(m.dur*i/8)); MAKE[b.dataset.make](i/8, P, part()); keys.push({ t:+(m.dur*i/8).toFixed(3), pose:P }); } m.keys = keys; edited(); keep(); say(b.textContent+" added. Press Play."); }; });
+
+  // ---------------------------------------------------------------- the picture
+  function show(){ if(!R) return; if(!playing) R.solve(tab==="move" || tab==="save" ? pose() : {}, 0); paint(); }
+  function fit(){ var r = $("stage").getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio||1), w = Math.round(r.width*d), h = Math.round(r.height*d); [gl, over].forEach(function(c){ if(c.width!==w || c.height!==h){ c.width = w; c.height = h; } }); var s = Math.min(w/seen[2], h/seen[3])*0.8; view = [seen[0]+seen[2]/2-w/s/2, seen[1]+seen[3]/2-h/s/2, w/s, h/s, s, d]; } // the painted part of the picture fills the stage
+  function dot(p, r, fill, line){ var x = (p[0]-view[0])*view[4], y = (p[1]-view[1])*view[4]; ox.beginPath(); ox.arc(x, y, r*view[5], 0, 7); if(fill){ ox.fillStyle = fill; ox.fill(); } ox.lineWidth = 2*view[5]; ox.strokeStyle = line; ox.stroke(); }
+  function path(pts, close, col, wd){ if(pts.length<2) return; ox.beginPath(); pts.forEach(function(p, i){ ox[i ? "lineTo" : "moveTo"]((p[0]-view[0])*view[4], (p[1]-view[1])*view[4]); }); if(close) ox.closePath(); ox.lineWidth = wd*view[5]; ox.strokeStyle = col; ox.stroke(); }
+  function paint(bare){ fit(); R.draw(view.slice(0, 4), tab==="cut" ? sel : ""); ox.clearRect(0, 0, over.width, over.height); if(bare || !rig || tab==="save") return; var p = part();
+    if(tab==="cut"){ if(p.poly.length<3 && rig.parts.indexOf(p)>0) ox.globalAlpha = 1; path(p.poly, p.poly.length>2, "#fff", 4); path(p.poly, p.poly.length>2, "#ad4f0c", 2); p.poly.forEach(function(q){ dot(q, 5, "#fff", "#ad4f0c"); }); return; }
+    rig.parts.forEach(function(q){ if(q.joints.length<2) return; var j = tab==="joints" ? q.joints : R.joints(q.name), me = q.name===sel; path(j, false, me ? "#fff" : "rgba(255,255,255,.7)", me ? 6 : 3); path(j, false, me ? "#ad4f0c" : "rgba(46,36,27,.7)", me ? 3 : 1.5); if(me || tab==="move") j.forEach(function(d, i){ dot(d, me ? 7 : 5, i===0 ? "#ffd38a" : "#fff", me ? "#ad4f0c" : "#2e241b"); }); });
+    if(tab==="move"){ var b = lead(); if(b) dot(R.joints(b.name)[0], 13, null, "#ad4f0c"); } else if(p.joints.length===1) dot(p.joints[0], 7, "#ffd38a", "#ad4f0c"); }
+  function lead(){ return rig.parts.filter(function(q){ return !q.on; })[0]; }
+  function where(e){ var r = over.getBoundingClientRect(); return [view[0]+(e.clientX-r.left)*view[5]/view[4], view[1]+(e.clientY-r.top)*view[5]/view[4]]; }
+  function near(list, p, px){ var best = -1, d = px*view[5]/view[4]; list.forEach(function(q, i){ var k = Math.hypot(q[0]-p[0], q[1]-p[1]); if(k<d){ d = k; best = i; } }); return best; }
+  var tapAt = 0, tapI = -1;
+  over.onpointerdown = function(e){ if(!rig || e.button) return; e.preventDefault(); stop(); var p = where(e), q = part(), i; over.setPointerCapture(e.pointerId);
+    if(tab==="cut" || tab==="joints"){ var L = tab==="cut" ? q.poly : q.joints; i = near(L, p, 14); mark(); if(i>=0 && i===tapI && Date.now()-tapAt<350){ L.splice(i, 1); tapI = -1; after(); return; }
+      if(i<0){ i = L.length; if(tab==="cut" && L.length>2){ // on a finished outline a click adds a dot to the nearest side
+            var bd = 1e9; for(var k=0;k<L.length;k++){ var a = L[k], b = L[(k+1)%L.length], l = Math.hypot(b[0]-a[0], b[1]-a[1])||1, u = Math.max(0, Math.min(1, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/l/l)), d = Math.hypot(a[0]+(b[0]-a[0])*u-p[0], a[1]+(b[1]-a[1])*u-p[1]); if(k===L.length-1) d *= 0.6; if(d<bd){ bd = d; i = k+1; } } }
+        L.splice(i, 0, p); } tapI = i; tapAt = Date.now(); drag = { L:L, i:i }; paint(); return; }
+    if(tab!=="move") return; var b = lead(), hit = null; if(b && near([R.joints(b.name)[0]], p, 16)===0){ mark(); drag = { root:true, from:p, was:(keyNow().pose.root||[0, 0, 0]).slice() }; return; }
+    [q].concat(rig.parts.slice().reverse()).forEach(function(c){ if(hit || c.joints.length<2) return; var J = R.joints(c.name), n = near(J.slice(1), p, 16); if(n>=0) hit = { part:c, bone:n }; }); if(!hit) return;
+    if(hit.part.name!==sel){ sel = hit.part.name; refresh(); } mark(); keyNow(); drag = hit; drag.lastA = null; };
+  over.onpointermove = function(e){ if(!drag) return; var p = where(e); if(drag.L){ drag.L[drag.i] = [Math.round(p[0]*10)/10, Math.round(p[1]*10)/10]; if(tab==="joints") R.place(); paint(); return; }
+    var k = keyNow(); if(drag.root){ k.pose.root = [+(drag.was[0]+p[0]-drag.from[0]).toFixed(1), +(drag.was[1]+p[1]-drag.from[1]).toFixed(1), drag.was[2]||0]; edited(); return; }
+    var c = drag.part, P = k.pose[c.name] = k.pose[c.name] || {}, J = R.joints(c.name); if(c.planted && c.joints.length>2 && drag.bone<2){ P.e = [+(p[0]-c.joints[2][0]).toFixed(1), +(p[1]-c.joints[2][1]).toFixed(1)]; edited(); return; }
+    var a = J[drag.bone], b = J[drag.bone+1], want = Math.atan2(p[1]-a[1], p[0]-a[0]), is = Math.atan2(b[1]-a[1], b[0]-a[0]), turn = Math.atan2(Math.sin(want-is), Math.cos(want-is))*180/Math.PI; P.a = P.a || []; for(var i=0;i<=drag.bone;i++) P.a[i] = P.a[i]||0; P.a[drag.bone] = +(P.a[drag.bone]+turn*0.9).toFixed(1); edited(); };
+  over.onpointerup = over.onpointercancel = function(){ if(!drag) return; var L = drag.L; drag = null; if(L) after(); else keep(); };
+  function after(){ if(tab==="cut") rebuild(); else { R.place(); changed(); } }
+  window.addEventListener("resize", function(){ if(R) paint(); });
+  document.addEventListener("keydown", function(e){ if((e.ctrlKey || e.metaKey) && e.key==="z" && !/INPUT|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); $("undo").click(); } });
+
+  // ---------------------------------------------------------------- check and save
+  $("check").onclick = function(){ if(!rig) return; say("Checking..."); setTimeout(function(){ var c = R.check(move()), L = [], add = function(ok, t){ L.push([ok, t]); };
+      add(!c.pops.length, c.pops.length ? c.pops.length+" jumps, first at "+c.pops[0].toFixed(2)+" s" : "No jumps"); add(c.step<4, "Fastest bit: "+c.step.toFixed(1)+"% of the picture's height in one frame ("+c.stepPart+")");
+      add(c.folds<1.5, c.folds<0.05 ? "No folded skin" : "Folded skin: "+c.folds.toFixed(1)+"% of "+c.foldPart); add(c.stretch<1.9, "Most stretched skin: "+c.stretch.toFixed(2)+" times ("+(c.stretchPart||"none")+")"); if(move().loop) add(c.join<0.5, c.join<0.5 ? "The loop joins up" : "The loop jumps where it starts again");
+      $("res").textContent = ""; L.forEach(function(r){ var li = document.createElement("li"); li.className = r[0] ? "good" : "bad"; li.textContent = (r[0] ? "Good: " : "Look at this: ")+r[1]; $("res").appendChild(li); }); say(""); show(); }, 30); };
+  function save(blob, name){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
+  function fileName(){ return (String(rig.picture).indexOf("data:")===0 ? "picture" : rig.picture.split("/").pop().split(".")[0])+"-"+moveName.replace(/ /g, "-"); }
+  $("saveRig").onclick = function(){ if(rig) save(new Blob([JSON.stringify(rig)], { type:"application/json" }), fileName()+".json"); };
+  function still(scale, box){ var c = gl, w = c.width, h = c.height; c.width = Math.round(box[2]*scale); c.height = Math.round(box[3]*scale); R.draw(box, ""); var o = document.createElement("canvas"); o.width = c.width; o.height = c.height; o.getContext("2d").drawImage(c, 0, 0); c.width = w; c.height = h; return o; }
+  $("savePng").onclick = function(){ if(!rig) return; stop(); R.solve(pose(), 0); still(1, [0, 0, R.W, R.H]).toBlob(function(b){ save(b, fileName()+"-pose.png"); show(); }, "image/png"); };
+  function sheet(){ // 48 frames, 8 x 6, one cell for the whole move
+    var m = move(), f = R.mover(m), N = 48, step = m.dur/(m.loop ? N : N-1), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, k, sub = 4; stop();
+    function each(fn){ R.solve(f(0), 0); if(m.loop) for(i=0;i<N*sub;i++) R.solve(f(i*step/sub), step/sub); for(i=0;i<N;i++){ if(i) for(k=sub-1;k>=0;k--) R.solve(f(i*step-k*step/sub), step/sub); fn(i); } }
+    each(function(){ R.draw([0, 0, R.W, R.H], ""); R.parts().forEach(function(q){ if(!q.p.hidden) for(k=0;k<q.v.length;k+=4){ x0 = Math.min(x0, q.v[k]); x1 = Math.max(x1, q.v[k]); y0 = Math.min(y0, q.v[k+1]); y1 = Math.max(y1, q.v[k+1]); } }); });
+    x0 = Math.floor(x0-2); y0 = Math.floor(y0-2); var w = Math.ceil(x1+2)-x0, h = Math.ceil(y1+2)-y0, s = Math.min(1, 320/h, 320/w), cw = Math.round(w*s), ch = Math.round(h*s), c = document.createElement("canvas"); c.width = cw*8; c.height = ch*6; var x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+    each(function(i){ x.drawImage(still(s, [x0, y0, w, h]), (i%8)*cw, (i/8|0)*ch, cw, ch); }); return { canvas:c, cell:[cw, ch], box:[x0, y0, w, h], ms:step*1000 };
+  }
+  $("saveSheet").onclick = function(){ if(!rig) return; say("Drawing 48 frames..."); setTimeout(function(){ var s = sheet(); s.canvas.toBlob(function(b){ save(b, fileName()+".sheet.webp"); say("Sheet saved: each frame is "+s.cell.join(" x ")+", "+Math.round(s.ms)+" ms apart."); show(); }, "image/webp", 0.92); }, 30); };
+
+  window.studio = { rig:function(){ return rig; }, engine:function(){ return R; }, open:open, sheet:sheet, set:function(o){ if(o.tab) tab = o.tab; if(o.part) sel = o.part; if(o.move) moveName = o.move; if(o.t!=null) now = o.t; refresh(); }, check:function(){ return R.check(move()); } }; // for scripts and dev/studio/try.js
+  var want = /[?&]rig=([\w-]+)/.exec(location.search), draft = null; try{ draft = JSON.parse(localStorage.getItem(DRAFT)); }catch(e){}
+  if(want) openRig(want[1]); else if(draft && draft.picture) open(draft); else openRig("cat");
+})();
+</script>
+</body>
+</html>
