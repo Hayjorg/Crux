@@ -1,0 +1,19 @@
+Use the built-in image generation tool to make exactly one picture. Do not write code, do not draw with a script, and do not look for other files.
+
+Three pictures are attached.
+Picture 1 is a POSE GUIDE from a rough 3D model. Take only the pose, the size and the place on the canvas from it. Do not copy its smooth plastic look, its big cracks or its simple shoes.
+Pictures 2 and 3 are the finished game character. Take everything about the LOOK from them: the painted clay texture with fine cracks, the warm soft light from the upper left, the colors, the thin dark edges, the fists, the shoes, the shorts with rolled cuffs, and the chalk bag.
+
+Paint the character in the middle of a climbing move. Both fists are level, just beside his head, elbows low and bent. His weight is on his left foot (left side of the picture), knee bent outward. The right foot has just left its hold and hangs loose. The shirt pulls up from the belt toward both shoulders, with soft folds from the armpits across the back.
+
+Must match pictures 2 and 3:
+- Big smooth dome head seen from behind, warm sand skin, with ONE dark brown stripe from front to back. No hair, no ears, no face.
+- Plain cream T-shirt, short sleeves. Dark brown-grey shorts with rolled cuffs. Brown belt, small brass buckle.
+- One orange chalk bag with a cream rim and a cream zigzag, on his right hip.
+- Orange and dark brown climbing shoes with dark soles. Small closed fists. No backpack.
+
+Must match picture 1:
+- Upright portrait canvas, 1024 x 1536. The body has the same size and place as in picture 1: head, shoulders, hips, knees, feet and hands line up with it. Do not zoom, crop, tilt or mirror.
+- Seen straight from behind. Arms and legs keep the same thickness as in pictures 2 and 3.
+
+Transparent background. No wall, no holds, no ground, no shadow on the ground, no glow, no text, no border. Nothing touches the edge of the canvas.

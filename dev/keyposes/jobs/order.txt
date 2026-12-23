@@ -1,0 +1,7 @@
+pose-m145
+pose-m130
+piece-torso
+piece-shoes
+piece-arm
+pose-m045
+pose-m030

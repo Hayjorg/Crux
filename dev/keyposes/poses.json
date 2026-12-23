@@ -1,0 +1,14 @@
+{
+  "about": "Pictures to paint, in order. The first two are the test. m is the moment in dev/rig/climb.js (commit 3fa85ca, branch claude/project-thread-01o47m).",
+  "size": [640, 960], "master": [1024, 1536],
+  "calibrate": [ { "id": "cal-reach-left", "m": 1.0, "is": "reach-left" }, { "id": "cal-reach-right", "m": 2.0, "is": "reach-right" } ],
+  "pictures": [
+    { "id": "pose-m145", "m": 1.45, "ref": ["reach-left", "reach-right"] },
+    { "id": "pose-m130", "m": 1.30, "ref": ["reach-left", "reach-right"] },
+    { "id": "piece-torso", "m": 1.45, "hide": ["head", "neck", "arms", "legs", "bag"], "ref": ["reach-left", "hang-two"] },
+    { "id": "piece-shoes", "m": 0, "only": "shoes", "ref": ["hang-two", "reach-left"] },
+    { "id": "piece-arm", "m": 1.45, "only": "arm", "ref": ["reach-left", "reach-right"] },
+    { "id": "pose-m045", "m": 0.45, "ref": ["reach-right", "reach-left"] },
+    { "id": "pose-m030", "m": 0.30, "ref": ["reach-right", "reach-left"] }
+  ]
+}
