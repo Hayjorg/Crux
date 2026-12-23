@@ -741,6 +741,9 @@
   .progress-fill{height:100%;border-radius:999px;background:var(--text-dim);transition:width 1s linear, background .3s ease;}
   .phase-work .progress-fill{background:var(--accent);} .phase-rest .progress-fill{background:var(--send);}
   .timer-controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:18px;}
+  /* Chalky hands: big Start/Pause, a smaller Reset beside it (Reset also needs a second tap during a running work phase). */
+  .timer-controls .btn{min-height:56px;font-size:17px;flex:1 1 0;max-width:210px;}
+  .timer-controls #startBtn{flex-grow:1.6;}
   .timer-skip-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:-8px 0 18px;}
   .timer-skip-row[hidden], .timer-skip-row [hidden]{display:none;}
   .timer-skip-btn{min-height:44px;min-width:44px;padding:10px 14px;font-size:13px;}
@@ -2305,7 +2308,7 @@
         <button class="chip" data-work="7" data-reps="6" data-represt="3" data-sets="3" data-setrest="180">Repeaters 7/3</button>
         <button class="chip" data-work="60" data-rest="180">Limit Boulder 60/180</button>
         <button class="chip" data-work="120" data-rest="120">2 On / 2 Off</button>
-        <button class="chip" data-work="240" data-rest="240">4x4s 240/240</button>
+        <button class="chip" data-work="240" data-reps="1" data-represt="0" data-sets="4" data-setrest="240">4x4s 4 &times; 4:00</button>
       </div>
       <details class="timer-settings" id="timerSettings">
       <summary class="timer-settings-summary">
@@ -13849,7 +13852,13 @@
     markActive();
     if(timer.running) pauseTimer(); else { startTimer(); document.getElementById("timerSettings").open = false; }
   });
-  document.getElementById("resetBtn").addEventListener("click", function(){ resetTimer({ keepCustom:true }); });
+  // A work phase in progress is not thrown away by one stray chalky tap: Reset asks for a second tap within 3 s.
+  (function(){ var rb = document.getElementById("resetBtn"), armed = 0, tm = null, label = rb.textContent;
+    function disarm(){ armed = 0; clearTimeout(tm); rb.textContent = label; }
+    rb.addEventListener("click", function(){
+      if(timer.running && timer.phase==="work" && !autoRestOn() && !armed){ armed = 1; label = rb.textContent; rb.textContent = "Tap to reset"; tm = setTimeout(disarm, 3000); return; }
+      disarm(); resetTimer({ keepCustom:true });
+    }); })();
   document.getElementById("timerBackBtn").addEventListener("click", function(){ timerSkip(-1); });
   document.getElementById("timerSkipBtn").addEventListener("click", function(){ timerSkip(1); });
   document.getElementById("timerAddBtn").addEventListener("click", function(){ timerAddMs(15000); });
