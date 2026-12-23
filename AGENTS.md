@@ -541,6 +541,15 @@ A project is **one named climb at one gym or crag**, and attempts link to it by 
 
 See `linkProjects()` and `projectChoicesFor()` in `crux.html`.
 
+## Add a past session (2026-12-23)
+
+Home -> Session History -> "Add a past session" (`#pastOverlay`, `savePast()`): date, start time, length, gym, and climbs by tapping Flash / Send / Fall (Advanced also picks a
+grade first). It opens the new session, where names, notes and effort are edited as usual.
+- **`session.added = true`** (optional field, cleaned in `sanitizeImported()`): the climb times are spread evenly, not real, so history and the CSV don't show them.
+- **Order:** the session goes into `state.sessions` by its start, and its climbs get `seq` numbers between the neighbours' (`pastSeqs()`, fractions are fine), so streaks and badges
+  replay in the order you climbed. No existing record is changed.
+- It can't end in the future or hold no climbs. XP, projects and the Wall's days count it like any session. Tests: "Past session:".
+
 ## Today's plan
 
 At the top of each session, `planFor()` in `crux.html` picks a warm-up, a main workout from

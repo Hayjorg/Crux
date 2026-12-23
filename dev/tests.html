@@ -326,6 +326,40 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!visible("endBackup"), "it reminded a day after a backup");
   });
 
+  test("Past session: lands in the right place in history, counts for XP, and changes no other record", async function(){
+    var seed = openSeed(1, 0.5), now = new Date(), day = 86400000; seed.settings.mode = "advanced";
+    var older = Object.assign(clone(seed.sessions[0]), { id:"older", startedAt:Date.now()-9*day, endedAt:Date.now()-9*day+3600000, activeAt:undefined });
+    older.attempts[0].id = "older-a"; older.attempts[0].seq = 1; older.attempts[0].ts = older.startedAt+60000; seed.sessions = [seed.sessions[0], older];
+    await boot(seed); await goHome(); if(!visible("addPastBtn")) await click("homeMoreBtn", 300);
+    var before = saved(); await click("addPastBtn", 250);
+    await click("pastSaveBtn"); expect(visible("pastError") && /climb/.test($("pastError").textContent), "it accepted a session with no climbs");
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate()-3), p = function(n){ return (n<10 ? "0" : "")+n; };
+    $("pastGrade").value = "boulder V4"; await click(q('[data-past="flash"]')); await click(q('[data-past="send"]')); await click(q('[data-past="send"]'));
+    $("pastGrade").value = ""; await click(q('[data-past="fall"]')); await click(q('#pastList li:nth-child(2) [data-drop]'));
+    $("pastDate").value = (now.getFullYear()+1)+"-01-01"; await click("pastSaveBtn");
+    expect(/future/.test($("pastError").textContent), "it accepted a session in the future");
+    $("pastDate").value = d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); $("pastTime").value = "19:30"; $("pastMin").value = "75"; $("pastLocation").value = "Movement";
+    await click("pastSaveBtn", 300);
+    var s = saved(), added = s.sessions[1];
+    expect(s.sessions.map(function(x){ return x.id===added.id ? "new" : x.id; }).join()==="open-s,new,older", "order is "+s.sessions.map(function(x){ return x.id; }).join());
+    expect(added.startedAt===new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19, 30).getTime() && added.endedAt-added.startedAt===75*60000 && added.location==="Movement", "wrong time, length or place");
+    expect(added.attempts.map(function(a){ return a.result+(a.grade||""); }).join()==="fall,sendV4,flashV4", "climbs are "+added.attempts.map(function(a){ return a.result+(a.grade||""); }).join());
+    var seqs = added.attempts.map(function(a){ return a.seq; });
+    expect(seqs[2]>1 && seqs[2]<seqs[1] && seqs[1]<seqs[0] && seqs[0]<99999, "logging order is "+seqs);
+    expect(JSON.stringify([s.sessions[0], s.sessions[2]])===JSON.stringify(before.sessions) && s.activeSessionId==="open-s", "another session changed");
+    expect(s.totalAttempts===5 && s.counts.fall===1 && s.streak===1, "counts "+JSON.stringify(s.counts)+", streak "+s.streak);
+    expect(visible("view-detail") && !q("#detailAttemptList .r-time").textContent && /Added afterwards/.test($("detailMeta").textContent), "it shows made-up climb times");
+    var json = await exportJson(); await boot(TEMPLATE); await importText(json);
+    expect(saved().sessions[1].added===true && saved().sessions[1].attempts.length===3, "it didn't survive a backup");
+  });
+  test("Past session: Simple mode asks for no grade, and a closed sheet keeps what you typed", async function(){
+    var seed = clone(TEMPLATE); seed.settings.mode = "simple"; seed.settings.ackSafety = Date.now(); await boot(seed); await goHome(); if(!visible("addPastBtn")) await click("homeMoreBtn", 300);
+    await click("addPastBtn", 250); expect(!visible("pastGrade"), "Simple mode shows grades");
+    await click(q('[data-past="send"]')); await click("closePastBtn", 250); expect(!visible("pastOverlay") && !saved().sessions.length, "closing saved something");
+    await click("addPastBtn", 250); expect(qa("#pastList li").length===1, "the climb was lost"); await click("pastSaveBtn", 300);
+    expect(saved().sessions.length===1 && saved().sessions[0].attempts.length===1 && saved().seq===1, "not saved, or the counter didn't move");
+  });
+
   test("Grade row opens at your usual grade; history shows the time of day", async function(){
     var seed = openSeed(1, 0.5); seed.settings.mode = "advanced"; seed.settings.askGrade = true;
     seed.sessions[0].attempts[0].grade = "V6"; await boot(seed); await log("send");
