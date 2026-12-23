@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""python3 dev/rig/bundle.py out.html [climb] : dev/bend-lab.html (or dev/climb-lab.html) as one file with its pictures inside, to open on a phone."""
+"""python3 dev/rig/bundle.py out.html [climb] : dev/bend-lab.html (or dev/bend-climb-lab.html) as one file with its pictures inside, to open on a phone."""
 import base64, io, json, os, sys
 from PIL import Image
 D = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(D, "../../assets"); NP = os.path.join(A, "mascot/climber/variants/nopack")
 def uri(p):
     b = io.BytesIO(); Image.open(p).save(b, "WEBP", quality=92, method=6); return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 def text(p): return open(os.path.join(D, p), encoding="utf-8").read()
-climb = sys.argv[2:] == ["climb"]; parts, page, rig, name = ("parts-back", "climb-lab", "climb.js", "CLIMB_DATA") if climb else ("parts", "bend-lab", "rig.js", "BEND_DATA")
+climb = sys.argv[2:] == ["climb"]; parts, page, rig, name = ("parts-back", "bend-climb-lab", "climb.js", "CLIMB_DATA") if climb else ("parts", "bend-lab", "rig.js", "BEND_DATA")
 P = json.loads(text(parts + "/parts.json")); data = {"parts": P, "img": {n: uri(os.path.join(D, parts, n + ".png")) for n in P["parts"]}}
 if climb:
     data["wall"] = {n: uri(os.path.join(A, "wall", n + ".png")) for n in ("wall2", "r2_hold_red", "r2_hold_yellow", "r2_hold_mint", "r2_hold_navy", "r2_hold_wood", "h2_crimp", "h_foot")}
