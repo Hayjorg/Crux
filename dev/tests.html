@@ -251,6 +251,92 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(q('#historyList .session-card[data-id="'+id+'"]'), "finished session missing from history");
   });
 
+  // ---- climbing flow (2026-12-22): log dock, forgotten sessions, keep climbing, backup nudge ----
+  function openSeed(hoursAgo, lastClimbHoursAgo, more){
+    var seed = clone(TEMPLATE), now = Date.now(); seed.settings.ackSafety = now; seed.settings.welcomeSeen = true;
+    var at = lastClimbHoursAgo==null ? [] : [{ id:"open-a", result:"send", xp:20, ts:now-lastClimbHoursAgo*3600000, seq:99999, effort:null, reason:null, note:"keep me", gradeType:"boulder", grade:"V4", photos:[], climbName:"", projectId:null }];
+    seed.sessions.unshift(Object.assign({ id:"open-s", startedAt:now-hoursAgo*3600000, endedAt:null, timerConfig:{ workSec:45, restSec:90 }, attempts:at, note:"", photos:[], satisfaction:null, setLog:[], location:"", projectId:null }, more||{}));
+    seed.activeSessionId = "open-s"; seed.lastView = null;
+    return seed;
+  }
+  function openS(){ return saved().sessions.find(function(x){ return x.id==="open-s"; }); }
+
+  test("Log dock: Flash / Send / Fall stay in reach when the log card is off screen, and step aside when it or Finish is on screen", async function(){
+    var seed = clone(TEMPLATE); seed.settings.mode = "simple"; await boot(seed); await ackSafety();
+    expect(!visible("logDock"), "the dock shows on Home");
+    await startOrResume(); await wait(300);
+    expect(visible("logDock"), "no dock at the top of a session");
+    await click(q('#logDock [data-log="send"]'), 250);
+    expect(active().attempts.length===1 && active().attempts[0].result==="send", "the dock's Send didn't log one send");
+    expect(qa("#toastStack .toast-action").length===1, "no Undo after logging from the dock");
+    q("#view-session .log-buttons").scrollIntoView({ block:"center" }); await wait(400);
+    expect(!visible("logDock"), "the dock doubles up with the log card");
+    $("finishSessionBtn").scrollIntoView({ block:"center" }); await wait(400);
+    expect(!visible("logDock"), "the dock sits over Finish");
+    await click("finishSessionBtn", 300); await click("endSummaryDoneBtn", 200);
+    expect(!visible("logDock") && !D.body.classList.contains("has-log-dock"), "the dock stayed after the session");
+  });
+
+  test("Forgotten session: asks after 4 quiet hours and finishes it at the last climb, not now", async function(){
+    await boot(openSeed(20, 18.5)); await wait(200);
+    expect(visible("staleOverlay"), "it didn't ask about a session left open overnight");
+    await click("staleFinishBtn", 300);
+    var s = openS(), min = (s.endedAt-s.startedAt)/60000;
+    expect(!saved().activeSessionId && Math.abs(min-90)<1, "length is "+min+" min, expected 90");
+    expect(s.attempts.length===1 && s.attempts[0].note==="keep me" && !("activeAt" in s), "the climb changed, or activeAt was left behind");
+    expect(visible("endSessionOverlay") && !visible("endKeepBtn"), "no summary, or it offers to keep a finished-late session going");
+    await boot(openSeed(3, 2)); await wait(200);
+    expect(!visible("staleOverlay"), "it asked during a normal long session");
+  });
+
+  test("Forgotten session: Keep it going is remembered; a quick log starts today's own session", async function(){
+    await boot(openSeed(20, 18.5)); await wait(200);
+    await click("staleKeepBtn", 250);
+    expect(saved().activeSessionId==="open-s" && !D.getElementById("view-session").hidden, "the session didn't go on");
+    await boot(); await wait(200);
+    expect(!visible("staleOverlay"), "it asked again right after Keep it going");
+    await boot(openSeed(20, 18.5), "?log=send"); await wait(200);
+    var o = openS();
+    expect(o.endedAt && o.attempts.length===1, "the old session got today's climb, or stayed open");
+    expect(saved().activeSessionId && saved().activeSessionId!=="open-s" && active().attempts.length===1, "today's climb isn't in its own session");
+  });
+
+  test("Keep climbing: Finish tapped by mistake can be taken back with nothing lost", async function(){
+    await boot(TEMPLATE); await ackSafety(); await startOrResume(); await log("send"); await closeComposer();
+    var id = saved().activeSessionId, xp = saved().xp, n = saved().sessions.length;
+    await click("finishSessionBtn", 300);
+    expect(visible("endKeepBtn"), "no way back on the summary");
+    await click("endKeepBtn", 300);
+    var s = saved();
+    expect(s.activeSessionId===id && !active(s).endedAt && active(s).attempts.length===1 && s.xp===xp && s.sessions.length===n, "the session didn't come back as it was");
+    expect(!visible("endSessionOverlay") && !D.getElementById("view-session").hidden, "not back on the session screen");
+    await log("fall"); await closeComposer(); await click("finishSessionBtn", 300);
+    expect(!saved().activeSessionId && saved().sessions.find(function(x){ return x.id===id; }).attempts.length===2, "finishing again didn't work");
+  });
+
+  test("Backup reminder: on the summary after 5 sessions without a backup, then quiet for a month", async function(){
+    var seed = openSeed(1, 0.5), base = seed.sessions[0];
+    for(var i=0;i<5;i++) seed.sessions.push(Object.assign(clone(base), { id:"old-"+i, attempts:[], startedAt:base.startedAt-(i+2)*86400000, endedAt:base.startedAt-(i+2)*86400000+3600000 }));
+    await boot(seed); await click("finishSessionBtn", 300);
+    expect(visible("endBackup"), "no reminder");
+    await click("endBackupBtn", 300); expect(visible("settingsOverlay"), "Back up didn't open Settings"); await click("closeSettingsBtn");
+    await startOrResume(); await click("finishSessionBtn", 300);
+    expect(!visible("endBackup"), "it reminded again straight away");
+    seed.settings.backupAt = Date.now()-86400000; await boot(seed); await click("finishSessionBtn", 300);
+    expect(!visible("endBackup"), "it reminded a day after a backup");
+  });
+
+  test("Grade row opens at your usual grade; history shows the time of day", async function(){
+    var seed = openSeed(1, 0.5); seed.settings.mode = "advanced"; seed.settings.askGrade = true;
+    seed.sessions[0].attempts[0].grade = "V6"; await boot(seed); await log("send");
+    var row = $("gradeRow"), r = row.getBoundingClientRect(), c = q('#gradeRow .grade-chip[data-val="V6"]').getBoundingClientRect();
+    expect(c.left>=r.left && c.right<=r.right, "V6 is scrolled out of sight");
+    expect(!active().attempts[0].grade, "a grade was filled in without a tap");
+    await closeComposer(); await click("finishSessionBtn", 300); await click("endSummaryDoneBtn", 200);
+    await click(q('#historyList .session-card[data-id="open-s"]'), 300);
+    expect(/\d[:.]\d\d/.test(q("#detailAttemptList .r-time").textContent), "time reads "+q("#detailAttemptList .r-time").textContent);
+  });
+
   test("An old save (before projects) loads with every attempt detail unchanged", async function(){
     var old = oldFormatSave(); await boot(old); await goHome();
     var s = saved() || old; // the app may not re-save until something changes
@@ -4091,7 +4177,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now(); seed.settings.welcomeSeen = true;
     await boot(seed); await goHome(); await wait(600);
     var M = W.__cruxMoves, now = Date.now();
-    M.after({ attempts:[{ result:"send" }, { result:"fall" }], startedAt:now-600000, endedAt:now }); expect(M.pending()==="headshake", "fall: "+M.pending());
+    M.after({ attempts:[{ result:"fall" }, { result:"send" }], startedAt:now-600000, endedAt:now }); expect(M.pending()==="headshake", "fall: "+M.pending());
     var shown = D.visibilityState==="visible"; // a background test tab can't play moves (that is the point), so only check playing when it is on screen
     M.playPending(); await wait(700); expect(!M.pending() && (!shown || (M.state() && M.state().name==="headshake")), "Home didn't play the head-shake: "+M.why());
     M.stop();

@@ -515,6 +515,21 @@ Hayden: "I want it to always be on holds. And not jump off and go back up when y
 - **Still missing art (not code):** the shorts skip `climb-reach-left` / `climb-pull` (the dark body shorts show there; their colour can't be split from the backpack by colour alone, so this needs new art); the parked cap/bandana/bucket/beret art lacks `climb-hang-two`; no outfit item has the two mid frames, so an outfitted climber takes the no-mid path on the board. The headlamp's `climb-pull` layer (2026-12-18) is its `climb-hang-two` layer moved (+10, +87) px, the offset at which the knit band's hang-two layer best matches its pull layer (IoU 0.95), clipped to the body's outline; its skip is gone.
 - **Tests:** "Hold to hold:" (hang to hang and back never reaches the floor line, only hang frames). The "Wall moves:" hangboard test still holds (its allowed frames include the reach frames). Not verified on a real phone.
 
+## Climbing flow (2026-12-22)
+
+- **Log dock** (`#logDock`, `syncLogDock()`): Flash / Send / Fall fixed at the bottom of a session while the log card's own buttons are off screen
+  (IntersectionObserver). Hidden when those buttons or Finish are in view, under any sheet, in the full-screen timer and while typing. It calls the same
+  `logAttempt()`; in Advanced it scrolls to the details form, and names the picked project ("Logging to ...").
+- **Forgotten session** (`checkStaleSession()`, on launch and when the app comes back): 4 quiet hours (8 with a running timer) since `lastActivity()`
+  asks "Still climbing?". Finishing sets `endedAt` to the last sign of life, not now. "Keep it going" and timer taps set `session.activeAt`, an optional
+  field that exists only on a running session. A home-screen quick log finishes a forgotten session quietly and starts a new one.
+- **Keep climbing** on the end summary (`reopenSession()`) takes back a mistaken Finish. Not offered after a workout or a forgotten session.
+- **Backup reminder** (`backupNudgeDue()`): one line on the summary after 5+ finished sessions with no backup in 30 days and no account saving by itself,
+  at most every 30 days (`settings.backupAt`, `settings.backupAskedAt`). `keepStorage()` asks the browser not to clear the save.
+- **Grade row** opens at the project's last grade, else your last one (`likelyGrade()`); nothing is ever filled in without a tap.
+- **Attempts are stored newest first.** The after-session head-shake read the oldest climb by mistake; `cmAfterSession` now reads `attempts[0]`.
+- Tests: "Log dock", "Forgotten session", "Keep climbing", "Backup reminder", "Grade row". Not verified on a real phone.
+
 ## Projects (climb tracking)
 
 A project is **one named climb at one gym or crag**, and attempts link to it by `projectId`.
