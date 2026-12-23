@@ -340,7 +340,12 @@
   .arrange-open-btn .ui-ic{width:24px;height:24px;object-fit:contain;}
   .arrange-btn[hidden]{display:none;}
   /* A lone dock button (Customize) is a wide row, not a tall tile. */
-  .dock-row > .dock-btn:only-child{flex-direction:row;gap:10px;min-height:48px;font-size:13px;}
+  /* Start and Customize share one row, so the room gets the height a second row took. */
+  .dock-main{display:flex;gap:8px;align-items:stretch;}
+  .dock-main .start-cta{flex:1 1 auto;width:auto;min-width:0;}
+  .dock-main .dock-btn{flex:0 0 78px;}
+  .dock-main .main{white-space:nowrap;}
+  @media (max-width:374px){ .dock-main .start-cta{padding-left:10px;padding-right:10px;gap:8px;} .dock-main .cta-icon{width:36px;height:36px;} .dock-main .main{font-size:20px;} .dock-main .dock-btn{flex-basis:70px;} }
   .home-hero.arranging .home-top, .home-hero.arranging .home-dock{display:none;}
   /* below the first screen */
   .home-more{padding-top:16px;}
@@ -360,6 +365,10 @@
     width:calc(var(--S) * 0.8);height:var(--S);margin-left:calc(var(--S) * -0.4);
   }
   @supports (height:1cqh){ .character-scene{--S:max(calc((100cqh - var(--dock-h)) * 1.05), 125cqw);} }
+  .character-scene{isolation:isolate;} /* pets sort by depth inside the room and never climb over the buttons */
+  /* The light falls on the middle of the room: walls, holds and corners sit back, the climber stands out. */
+  .scene-layers::after{content:"";position:absolute;inset:-6% 0 0;pointer-events:none;background:radial-gradient(ellipse 46% 50% at 50% 62%, transparent 45%, rgba(18,11,6,0.3) 100%);}
+  .scene-layers.arrange-mode::after{display:none;}
   .scene-layers{position:absolute;inset:0;pointer-events:none;}
   /* A soft contact shadow is the cheapest way to stop a real accessory PNG from reading as
      "pasted flat" against the painted background — every decoration/prop gets one. */
@@ -456,7 +465,7 @@
   .character-wander{
     position:absolute;bottom:7%;left:50%;width:49%;margin-left:-24.5%;
     margin-bottom:2.06%; /* % of the scene WIDTH: a box 11 points narrower than the old 60% keeps its feet on the same floor line (0.125 x 1.5 x 11 / 100 of the width) */
-    transition:transform .15s ease-out;
+    transition:transform .15s ease-out;z-index:1;
   }
   /* A tap that takes him off a perch: size and place ease back to the floor instead of snapping (the class is removed again by in-motion and by the next transform). */
   .character-wander.dismounting{transition:transform 1s cubic-bezier(.45,0,.55,1);} /* ease-in-out, sine-like: no corner at either end, gentler in the middle than a cubic */
@@ -481,7 +490,7 @@
   .character-shadow{
     position:absolute;left:50%;bottom:10.5%;width:54%;height:4%;
     transform:translateX(-50%);border-radius:50%;
-    background:radial-gradient(ellipse, rgba(20,14,8,0.4) 0%, rgba(20,14,8,0.16) 55%, transparent 78%);
+    background:radial-gradient(ellipse 42% 40%, rgba(20,14,8,0.5) 0%, transparent 100%), radial-gradient(ellipse, rgba(20,14,8,0.5) 0%, rgba(20,14,8,0.2) 50%, transparent 72%);
     transition:transform .15s ease-out, opacity .15s ease-out;
   }
   /* A jump's vertical lift is applied here, not on .character-wander, so the ground shadow
@@ -508,6 +517,14 @@
   /* CLIMBER MOVES: a sprite sheet (8 x 6) drawn over the resting climber, same canvas, only for the default look with no outfit. */
   .climber-move{position:absolute;pointer-events:none;background-repeat:no-repeat;background-size:800% 600%;filter:drop-shadow(0 6px 6px var(--shadow));}
   .climber-move[hidden]{display:none;}
+  .character-body.hang-sway{animation:hang-sway 4.4s ease-in-out .76s infinite;}
+  @keyframes hang-sway{0%,100%{rotate:0deg;}25%{rotate:1.1deg;}75%{rotate:-1.1deg;}}
+  @media (prefers-reduced-motion:reduce){ .character-body.hang-sway{animation:none;} }
+  /* The next chest drawing fades in over the current one, so a breath is one movement and not four pictures. */
+  .character-wander img.breath-next{position:absolute;inset:0;width:100%;height:100%;filter:none;pointer-events:none;opacity:0;}
+  .character-wander img.outfit-layer, .character-wander img.character-face{z-index:1;}
+  .climber-move{z-index:2;}
+  .character-body.cm-on > .breath-next{visibility:hidden;}
   .character-body.cm-on > #characterStage, .character-body.cm-on > #characterFace{visibility:hidden;}
   .wl-climber img.outfit-layer{position:absolute;left:0;top:0;filter:none;pointer-events:none;}
   .cel-cheerbox img.outfit-layer{position:absolute;left:0;top:0;filter:none;}
@@ -1669,14 +1686,29 @@
   .pets-layer{ position:absolute; inset:0; pointer-events:none; }
   .pet{ position:absolute; border:0; background:none; padding:0; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;
     transform:translate(-50%,-100%) scale(var(--s,1)); transform-origin:50% 100%; display:flex; align-items:flex-end; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
-  .pet-pic{ display:block; flex:none; background-repeat:no-repeat; background-size:800% 600%; pointer-events:none; transform-origin:50% 100%; filter:drop-shadow(0 2px 2px rgba(20,14,8,.45)); }
+  .pet-pic{ display:block; flex:none; position:relative; background-repeat:no-repeat; background-size:800% 600%; pointer-events:none; transform-origin:50% 100%; filter:var(--pet-light, brightness(.95)) drop-shadow(0 1px 1px rgba(20,14,8,.4)); }
+  /* The room's own light on its pets, and a contact shadow under each: without them they read as stickers on the painting. */
+  .pets-layer{ --pet-light:sepia(.2) saturate(1.12) brightness(.9); }
+  .pets-layer[data-room="local"]{ --pet-light:sepia(.1) saturate(1.02) brightness(.92); }
+  .pets-layer[data-room="dream"]{ --pet-light:saturate(1.05) brightness(1.03); }
+  .pet-shadow{ position:absolute; left:50%; bottom:-3%; width:66%; height:15%; transform:translateX(-50%); border-radius:50%; pointer-events:none;
+    background:radial-gradient(ellipse closest-side, rgba(20,14,8,.62) 0%, rgba(20,14,8,.32) 50%, transparent 100%); transition:width .25s ease-out; }
+  .pet.walking .pet-shadow, .pet.sleeping .pet-shadow{ width:78%; }
+  .pets-layer .pet-bird .pet-pic{ rotate:var(--bank, 0deg); filter:var(--pet-light) drop-shadow(2px 4px 3px rgba(20,14,8,.42)); }
+  .pets-layer .pet-bird.flying .pet-pic{ filter:var(--pet-light) drop-shadow(5px 14px 6px rgba(20,14,8,.25)); }
+  .pet.sleeping .pet-pic{ animation:pet-breathe 3.9s ease-in-out infinite; }
+  @keyframes pet-breathe{ 0%,100%{ transform:scale(1,1); } 45%{ transform:scale(1.008,1.03); } }
   .pet-pic.boing{ animation:pet-boing .35s ease-out; }
   .pet.left .pet-pic{ scale:-1 1; }
-  .pet-bird{ z-index:2000; transition:left .9s cubic-bezier(.4,0,.6,1), top .9s cubic-bezier(.3,-.6,.6,1); }
+  .pet-bird{ z-index:2000; }
   .pet-heart{ position:absolute; left:50%; top:20%; color:#ff6b7d; font:700 22px/1 sans-serif; text-shadow:0 1px 2px #2a1c12; animation:pet-rise .9s ease-out forwards; pointer-events:none; }
   .pet-ball{ position:absolute; z-index:1500; width:44px; height:44px; padding:0; border:0; background:none; pointer-events:auto; touch-action:none; cursor:grab;
     transform:translate(-50%,-100%) scale(var(--s,1)); transform-origin:50% 100%; }
-  .pet-ball::before{ content:""; position:absolute; left:9px; bottom:2px; width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 34% 30%, #ff9a86, #d8402f 55%, #8c1f16); box-shadow:0 3px 4px rgba(20,14,8,.5); }
+  .pet-ball::before, .pet-ball::after{ content:""; position:absolute; left:11px; bottom:2px; width:21px; height:21px; border-radius:50%; transform:translateY(var(--up,0px)); }
+  .pet-ball::before{ rotate:0deg; background:radial-gradient(circle at 30% 24%, rgba(255,226,196,.55), transparent 42%), radial-gradient(circle at 70% 82%, rgba(60,10,6,.75), transparent 62%), #b8402c; box-shadow:inset 0 0 2px rgba(40,8,4,.6); }
+  .pet-ball::after{ background:radial-gradient(circle at 50% -46%, transparent 64%, rgba(255,214,176,.42) 67% 71%, transparent 74%); transform:translateY(var(--up,0px)) rotate(var(--turn,0deg)); }
+  .pet-ball .ball-shadow{ position:absolute; left:8px; bottom:-1px; width:27px; height:9px; border-radius:50%; background:radial-gradient(ellipse closest-side, rgba(20,14,8,.65), transparent); transform:scale(var(--sh,1)); opacity:var(--sh,1); }
+  .pet-ball.held .ball-shadow{ opacity:0; }
   .pet:active, .pet-ball:active{ transform:translate(-50%,-100%) scale(var(--s,1)) !important; } /* the app-wide button press would replace this transform and jerk the pet down */
   .pet-ball[hidden]{ display:none; }
   .empty-pet{ display:block; width:96px; margin:0 auto 6px; background-repeat:no-repeat; background-size:800% 600%; filter:drop-shadow(0 4px 4px rgba(60,30,0,.25));
@@ -1723,7 +1755,7 @@
   @keyframes rb-tuck{ 50%{ transform:scale(1.08,.9); } }
   @keyframes rb-bobs{ 50%{ transform:translateY(-7px); } }
   @media (prefers-reduced-motion: reduce){ .rb-z i{ animation:none; } .rb-z i:first-child{ opacity:1; font-size:14px; } }
-  @media (prefers-reduced-motion: reduce){ .pet-bird{ transition:none; } .pet-pic, .pet-heart{ animation:none !important; } }
+  @media (prefers-reduced-motion: reduce){ .pet-pic, .pet-heart{ animation:none !important; } }
   /* ==== END PETS ==== */
   /* ==== THE WALL (removable feature; see AGENTS.md "The Wall") ==== */
   #view-wall, .wl-sheet, .wl-card{--wl-purple:#8A6FD1;--wl-gold:#E0A83A;--wl-gold-hi:#FBE7B0;--wl-rope:#C2562F;--wl-rope-hi:#F08A5D;}
@@ -2086,6 +2118,7 @@
       <!-- ==== END THE WALL ==== -->
 
       <div class="home-dock" id="homeDock">
+        <div class="dock-main">
         <button class="start-cta garage-cta" id="startSessionBtn">
           <img class="cta-icon" data-ui="start" alt="">
           <span class="cta-text">
@@ -2093,7 +2126,6 @@
             <span class="sub" id="startCtaSub">45s work / 90s rest</span>
           </span>
         </button>
-        <div class="dock-row">
           <button type="button" class="dock-btn" id="openCustomizeBtn">
             <img data-ui="customize" alt="">
             <span class="dock-label">Customize</span>
@@ -9392,7 +9424,7 @@
     if(!clip || motionPlaying) return;
     motionPlaying = true;
     var tok = motionToken;
-    mascotBreathStop();
+    var breath = mascotBreathStop(true);
     syncFace(); // motion frames draw their own eyes
     mascotAnim.queue = []; // the breathing player restarts from the rest pose afterwards
     var img = document.getElementById("characterStage");
@@ -9401,7 +9433,7 @@
     var shadow = document.getElementById("characterShadow");
     var scene = document.getElementById("characterScene");
     var moves = clip.travel[1] > 0;
-    var dir = moves ? (Math.random()<0.5 ? -1 : 1) : wanderFacing;
+    var dir = wanderFacing, from = wanderFacing; // he keeps going the way he faces and turns only at the end of his floor (it used to be a coin toss: he flipped over every other step)
     var dist = clip.travel[0] + Math.random()*(clip.travel[1]-clip.travel[0]);
     // Clamp off the actual rendered size, not a hardcoded px number — the scene is a
     // responsive (%-based) box now, so this has to hold on a small phone, a wide tablet,
@@ -9432,17 +9464,22 @@
       syncFace();
     }
     if(clip.play && !prefersReducedMotion){ // every display frame; the clock, not the frame count, sets the pose
-      var t0 = performance.now(), done = false;
+      var turn = dir!==from ? 200 : 0, t0 = performance.now() + turn, done = false;
       var end = function(){ if(done) return; done = true; clearTimeout(guard); if(tok===motionToken) finish(); };
-      var guard = setTimeout(end, clip.play.total + 250); // animation frames pause in a hidden tab: always end
+      var guard = setTimeout(end, turn + clip.play.total + 250); // animation frames pause in a hidden tab: always end
       (function draw(){
         if(done) return;
         var t = Math.max(0, performance.now()-t0);
         if(tok!==motionToken || t>=clip.play.total){ end(); return; }
+        if(turn && performance.now()<t0){ // turning round: he dips and comes about
+          var q = 1 - (t0-performance.now())/turn, c = Math.cos(Math.PI*q), side = (c<0 ? dir : from)*(0.72 + 0.28*Math.abs(c));
+          img.src = clip.play.at(0).src; wander.style.transform = "translate("+startX+"px,"+wanderOffsetY+"px) scaleX("+side.toFixed(3)+")"; body.style.transform = "scale(1,"+(1-0.05*Math.sin(Math.PI*q)).toFixed(4)+")";
+          requestAnimationFrame(draw); return;
+        }
         var p = clip.play.at(t);
         if(img.getAttribute("src")!==p.src) img.src = p.src;
         wander.style.transform = "translate("+(startX + (endX-startX)*p.prog)+"px,"+wanderOffsetY+"px) scaleX("+(dir<0?-1:1)+")";
-        body.style.transform = "translateY("+(p.lift*boxH).toFixed(2)+"px) skewX("+p.lean.toFixed(3)+"deg) scale("+p.sx.toFixed(4)+","+p.sy.toFixed(4)+")";
+        body.style.transform = "translateY("+(p.lift*boxH).toFixed(2)+"px) skewX("+p.lean.toFixed(3)+"deg) scale("+p.sx.toFixed(4)+","+(p.sy*(1 + breath*Math.max(0, 1 - t/200))).toFixed(4)+")";
         shadow.style.transform = "translateX(-50%) scale("+(p.spread*(1-0.3*p.up)).toFixed(4)+")";
         shadow.style.opacity = (1-0.36*p.up).toFixed(3);
         requestAnimationFrame(draw);
@@ -9491,7 +9528,7 @@
     dismountHome();
     setTimeout(function(){ playMotion(motionClipFor("jump")); }, 450);
   }
-  function autoHopOnce(){ if(!document.getElementById("view-home").hidden && !homePerch) playMotion(motionClipFor("auto")); } // never while perched
+  function autoHopOnce(){ if(!document.getElementById("view-home").hidden && !homePerch && !petsBusy()) playMotion(motionClipFor("auto")); } // never while perched
   function scheduleAutoHop(){
     if(prefersReducedMotion) return; // ambient/automatic motion only — taps still respond
     var delay = 12000 + Math.random()*8000; // an occasional step, every 12-20s
@@ -9749,7 +9786,7 @@
   function perchXform(x, y, facing, s){ return "translate("+x+"px,"+y+"px) "+(s>0 && s!==1 ? "scale("+(facing*s)+","+s+")" : "scaleX("+facing+")"); }
   function perchSetTransform(x, y, facing, s){
     var wander = document.getElementById("characterWander");
-    perchLipClear(); wander.classList.remove("dismounting");
+    perchLipClear(); wander.classList.remove("dismounting"); hangStill();
     wander.classList.add("in-motion");
     wander.style.transform = perchXform(x, y, facing, s);
     void wander.offsetWidth;
@@ -9812,6 +9849,7 @@
     }
     wander.classList.remove("in-motion");
     syncFace();
+    if(r.kind==="hang"){ var pf = PERCH_FRAME[r.frame], hand = pf && pf.hand; if(hand) hangSettle({ a:[hand[0]*1024, hand[1]*1536] }, r.frame==="reachR" ? -1 : 1); }
     if(r.kind!=="beside") perchShadeShow(t);
     perchLipShow(r.kind==="sit" ? t : null);
   }
@@ -9942,7 +9980,7 @@
     var fromPerch = homePerch && perchPose;
     var run = { id:id, envId:env.id, t:t0, r:perchLive(t0), began:false, timers:[], raf:0, phase:null, clock:null, Wx:0, Wy:0,
       fromWall:!!fromClimb, fromHang:!!(fromPerch && homePerch.kind==="hang"), x:fromPerch ? perchPose.dx : fromClimb ? fromClimb.x : wanderOffsetX, y:fromPerch ? perchPose.dy : fromClimb ? fromClimb.y : 0, face:fromPerch || fromClimb ? 1 : wanderFacing, s:fromPerch ? (perchPose.s || 1) : fromClimb ? fromClimb.s : 1 };
-    perchRun = run; mascotBreathStop();
+    perchRun = run; mascotBreathStop(); hangStill();
     function later(fn, ms){
       var h = setTimeout(function(){ perchTimerCount--; var i = run.timers.indexOf(h); if(i>-1) run.timers.splice(i, 1); if(perchRun===run) fn(); }, ms);
       perchTimerCount++; run.timers.push(h);
@@ -10196,15 +10234,24 @@
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
-    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.15, 0.91], w:17, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
-    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.33, 0.955], w:17, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
-    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.86, 0.92], w:14, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead","pounce","loaf"] },
-    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:10, taps:["happy","bob","preen","surprise","cheer"], tricks:["flip","flap"] },
-    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:10, taps:["happy","bob","wave","surprise","cheer"], tricks:["flip","flap","preen","snack"] },
-    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:13, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] }];
+    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.13, 0.93], w:14, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
+    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.32, 0.955], w:14, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
+    { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.87, 0.93], w:11.5, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead","pounce","loaf"] },
+    { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:7, taps:["happy","bob","preen","surprise","cheer"], tricks:["flip","flap"] },
+    { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:7, taps:["happy","bob","wave","surprise","cheer"], tricks:["flip","flap","preen","snack"] },
+    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:8.5, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] }];
   var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]}}; // sheet cell sizes (px), from export_sheets.py
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
-  var PET_SPOTS = [[0.16,0.40],[0.84,0.33],[0.30,0.22],[0.72,0.55]]; // bird resting places, fraction of the visible scene
+  // Ledges painted into each room (scene fractions, where the feet go). Decorations with a top edge to sit on come from PET_TOPS.
+  var PET_LEDGES = { garage:[[0.69,0.523],[0.81,0.518],[0.62,0.585]], homewall:[[0.84,0.208],[0.73,0.722],[0.84,0.722]], local:[[0.84,0.567],[0.56,0.262]],
+    club:[[0.87,0.487],[0.73,0.685],[0.80,0.685]], dream:[[0.66,0.352],[0.80,0.305],[0.72,0.645],[0.86,0.637]] };
+  var PET_TOPS = { hangboard:[[0.2,0.1],[0.8,0.1]], artprint:[[0.5,0.13]], clubmap:[[0.5,0.06]], campusrungs:[[0.5,0.05]] }; // [across, down] as fractions of the picture
+  ["jug","slottedhold","foothold","holdred","holdblue","holdyellowtri","holdgreentri","holdpurple","holdgray","holdvolume","holdsand","holdwood"].forEach(function(id){ PET_TOPS[id] = [[0.5,0.14]]; });
+  var PET_MATS = ["crashpad2"]; // floor pieces a pet may lie on
+  var PET_STRIDE = 36; // walking frames per sprite width travelled, so paws stay put on the floor
+  var petQuiet = 0; // petClock when the next pet may do something by itself: one at a time
+  var petPlanned = "";
+  function petPlan(b){ var env = selectedEnvironment().id; return [env, b.w, b.h, petList.map(function(p){ return p.id; }).join(), JSON.stringify(state.character.decorations), JSON.stringify((state.character.decorPositionsByEnv || {})[env] || 0)].join("|"); }
   function petAfter(ms, fn){ petLater.push(setTimeout(fn, ms)); }
   function petHidden(id){ return (state.settings.petsHidden || []).indexOf(id)>-1; }
   function petDraw(p, f){
@@ -10216,85 +10263,171 @@
     if(!IMG.pets[p.art+"_"+clip]) clip = then && IMG.pets[p.art+"_"+then] ? then : "idle";
     if(prefersReducedMotion && !loop && then){ clip = then; loop = true; }
     var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : size.sit;
-    p.clip = clip; p.loop = loop; p.then = then || null; p.fps = fps || 16; p.t0 = performance.now(); p.frame = -1;
+    p.clip = clip; p.loop = loop; p.then = then || null; p.fps = fps || 16; p.t0 = performance.now(); p.frame = -1; p.lap = 0; p.rev = false; p.next = null;
     p.pic.style.width = (g[0]/size.sit[0]*100)+"%"; p.pic.style.aspectRatio = g[0]+" / "+g[1];
-    p.pic.style.backgroundImage = 'url("'+IMG.pets[p.art+"_"+clip]+'")';
+    p.pic.style.backgroundImage = 'url("'+IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)]+'")';
     p.el.setAttribute("data-clip", clip); petDraw(p, 0);
   }
-  function petIdle(p){ p.mode = "idle"; p.el.classList.remove("walking"); petPlay(p, "idle", true); }
+  function petIdle(p){ p.mode = "idle"; p.el.classList.remove("walking","sleeping"); petPlay(p, "idle", true, null, 12); }
+  // A change of pose with weight: he dips, the picture changes at the bottom of the dip, and he comes back up.
+  function petPose(p, fn){
+    var turn = p.pose = (p.pose || 0) + 1;
+    if(prefersReducedMotion || !p.pic.animate) return fn();
+    p.pic.classList.remove("boing");
+    p.pic.animate([{ transform:"scale(1)" }, { transform:"scale(1.07,.87)", offset:0.36 }, { transform:"scale(.97,1.05)", offset:0.7 }, { transform:"scale(1)" }], { duration:300, easing:"ease-in-out" });
+    petAfter(105, function(){ if(p.pose===turn) fn(); });
+  }
+  // How far along a trip is after t of T seconds: picks up speed, holds it, slows down (a = the share spent on each).
+  function petEase(u, a){ var v = 1/(1-a); return u<a ? v*u*u/(2*a) : u<=1-a ? v*(u - a/2) : 1 - v*(1-u)*(1-u)/(2*a); }
+  function petMove(p, now){
+    var m = p.trip, u = Math.max(0, Math.min(1, (now - m.t0)/m.ms));
+    if(m.fly){
+      var e = u*u*u*(u*(6*u-15)+10), k = 1-e, x = k*k*m.x0 + 2*k*e*m.cx + e*e*m.x1, y = k*k*m.y0 + 2*k*e*m.cy + e*e*m.y1;
+      p.el.style.setProperty("--bank", (Math.sin(Math.PI*u)*m.lean).toFixed(2)+"deg"); petPlace(p, x, y);
+    } else {
+      var d = petEase(u, m.a); petPlace(p, m.x0 + (m.x1-m.x0)*d, m.y0 + (m.y1-m.y0)*d);
+      m.steps += Math.hypot(p.x - m.px, p.y - m.py)/m.stride; m.px = p.x; m.py = p.y; // the legs follow the ground, not the clock
+      petDraw(p, Math.floor(m.steps)%48);
+    }
+    if(u>=1){ p.trip = null; m.done(); }
+  }
   function petFrames(now){
     petRaf = requestAnimationFrame(petFrames);
     var games = document.getElementById("gamesOverlay");
     if(prefersReducedMotion || document.hidden || (games && !games.hidden)) return; // a game or a hidden page gets the whole frame budget
     petList.forEach(function(p){
-      var f = Math.floor((now - p.t0)*p.fps/1000);
-      if(p.loop) return petDraw(p, ((f%48)+48)%48);
+      if(p.trip){ petMove(p, now); if(!p.trip || !p.trip.fly) return; }
+      var t = (now - p.t0)/1000, f = Math.floor(t*p.fps);
+      if(p.clip==="asleep") return petDraw(p, 47 - Math.round(2.5 - 2.5*Math.cos(t*1.6))); // curlup's own last frames, slowly to and fro: no jump into another picture
+      if(p.rev) f = 47 - f;
+      if(p.loop){
+        if(p.next && Math.floor(f/48)>p.lap){ var go = p.next; p.next = null; return go(); } // something new starts where the idle loop ends
+        p.lap = Math.floor(f/48); return petDraw(p, ((f%48)+48)%48);
+      }
       petDraw(p, Math.max(0, Math.min(47, f)));
-      if(f>=48) petDone(p);
+      if(p.rev ? f<0 : f>=48) petDone(p);
     });
   }
   function petDone(p){ // a one-off clip has finished
     var then = p.then, after = p.after; p.after = null;
     if(after) return after();
-    if(then==="asleep"){ petPlay(p, "asleep", true); return; }
+    if(then==="asleep"){ petPlay(p, "asleep", true); petDraw(p, 47); p.el.classList.add("sleeping"); return; }
     petIdle(p);
   }
   function petBox(){ // the visible part of the scene, in scene px (it can be cropped left and right)
     var sc = document.getElementById("characterScene"), W = sc.clientWidth, vw = Math.min(W, sc.parentNode.clientWidth);
     return { sc:sc, x:(W-vw)/2, w:vw, h:sc.clientHeight };
   }
+  var PET_CLIMBER_FEET = 0.835; // the floor climber's feet line: a pet farther back than that passes behind him
   function petDepth(y, b){ return Math.max(0.6, Math.min(1, 0.6 + (y/b.h - 0.79)*3.2)); } // farther back looks smaller
   function petPlace(p, x, y){
-    p.x = x; p.y = y; p.el.style.left = x+"px"; p.el.style.top = y+"px";
-    if(p.kind!=="bird"){ p.el.style.zIndex = Math.round(y); p.el.style.setProperty("--s", petDepth(y, petBox())); }
+    p.x = x; p.y = y; p.el.style.left = x.toFixed(1)+"px"; p.el.style.top = y.toFixed(1)+"px";
+    if(p.kind!=="bird"){ p.el.style.zIndex = y < petBox().h*PET_CLIMBER_FEET ? 0 : Math.round(y); p.el.style.setProperty("--s", petDepth(y, petBox())); }
   }
   function petFace(p, x){ if(Math.abs(x - p.x)>1) p.el.classList.toggle("left", x<p.x); } // the pictures face right when unmirrored
-  function petHome(p, b){ // where it belongs when it is not on the climber
-    if(p.kind==="bird"){ var s = PET_SPOTS[p.spot]; return [b.x + b.w*s[0], b.h*s[1]]; }
-    return [b.x + b.w*p.at[0], b.h*p.at[1]];
+  // ---- where pets can be: a clear bit of floor, or a real edge for the ones that perch ----
+  var PET_CROWDED = 1.9; // a walk that would end this deep in the furniture isn't taken
+  function petRects(b){ // floor decorations on screen, scene px
+    var env = selectedEnvironment().id, W = b.sc.clientWidth;
+    return activeDecorations().filter(function(a){ return decorZone(a).in[0]==="floor" && PET_MATS.indexOf(a.id)<0; }).map(function(a){
+      var q = decorPosition(a, env), w = W*a.w/100, x = W*q.x/100, y = b.h*q.y/100; return { x0:x, x1:x+w, y0:y, y1:y + w*perchDecorRatio(a) };
+    });
   }
-  // A walk on the floor: the time follows the distance, so the legs and the ground stay in step.
+  function petFloorSpot(p, b, want, from){ // the clearest place near `want` (fractions of the visible scene); `from` = somewhere else than here, or null if it is too crowded
+    var W = b.sc.clientWidth, mid = b.x + b.w/2 + wanderOffsetX, w = W*p.w/100, best = null, taken = petRects(b);
+    taken.push({ x0:mid-W*0.12, x1:mid+W*0.12, y0:b.h*0.66, y1:b.h*0.85, k:2 }); // his legs
+    petList.forEach(function(q){
+      if(q===p || q.kind==="bird" || !q.goal) return; var qw = W*q.w/100;
+      taken.push({ x0:q.goal[0]-qw/2, x1:q.goal[0]+qw/2, y0:q.goal[1]-qw, y1:q.goal[1], k:2.5 });
+    });
+    for(var fx=0.09; fx<0.92; fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
+      var x = b.x + b.w*fx, y = b.h*fy, s = petDepth(y, b)*w, cost = Math.abs(fx-want[0])*0.9 + Math.abs(fy-want[1])*1.5;
+      taken.forEach(function(r){
+        var ox = Math.min(x+s/2, r.x1) - Math.max(x-s/2, r.x0), oy = Math.min(y, r.y1) - Math.max(y-s*1.1, r.y0);
+        if(ox>0 && oy>0) cost += (r.k || 1.4)*ox*oy/(s*Math.min(s*1.1, r.y1-r.y0));
+      });
+      if(from!=null && Math.abs(fx-from)<0.13) return;
+      if(!best || cost<best.cost) best = { cost:cost, at:[fx, fy] };
+    });
+    return from!=null && best && best.cost>PET_CROWDED ? null : best && best.at;
+  }
+  function petPerches(b){ // every edge a bird or the squirrel can sit on right now: { key, x, y }, scene px
+    var env = selectedEnvironment().id, W = b.sc.clientWidth, out = [], hero = b.sc.parentNode, top = 72 + W*0.1 - (b.sc.getBoundingClientRect().top - hero.getBoundingClientRect().top);
+    activeDecorations().forEach(function(a){
+      var q = decorPosition(a, env), w = W*a.w/100; (PET_TOPS[a.id] || []).forEach(function(t, i){ out.push({ key:a.id+i, x:W*q.x/100 + w*t[0], y:b.h*q.y/100 + w*perchDecorRatio(a)*t[1] }); });
+    });
+    (PET_LEDGES[env] || PET_LEDGES.garage).forEach(function(t, i){ out.push({ key:"room"+i, x:W*t[0], y:b.h*t[1] }); });
+    var half = W*0.05, headL = b.x + b.w/2 - W*0.18, headR = b.x + b.w/2 + W*0.18;
+    var wall = homeClimb && homeClimb.R.poly, on = homePerch && homePerch.id; // he is on the wall, or on this very piece: it is his
+    return out.filter(function(s){ return !(wall && climbInside(wall, [s.x, s.y])>-W*0.03) && !(on && s.key.replace(/\d$/, "")===on) && s.x>b.x+half && s.x<b.x+b.w-half && s.y>top && !(s.x>headL && s.x<headR && s.y>b.h*0.42); }); // clear of the top buttons, the screen's edges and his head
+  }
+  function petFreePerch(p, b, random){ // well away from the others; the same one every time unless `random`
+    var W = b.sc.clientWidth, others = petList.filter(function(q){ return q!==p && q.kind==="bird" && q.goal && !q.onClimber; });
+    var all = petPerches(b).map(function(s){ return { s:s, d:others.reduce(function(m, q){ return Math.min(m, Math.hypot(q.goal[0]-s.x, q.goal[1]-s.y)); }, W) }; });
+    var ok = all.filter(function(o){ return o.d>W*0.13 && o.s.key!==p.perch; }); if(!ok.length) ok = all;
+    if(!ok.length) return null;
+    if(random) return ok[Math.floor(Math.random()*ok.length)].s;
+    ok.sort(function(a, c){ return Math.min(c.d, W*0.4) - Math.min(a.d, W*0.4); }); return ok[0].s; // sort is stable: decorations before ledges
+  }
+  function petHome(p, b){ // where it belongs when it is not on the climber
+    if(p.kind==="bird"){
+      var spot = petPerches(b).filter(function(s){ return s.key===p.perch; })[0] || petFreePerch(p, b, false); // its edge is gone (moved or put away): take another
+      if(!spot) return p.goal = [b.x + b.w*0.85, b.h*0.3];
+      p.perch = spot.key; return p.goal = [spot.x, spot.y];
+    }
+    return p.goal = [b.x + b.w*p.at[0], b.h*p.at[1]];
+  }
+  // A walk on the floor: he gets up, picks up speed, slows down and sits; paws and ground stay in step (petMove).
   function petGo(p, x, y, speed, clip, then){
-    var ms = prefersReducedMotion ? 0 : Math.max(300, Math.hypot(x - p.x, y - p.y)/speed*1000);
-    p.mode = "walk"; petFace(p, x); p.el.classList.add("walking");
-    p.el.style.transition = ms ? "left "+ms+"ms linear, top "+ms+"ms linear, transform "+ms+"ms linear" : "none";
-    petPlay(p, clip, true, null, speed>60 ? 28 : 16); void p.el.offsetWidth; petPlace(p, x, y);
-    var trip = p.trip = (p.trip || 0) + 1;
-    petAfter(ms, function(){ if(p.trip!==trip) return; p.el.style.transition = ""; p.el.classList.remove("walking"); (then || petIdle)(p); });
+    p.mode = "walk"; p.next = null; p.goal = [x, y];
+    if(prefersReducedMotion){ petFace(p, x); petPlace(p, x, y); petPlay(p, clip, true); petAfter(0, function(){ (then || petIdle)(p); }); return; }
+    var start = function(){
+      var b = petBox(), dist = Math.hypot(x - p.x, y - p.y), ms = Math.max(450, dist/speed*1000 + 350);
+      petFace(p, x); p.el.classList.remove("sleeping"); p.el.classList.add("walking"); petPlay(p, clip, true);
+      p.trip = { t0:performance.now(), ms:ms, a:Math.min(0.4, 420/ms), x0:p.x, y0:p.y, x1:x, y1:y, px:p.x, py:p.y, steps:0, stride:p.el.offsetWidth*petDepth(y, b)/PET_STRIDE,
+        done:function(){ p.el.classList.remove("walking"); if(then) return then(p); petPose(p, function(){ petIdle(p); }); } };
+    };
+    if(p.clip==="carry" || p.clip==="pickup" || clip==="carry") start(); else petPose(p, start); // already on his feet
   }
   function petWalk(p){
-    var b = petBox(), at = 0.08 + Math.random()*0.84; if(Math.abs(at - p.at[0])<0.15) return;
-    p.at = [at, p.at[1]]; var h = petHome(p, b); petGo(p, h[0], h[1], 42, "walk");
+    var b = petBox(), to = petFloorSpot(p, b, [0.08 + Math.random()*0.84, 0.9 + Math.random()*0.05], p.at[0]); if(!to) return false;
+    p.at = to; var h = petHome(p, b); petGo(p, h[0], h[1], 46, "walk"); return true;
   }
   function petClimberBusy(){ return !!(homeClimb || homePerch || perchRun || motionPlaying); } // jumping, stepping, hanging or on the wall
   function petHead(){ // the top of the climber's head on the floor, scene px
     var img = document.getElementById("characterStage").getBoundingClientRect(), sc = document.getElementById("characterScene").getBoundingClientRect();
     return [img.left - sc.left + img.width*0.5, img.top - sc.top + img.height*0.27];
   }
-  function petFly(p, x, y){
-    p.mode = "fly"; petFace(p, x); petPlace(p, x, y);
-    var trip = p.trip = (p.trip || 0) + 1;
-    if(prefersReducedMotion) return petIdle(p);
-    p.el.classList.add("flying"); petPlay(p, "fly", true, null, 30);
-    petAfter(950, function(){ if(p.trip!==trip) return; p.el.classList.remove("flying"); petIdle(p); });
+  function petFly(p, x, y){ // takes off, arcs over and flares in to land
+    p.mode = "fly"; p.next = null;
+    if(prefersReducedMotion){ petFace(p, x); petPlace(p, x, y); return petIdle(p); }
+    petPose(p, function(){
+      var W = petBox().sc.clientWidth, dist = Math.hypot(x - p.x, y - p.y), up = Math.min(W*0.2, W*0.05 + dist*0.28);
+      petFace(p, x); p.el.classList.remove("sleeping"); p.el.classList.add("flying"); petPlay(p, "fly", true, null, 30);
+      p.trip = { fly:true, t0:performance.now(), ms:Math.min(1900, 650 + dist/W*1500), x0:p.x, y0:p.y, x1:x, y1:y, cx:(p.x+x)/2, cy:Math.min(p.y, y) - up, lean:Math.max(-14, Math.min(14, (x - p.x)/W*34)),
+        done:function(){ p.el.classList.remove("flying"); p.el.style.setProperty("--bank", "0deg"); petPose(p, function(){ petIdle(p); }); } };
+    });
   }
   function petLeaveClimber(p){ // off to a free resting place
-    var taken = petList.map(function(q){ return q!==p && q.kind==="bird" ? q.spot : -1; });
-    var free = PET_SPOTS.map(function(_, i){ return i; }).filter(function(i){ return i!==p.spot && taken.indexOf(i)<0; });
-    p.spot = free[Math.floor(Math.random()*free.length)]; p.onClimber = false; p.rest = petClock + 25;
-    var h = petHome(p, petBox()); petFly(p, h[0], h[1]);
+    var spot = petFreePerch(p, petBox(), true); p.onClimber = false; p.rest = petClock + 25; if(!spot) return;
+    p.perch = spot.key; p.goal = [spot.x, spot.y]; petFly(p, spot.x, spot.y);
   }
   function petLand(p){ // only one bird at a time, and only on a climber standing on the floor
     if(p.kind!=="bird" || petClimberBusy() || petList.some(function(q){ return q.onClimber; })) return false;
     p.onClimber = true; p.rest = petClock + 45; var h = petHead(); petFly(p, h[0], h[1]); return true;
   }
-  function petReact(p, list){
+  function petReact(p, list, calm){
     p.turn = (p.turn || 0) + 1; var clip = list[p.turn % list.length];
     p.mode = "react"; p.after = null; petPlay(p, clip, false, "idle");
+    if(calm) return;
     p.pic.classList.remove("boing"); void p.pic.offsetWidth; p.pic.classList.add("boing"); // answers the finger at once
   }
-  function petSleep(p){ p.mode = "sleep"; p.after = null; p.nap = petClock + 150; petPlay(p, "curlup", false, "asleep"); }
-  function petWake(p){ p.mode = "react"; p.after = null; petPlay(p, "surprise", false, "idle"); }
+  function petSleep(p){ p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; petPlay(p, "curlup", false, "asleep"); }
+  function petWake(p){
+    p.mode = "react"; p.after = null; p.el.classList.remove("sleeping");
+    if(p.clip!=="asleep" || prefersReducedMotion) return petPlay(p, "surprise", false, "idle");
+    petPlay(p, "curlup", false, "idle", 26); p.rev = true; petDraw(p, 47); // lying down, played backwards: he gets up again
+  }
   function petHeart(p){
     var h = document.createElement("span"); h.className = "pet-heart"; h.textContent = "\u2665"; p.el.appendChild(h);
     petAfter(900, function(){ h.remove(); });
@@ -10302,7 +10435,9 @@
   // One finger on a pet: tap, double tap, long press (sleep) or stroke (petting).
   function petTouch(p, what){
     if(p.mode==="fetch" || p.mode==="walk" && what!=="tap") return;
-    if(p.mode==="walk"){ p.trip++; p.el.style.transition = "none"; var r = p.el.getBoundingClientRect(), sc = document.getElementById("characterScene").getBoundingClientRect(); petPlace(p, r.left - sc.left + r.width/2, r.bottom - sc.top); p.el.classList.remove("walking"); void p.el.offsetWidth; p.el.style.transition = ""; }
+    if(p.mode==="walk"){ p.trip = null; p.pose = (p.pose || 0) + 1; p.el.classList.remove("walking"); var at = petBox(); p.at = [(p.x - at.x)/at.w, p.y/at.h]; p.goal = [p.x, p.y]; } // he stops where he is
+    if(p.mode==="fly") return; // let him land first
+    p.next = null; p.pose = (p.pose || 0) + 1;
     sfx("decor"); p.rest = petClock + 30;
     if(p.mode==="sleep") return petWake(p);
     if(what==="hold") return petSleep(p);
@@ -10328,9 +10463,21 @@
     el.addEventListener("click", function(e){ e.stopPropagation(); if(e.detail===0) petTouch(p, "tap"); }); // keyboard
   }
   // ---- the ball: hold it, flick it to the back of the gym, a dog or the cat brings it back ----
-  function petBallHome(){ var b = petBox(); return [b.x + b.w*0.55, b.h*0.975]; }
-  function petBallAt(x, y, s){ petBall.style.left = x+"px"; petBall.style.top = y+"px"; petBall.style.setProperty("--s", s); }
-  function petBallReset(){ if(!petBall) return; petBall.hidden = false; petBall.busy = false; var h = petBallHome(); petBallAt(h[0], h[1], 1); }
+  function petBallHome(){ // a clear bit of floor, away from the pets
+    var b = petBox(), at = petFloorSpot({ id:"ball", w:5 }, b, [0.62, 0.955]); return [b.x + b.w*at[0], b.h*at[1]];
+  }
+  function petBallAt(x, y, s, up){ // up = height off the floor in px; the shadow stays on the floor
+    var was = parseFloat(petBall.style.left); if(!isNaN(was)) petBall.turn = (petBall.turn || 0) + (x - was)*4.4; // it rolls as far as it travels
+    petBall.style.left = x+"px"; petBall.style.top = y+"px"; petBall.style.setProperty("--s", s); petBall.style.setProperty("--up", (-(up || 0))+"px"); petBall.style.setProperty("--turn", (petBall.turn || 0).toFixed(1)+"deg");
+    petBall.style.setProperty("--sh", Math.max(0.35, 1 - (up || 0)/160).toFixed(2)); petBall.style.zIndex = y < petBox().h*PET_CLIMBER_FEET ? 0 : Math.round(y);
+  }
+  function petBallReset(){ if(!petBall) return; petBall.hidden = false; petBall.busy = false; petBall.classList.remove("held"); var h = petBallHome(); petBallAt(h[0], h[1], 1); }
+  function petBallRoll(x, y){ // put down at (x, y), it rolls back to its place
+    var h = petBallHome(), t0 = performance.now(), ball = petBall; if(!ball) return;
+    if(prefersReducedMotion) return petBallReset();
+    ball.hidden = false; petBallAt(x, y, 1);
+    (function roll(now){ if(ball!==petBall) return; var u = Math.max(0, Math.min(1, (now - t0)/750)), e = 1-(1-u)*(1-u); petBallAt(x + (h[0]-x)*e, y + (h[1]-y)*e, 1); if(u<1) requestAnimationFrame(roll); else petBallReset(); })(t0);
+  }
   function petFetcher(x){
     var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch"; });
     free.sort(function(a, c){ return (a.fetched||0) - (c.fetched||0) || Math.abs(a.x-x) - Math.abs(c.x-x); });
@@ -10343,7 +10490,7 @@
     petGo(p, x - dir*near, y + 2, 120, "walk", function(){
       p.mode = "fetch"; petBall.hidden = true; petPlay(p, "pickup", false, "idle", 24);
       p.after = function(){
-        petGo(p, home[0], home[1], 100, "carry", function(){ petBallReset(); p.rest = petClock + 30; petHeart(p); p.mode = "react"; petPlay(p, "happy", false, "idle"); });
+        petGo(p, home[0], home[1], 100, "carry", function(){ petBallRoll(p.x + (p.el.classList.contains("left") ? -1 : 1)*p.el.offsetWidth*0.25, p.y); p.rest = petClock + 30; petHeart(p); p.mode = "react"; petPose(p, function(){ petPlay(p, "happy", false, "idle"); }); });
         p.mode = "fetch";
       };
       if(prefersReducedMotion){ var back = p.after; p.after = null; back(); }
@@ -10354,13 +10501,15 @@
     if(!petBall || petBall.busy) return false;
     var b = petBox(), x0 = parseFloat(petBall.style.left), y0 = parseFloat(petBall.style.top);
     var power = Math.min(1, Math.hypot(vx, vy)/1.8), x = Math.max(b.x + b.w*0.1, Math.min(b.x + b.w*0.9, x0 + vx*220)), y = b.h*(0.90 - 0.09*power);
-    petBall.busy = true;
-    if(prefersReducedMotion){ petBallAt(x, y, petDepth(y, b)*0.8); petFetch(x, y); return true; }
-    var t0 = performance.now(), dur = 550 + 300*power, arc = b.h*(0.12 + 0.18*power), ball = petBall;
+    petBall.busy = true; petBall.classList.remove("held");
+    if(prefersReducedMotion){ petBallAt(x, y, petDepth(y, b)); petFetch(x, y); return true; }
+    // One long arc, then two shorter, lower bounces (each takes the time its height needs), slowing along the floor.
+    var t0 = performance.now(), arc = b.h*(0.12 + 0.18*power), hop = [1, 0.5, 0.26], first = 520 + 260*power, dur = first*1.76, ball = petBall;
     (function step(now){
       if(ball!==petBall) return;
-      var u = Math.min(1, (now - t0)/dur);
-      petBallAt(x0 + (x-x0)*u, y0 + (y-y0)*u - arc*4*u*(1-u), 1 - (1 - petDepth(y, b)*0.8)*u);
+      var t = Math.max(0, now - t0), u = Math.min(1, t/dur), i = 0, left = t; while(i<2 && left>first*hop[i]){ left -= first*hop[i]; i++; }
+      var v = Math.min(1, left/(first*hop[i])), e = 1-Math.pow(1-u, 1.7);
+      petBallAt(x0 + (x-x0)*e, y0 + (y-y0)*e, 1 - (1 - petDepth(y, b))*e, arc*hop[i]*hop[i]*4*v*(1-v));
       if(u<1) requestAnimationFrame(step); else petFetch(x, y);
     })(t0);
     return true;
@@ -10370,7 +10519,7 @@
     el.addEventListener("pointerdown", function(e){
       e.stopPropagation(); e.preventDefault(); if(el.busy) return;
       try{ el.setPointerCapture(e.pointerId); }catch(err){}
-      drag = { dx:parseFloat(el.style.left) - e.clientX, dy:parseFloat(el.style.top) - e.clientY, trail:[[e.clientX, e.clientY, e.timeStamp]] };
+      el.classList.add("held"); drag = { dx:parseFloat(el.style.left) - e.clientX, dy:parseFloat(el.style.top) - e.clientY, trail:[[e.clientX, e.clientY, e.timeStamp]] };
     });
     el.addEventListener("pointermove", function(e){
       if(!drag) return; drag.trail.push([e.clientX, e.clientY, e.timeStamp]); if(drag.trail.length>5) drag.trail.shift();
@@ -10396,16 +10545,25 @@
         if(p.onClimber && petClock>p.rest) petLeaveClimber(p);
         return;
       }
-      if(prefersReducedMotion) return;
-      if(p.mode==="sleep"){ if(petClock>=p.nap) petWake(p); return; }
-      if(p.mode!=="idle" || petClock<p.rest || Math.random()>0.025) return;
-      var roll = Math.random(); p.rest = petClock + 30;
-      if(p.kind==="bird"){ if(roll<0.25) petLand(p); else if(roll<0.55) petLeaveClimber(p); else if(roll<0.9) petReact(p, p.taps.concat(p.tricks)); else petSleep(p); return; }
-      if(roll<0.4) petWalk(p); else if(roll<0.85) petReact(p, p.taps.concat(p.tricks)); else petSleep(p);
+      if(p.kind==="bird" && (homeClimb || homePerch) && (p.mode==="idle" || p.mode==="sleep") && !petPerches(b).some(function(s){ return s.key===p.perch; })) return petLeaveClimber(p); // makes room for him
+      if(!prefersReducedMotion && p.mode==="sleep" && petClock>=p.nap) petWake(p);
     });
+    if(!prefersReducedMotion) petAmbient();
+  }
+  // By themselves only one of them does something at a time, with a pause after it, and not while the climber is moving:
+  // the room stays calm and there is always just one thing to watch.
+  function petsBusy(){ return petList.some(function(p){ return p.mode!=="idle" && p.mode!=="sleep" || p.next; }); }
+  function petAmbient(){
+    if(petsBusy() || petClimberBusy() || cm){ petQuiet = Math.max(petQuiet, petClock + 20 + Math.floor(Math.random()*20)); return; } // 4 to 8 s after the last thing that moved
+    if(petClock<petQuiet) return;
+    var free = petList.filter(function(p){ return p.mode==="idle" && !p.onClimber && petClock>=p.rest; }); if(!free.length) return;
+    var p = free[Math.floor(Math.random()*free.length)], roll = Math.random(); p.rest = petClock + 60;
+    if(p.kind==="bird"){ if(roll<0.2 && petLand(p)) return; if(roll<0.45) return petLeaveClimber(p); }
+    else if(roll<0.35 && petWalk(p)) return;
+    p.next = roll<0.88 ? function(){ petReact(p, p.taps.concat(p.tricks), true); } : function(){ petSleep(p); };
   }
   function petsStop(){
-    clearInterval(petTimer); petTimer = 0; cancelAnimationFrame(petRaf); petRaf = 0; petLater.forEach(clearTimeout); petLater = []; petList = []; petBall = null;
+    clearInterval(petTimer); petTimer = 0; cancelAnimationFrame(petRaf); petRaf = 0; petQuiet = petClock + 20; petLater.forEach(clearTimeout); petLater = []; petList = []; petBall = null; petPlanned = "";
     ["petsLayer"].forEach(function(id){ var l = document.getElementById(id); if(l) l.remove(); });
   }
   // Called whenever the Home scene is drawn (and when the switch changes): creates the pets once, then re-seats them.
@@ -10415,16 +10573,17 @@
     var layer = document.getElementById("petsLayer");
     if(!layer){
       layer = document.createElement("div"); layer.id = "petsLayer"; layer.className = "pets-layer"; b.sc.appendChild(layer);
+      petList = [];
       petList = PET_DEFS.filter(function(d){ return !petHidden(d.id); }).map(function(d){
         var p = Object.assign({}, d, { at:d.at && d.at.slice(), x:0, rest:petClock + 15, onClimber:false });
         var el = document.createElement("button"); el.type = "button"; el.className = "pet pet-"+p.kind; el.setAttribute("data-pet", p.id); el.setAttribute("aria-label", p.name);
         var size = PET_ANIM[p.art]; el.style.width = (p.w*size.sit[0]/size.body)+"%";
-        p.el = el; p.pic = document.createElement("span"); p.pic.className = "pet-pic"; el.appendChild(p.pic); layer.appendChild(el);
+        p.el = el; p.pic = document.createElement("span"); p.pic.className = "pet-pic"; if(p.kind!=="bird"){ var sh = document.createElement("span"); sh.className = "pet-shadow"; el.appendChild(sh); } el.appendChild(p.pic); layer.appendChild(el);
         petListen(p); petIdle(p); if(p.kind==="cat") el.classList.add("left");
         return p;
       });
       if(petList.some(function(p){ return p.kind!=="bird"; })){
-        petBall = document.createElement("button"); petBall.type = "button"; petBall.id = "petBall"; petBall.className = "pet-ball"; petBall.setAttribute("aria-label", "Ball: flick it up to play fetch"); layer.appendChild(petBall); petBallListen(petBall);
+        petBall = document.createElement("button"); petBall.type = "button"; petBall.id = "petBall"; petBall.className = "pet-ball"; petBall.setAttribute("aria-label", "Ball: flick it up to play fetch"); petBall.innerHTML = '<span class="ball-shadow"></span>'; layer.appendChild(petBall); petBallListen(petBall);
       }
     }
     if(!petTimer){ // fetch the sheets ahead (idle clips first), so a first tap doesn't flash empty; after the first screen, one at a time, never on Data Saver / 2G
@@ -10432,7 +10591,10 @@
       want = want.concat(rest);
       if(!lowData()) whenIdle(function(){ (function next(){ if(!want.length) return; if(document.hidden){ setTimeout(next, 3000); return; } var i = new Image(); i.onload = i.onerror = function(){ setTimeout(next, 150); }; i.src = want.shift(); })(); }, 3000);
     }
-    petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
+    layer.setAttribute("data-room", selectedEnvironment().id);
+    var plan = petPlan(b); // only when the room, its decorations or the screen changed: a spot he walked to is kept otherwise
+    if(plan!==petPlanned){ petPlanned = plan; petList.forEach(function(p){ p.goal = null; }); petList.forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
+    petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch" && p.mode!=="fly"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
     if(petBall && !petBall.busy) petBallReset();
     if(!petTimer) petTimer = setInterval(petTick, 200);
     if(!petRaf) petRaf = requestAnimationFrame(petFrames);
@@ -10556,7 +10718,7 @@
 
   if(window.__cruxTest) window.__cruxPets = { // dev/tests.html only
     list:function(){ return petList; }, tick:petTick, touch:function(id, what){ petList.forEach(function(p){ if(p.id===id) petTouch(p, what || "tap"); }); },
-    land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync };
+    land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync, walk:function(id){ return petList.some(function(p){ return p.id===id && petWalk(p); }); }, busy:petsBusy, perches:function(){ return petPerches(petBox()); } };
   /* ==== END PETS ==== */
 
   /* ==== CLIMBER MOVES (stretch, head-shake, slump, chalk blow on Home; the crash-pad rest buddy) ====
@@ -10648,8 +10810,8 @@
      IN MEMORY ONLY: nothing here is saved. Remove: delete this block, the `climbBoard` row of ENVIRONMENTS, the
      `.climb-holds` CSS, the `cl_mid_*` rows of IMG.wall, the hooks marked `// HOME CLIMB hook`, and the "Home climb:" tests. */
   var CLIMB_REL = 0.075;    // wall scale: px per 1024-frame unit on a 375 px wide scene (0.11 in the lab; smaller reads more solid)
-  var CLIMB_MOUNT_MS = 1100, CLIMB_FALL_MIN_MS = 1000; // the size eases over these (Home perch polish 2: longer and smoother than 540 / 430)
-  var CLIMB_RISE = 48, CLIMB_STEP_GAP = 250, CLIMB_TWEEN_MS = 120, CLIMB_REST_MS = 3000, CLIMB_PREVIEW_MIN = 0.08;
+  var CLIMB_MOUNT_MS = 1000, CLIMB_FALL_MIN_MS = 1000; // the size eases over these (Home perch polish 2: longer and smoother than 540 / 430)
+  var CLIMB_RISE = 48, CLIMB_STEP_GAP = 70, CLIMB_TWEEN_MS = 440, CLIMB_REST_MS = 3000, CLIMB_PREVIEW_MIN = 0.08;
   var CLIMB_LEAN = 12, CLIMB_FOLLOW = 12, CLIMB_SEED = 7, CLIMB_MIDW = 0.7, CLIMB_MAX_HOLDS = 8, CLIMB_MIN_HOLDS = 3;
   // Measured once on the runtime frames, in 1024x1536 frame units: hi / lo = gripping fists (hi is the one that holds on),
   // fa / fb = soles, head / torso = alignment points, bb = opaque box (cx, cy, y1 = bottom).
@@ -10657,8 +10819,8 @@
     RL:{ hi:[186.8,185.7], lo:[700,571.6], fa:[774.4,1008], fb:[487.9,1344], head:[520,339.2], torso:[441.6,712], bb:{cx:499.2,cy:734.4,y1:1344} },
     RR:{ hi:[872.1,334.8], lo:[338,630.4], fa:[306.6,953.6], fb:[622.2,1344], head:[529.6,400], torso:[569.6,792], bb:{cx:561.6,cy:768.8,y1:1344} },
     CH:{ hi:[878.3,402.6], fa:[463.1,1344], fb:[753.2,1142.4], head:[497.6,499.2], torso:[515.2,843.2], bb:{cx:589.6,cy:805.6,y1:1344} },
-    M2:{ hi:[215,128.4], fa:[494,1404.8], fb:[778.3,1024], head:[529.6,374.4], torso:[470.4,737.6], bb:{cx:522.4,cy:742.4,y1:1404.8} },  // mid, right-hand move (held fist is the left one)
-    M3:{ hi:[913.6,277.7], fa:[581,1353.6], fb:[266.4,1014.4], head:[513.6,361.6], torso:[515.2,772.8], bb:{cx:548,cy:756,y1:1353.6} }, // mid, left-hand move
+    M2:{ hi:[215,128.4], lo:[832,419], fa:[494,1404.8], fb:[778.3,1024], head:[529.6,374.4], torso:[470.4,737.6], bb:{cx:522.4,cy:742.4,y1:1404.8} },  // mid, right-hand move (held fist is the left one)
+    M3:{ hi:[913.6,277.7], lo:[189,362], fa:[581,1353.6], fb:[266.4,1014.4], head:[513.6,361.6], torso:[515.2,772.8], bb:{cx:548,cy:756,y1:1353.6} }, // mid, left-hand move
     J1:{ bb:{cx:510.4,cy:878.4,y1:1344} }, J2:{ bb:{cx:544.8,cy:814.4,y1:1344} }, J3:{ bb:{cx:504.8,cy:852,y1:1320} },
     L1:{ bb:{cx:527.2,cy:887.2,y1:1344} }, L2:{ bb:{cx:512,cy:872,y1:1344} }, ID:{ bb:{cx:512,cy:864,y1:1344} }
   };
@@ -10732,31 +10894,44 @@
     return [sp.P[0]+v[0], sp.P[1]+v[1]];
   }
   function climbStanceSpec(c, i){ var r = c.R.st[i]; return { key:r.key, a:r.a.hi, P:c.R.hold[i], th:r.th, s:c.s, mir:false }; }
-  function climbSwingAngle(c, i, dir){ // rotation about the pinned fist that puts the new torso where the old one was (degrees)
-    var R = c.R, j = i+dir, r = R.st[j], o = climbStanceSpec(c, i), pin = dir>0 ? R.hold[i] : R.hold[j];
-    var nsp = { key:r.key, a:dir>0 ? r.a.lo : r.a.hi, P:pin, th:r.th, s:c.s, mir:false };
-    var vo = climbScr(o, R.st[i].a.torso), vn = climbScr(nsp, r.a.torso);
-    var d = (Math.atan2(vo[1]-pin[1], vo[0]-pin[0]) - Math.atan2(vn[1]-pin[1], vn[0]-pin[0]))*180/Math.PI;
-    while(d>180) d -= 360; while(d<-180) d += 360; return d;
-  }
   function climbMidKey(c, i, dir){ return (dir>0 ? c.R.st[i].key : c.R.st[i+dir].key)==="RL" ? "M2" : "M3"; }
-  function climbMidSpec(c, i, dir, p){ // in-between frame pinned about its gripping fist on the hold that stays held; the head/torso direction eases old stance -> new stance
-    var R = c.R, j = i+dir, ri = R.st[i], rj = R.st[j], mkey = climbMidKey(c, i, dir), pin = dir>0 ? R.hold[i] : R.hold[j], m = CLIMB_A[mkey];
-    var nsp = { key:rj.key, a:dir>0 ? rj.a.lo : rj.a.hi, P:pin, th:rj.th, s:c.s, mir:false };
-    function bl(a){ return [a.head[0]*CLIMB_MIDW + a.torso[0]*(1-CLIMB_MIDW), a.head[1]*CLIMB_MIDW + a.torso[1]*(1-CLIMB_MIDW)]; }
-    var vo = climbScr(climbStanceSpec(c, i), bl(ri.a)), vn = climbScr(nsp, bl(rj.a));
-    var ao = Math.atan2(vo[1]-pin[1], vo[0]-pin[0]), an = Math.atan2(vn[1]-pin[1], vn[0]-pin[0]);
-    var u = climbClamp((p-CLIMB_PREVIEW_MIN)/(1-CLIMB_PREVIEW_MIN), 0, 1); u = u*u*(3-2*u);
-    var sp = { key:mkey, a:m.hi, P:pin, th:0, s:c.s, mir:false }, hv = climbScr(sp, bl(m)), a0 = Math.atan2(hv[1]-pin[1], hv[0]-pin[0]);
-    sp.th = (climbAngLerp(ao, an, u) - a0)*180/Math.PI;
-    return sp;
+  // One move, seen from below: he hangs off the fist that stays (the pin), lets the other hand go, pulls up past the pin and lands the free hand on the next hold.
+  // The drawings of a move in order, each with the frame point that sits on the pin. Both in-between drawings are used in every move (one is the letting go, the other the reach); without them it is stance to stance.
+  function climbMoveDrawings(c, i){ // stance i up to stance i+1
+    var a = c.R.st[i], b = c.R.st[i+1], out = [{ key:a.key, pin:a.a.hi, A:a.a, th:a.th, at:0 }], right = a.key==="RL"; // right = the right hand makes this move
+    if(c.mid){
+      out.push(right ? { key:"M2", pin:CLIMB_A.M2.hi, A:CLIMB_A.M2, at:0.33 } : { key:"M3", pin:CLIMB_A.M3.hi, A:CLIMB_A.M3, at:0.33 });
+      out.push(right ? { key:"M3", pin:CLIMB_A.M3.lo, A:CLIMB_A.M3, at:0.7 } : { key:"M2", pin:CLIMB_A.M2.lo, A:CLIMB_A.M2, at:0.7 });
+      out[1].th = a.th + (b.th-a.th)*0.33; out[2].th = a.th + (b.th-a.th)*0.7;
+    }
+    out.push({ key:b.key, pin:b.a.lo, A:b.a, th:b.th, at:1 });
+    out.forEach(function(o){ // where his body is, as an angle about the pin, when this drawing stands at its own turn
+      var m = [o.A.head[0]*CLIMB_MIDW + o.A.torso[0]*(1-CLIMB_MIDW) - o.pin[0], o.A.head[1]*CLIMB_MIDW + o.A.torso[1]*(1-CLIMB_MIDW) - o.pin[1]];
+      o.ang = climbAngDeg(m) + o.th; o.r = Math.hypot(m[0], m[1])*c.s;
+    });
+    for(var k=1; k<out.length; k++) out[k].ang = out[k-1].ang + climbNormDeg(out[k].ang - out[k-1].ang);
+    return out;
   }
-  function climbPinAnchor(c, i, dir){ return c.mid ? CLIMB_A[climbMidKey(c, i, dir)].hi : c.R.st[i+dir].a[dir>0 ? "lo" : "hi"]; } // the frame point that must sit on the held hold
-  function climbPreviewSpec(c, i, dir, p){ // body moving from stance i toward stance i+dir, pinned about the fist that stays on a hold
-    if(c.mid) return climbMidSpec(c, i, dir, p);
-    var j = i+dir, r = c.R.st[j], ex = prefersReducedMotion ? 0 : climbSwingAngle(c, i, dir)*(1 - climbClamp((p-CLIMB_PREVIEW_MIN)/(1-CLIMB_PREVIEW_MIN), 0, 1));
-    return { key:r.key, a:dir>0 ? r.a.lo : r.a.hi, P:dir>0 ? c.R.hold[i] : c.R.hold[j], th:r.th+ex, s:c.s, mir:false };
+  // Body between stance i and stance i+dir at p (0..1). The body follows ONE smooth curve about the pin through all the drawings, and each drawing is shown only near its own place on it,
+  // so it is never turned far (it used to be one drawing spun by up to 70 degrees). Going down is the same move backwards.
+  function climbPreviewSpec(c, i, dir, p){
+    if(dir<0) return climbPreviewSpec(c, i-1, 1, 1-p);
+    var K = climbMoveDrawings(c, i), n = K.length, k = 0, d;
+    p = climbClamp(p, 0, 1); while(k<n-2 && p>K[k+1].at) k++;
+    var a = K[k], b = K[k+1], h = b.at-a.at, u = (p-a.at)/h;
+    var u2 = u*u, u3 = u2*u;
+    function along(f){ // cubic through the drawings, at rest at both ends
+      var sl = function(q){ return q<=0 || q>=n-1 ? 0 : (K[q+1][f]-K[q-1][f])/(K[q+1].at-K[q-1].at); };
+      return (2*u3-3*u2+1)*a[f] + (u3-2*u2+u)*h*sl(k) + (3*u2-2*u3)*b[f] + (u3-u2)*h*sl(k+1);
+    }
+    var ang = along("ang"), r = along("r"), P = c.R.hold[i];
+    d = u<0.5 ? a : b;
+    if(prefersReducedMotion){ d = p<0.5 ? K[0] : K[n-1]; return { key:d.key, a:d.pin, P:P, th:d.th, s:c.s, mir:false }; }
+    // The arms are drawn at different lengths, so his body would hop a few px where the drawing changes. The hand gives that way instead (a few px, in the fastest part of the move) and is exactly on the hold at both ends.
+    var g = r - d.r, q = ang*Math.PI/180;
+    return { key:d.key, a:d.pin, P:[P[0] + Math.cos(q)*g, P[1] + Math.sin(q)*g], th:d.th + ang - d.ang, s:c.s, mir:false };
   }
+  function climbPinAnchor(c){ return c.cur.a; } // the frame point that must sit on the held hold
   function climbFloorSpec(c, key, x, s){ var bb = CLIMB_A[key].bb; return { key:key, a:[bb.cx, bb.y1], P:[x, c.g.floorY], th:0, s:s==null ? c.g.k : s, mir:false, floor:true }; }
 
   /* ---- the route: holds and footholds for the current scene size ---- */
@@ -10914,12 +11089,12 @@
   function climbShowStance(c, i){
     climbDisarmRest(c); c.mode = "wall"; c.idx = i; c.desired = i; c.goal = null; c.f = 0; c.busy = false; c.loadT0 = 0;
     document.getElementById("characterShadow").style.opacity = "0";
-    climbDraw(climbStanceSpec(c, i)); climbArmRest(c);
+    climbDraw(climbStanceSpec(c, i)); climbArmRest(c); hangSettle(c.cur, 1);
     if(c.pend) climbRunPending(c); // a tap that came while he was mounting
   }
   function climbShowChalk(c){ // chalk rest: the chalk frame's high hand is its right, so the frame is mirrored when the high hand is the left (RL)
     var i = c.idx, r = c.R.st[i], sp = { key:"CH", a:CLIMB_A.CH.hi, P:c.R.hold[i], th:r.th, s:c.s, mir:r.key==="RL" };
-    c.mode = "chalk"; climbDraw(sp);
+    c.mode = "chalk"; climbDraw(sp); hangSettle({ a:sp.mir ? [1024-sp.a[0], sp.a[1]] : sp.a }, sp.mir ? 1 : -1);
     [CLIMB_A.CH.fa, CLIMB_A.CH.fb].forEach(function(q, j){
       var p = climbScr(sp, q), h = c.chalkFeet[j]; if(!h) return;
       h.style.display = "block"; h.style.left = p[0]+"px"; h.style.top = p[1]+"px";
@@ -10930,40 +11105,50 @@
   function climbDrift(c, i, dir, pin){ if(!window.__cruxTest) return; climbDriftMax = Math.max(climbDriftMax, climbDist(climbDom(climbPinAnchor(c, i, dir)), pin)); }
   function climbStepTo(c, dir, p0){
     c.busy = true; c.to = c.idx+dir; var i = c.idx, pin = dir>0 ? c.R.hold[i] : c.R.hold[i+dir];
-    function landed(){ c.idx = i+dir; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); sfx("grab", c.idx); climbPump(c); }
+    function landed(){ c.idx = i+dir; c.seat = 0; c.busy = false; c.f = 0; c.lastStep = performance.now(); climbDraw(climbStanceSpec(c, c.idx)); sfx("grab", c.idx); climbPump(c); if(homeClimb===c && !c.busy && c.mode==="wall") hangSettle(c.cur, dir); }
     if(prefersReducedMotion){ landed(); return; }               // no swing: the new stance is placed directly
-    climbAnim(c, CLIMB_TWEEN_MS*(1 - p0*0.5), function(t){ var p = p0 + (1-p0)*t; climbDraw(climbPreviewSpec(c, i, dir, p)); climbDrift(c, i, dir, pin); }, landed);
+    hangStill();
+    var rush = c.quick ? (Math.abs(c.desired-i)>1 ? 0.36 : 0.55) : 1; // a finger that is ahead of him: he hurries after it
+    climbAnim(c, CLIMB_TWEEN_MS*rush*(1 - p0*0.6), function(t){ var p = p0 + (1-p0)*(p0>0 ? 1-(1-t)*(1-t) : (t = Math.pow(t, 1.22), t*t*(3-2*t))); // from the finger he goes on at speed; by himself he loads up slowly, drives, and arrives at rest
+      climbDraw(climbPreviewSpec(c, i, dir, p)); climbDrift(c, i, dir, pin); }, landed);
   }
   function climbShowPreview(c){
     var f = c.f, dir = f>0 ? 1 : -1, p = Math.abs(f);
     if(prefersReducedMotion || p<CLIMB_PREVIEW_MIN || !climbCanMove(c, dir)){ c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); return; }
     var now = performance.now(); if(!c.loadT0) c.loadT0 = now;
-    if(now-c.loadT0<60){ // a 60 ms load: a small swing about the high fist, which stays pinned
-      var kk = (now-c.loadT0)/60, sp = climbStanceSpec(c, c.idx); sp.th += -5*Math.sin(kk*Math.PI/2)*(dir>0 ? 1 : -1)*(c.R.st[c.idx].key==="RL" ? 1 : -1);
-      climbDraw(sp); climbLater(c, function(){ if(c.dragging && !c.busy) climbShowPreview(c); }, 62-(now-c.loadT0)); return;
-    }
+    hangStill();
     climbDraw(climbPreviewSpec(c, c.idx, dir, p));
     climbDrift(c, c.idx, dir, dir>0 ? c.R.hold[c.idx] : c.R.hold[c.idx+dir]);
   }
   function climbPump(c){
     if(homeClimb!==c || c.busy || c.mode!=="wall") return;
     if(c.pend && climbRunPending(c)) return; // a tap that came during a move: planned from the stance he landed on
-    var now = performance.now(), gap = prefersReducedMotion ? 0 : CLIMB_STEP_GAP;
+    var now = performance.now(), gap = prefersReducedMotion || c.quick ? 0 : CLIMB_STEP_GAP;
     if(c.idx!==c.desired){
       var wait = c.lastStep + gap - now;
       if(wait>0){ if(!c.pumpT) c.pumpT = climbLater(c, function(){ c.pumpT = 0; climbPump(c); }, wait+1); return; } // one wait timer at a time
       var dir = c.desired>c.idx ? 1 : -1; climbStepTo(c, dir, (c.dragging && c.f*dir>0) ? Math.abs(c.f) : 0); return;
     }
     if(c.dragging){ climbShowPreview(c); return; }
-    c.goal = null; // arrived (or no goal)
+    c.goal = null; c.quick = false; // arrived (or no goal)
     var dirR = c.f>0 ? 1 : -1;
     if(Math.abs(c.f)>=0.5 && climbCanMove(c, dirR)){ var p0r = Math.abs(c.f); c.desired = c.idx+dirR; c.f = 0; climbStepTo(c, dirR, p0r); return; }
     if(!prefersReducedMotion && Math.abs(c.f)>CLIMB_PREVIEW_MIN && climbCanMove(c, dirR)){ // spring back
       c.busy = true; c.to = c.idx; var from = Math.abs(c.f), i = c.idx;
-      climbAnim(c, 100, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); if(!c.dragging) climbArmRest(c); });
+      climbAnim(c, 120 + 220*from, function(t){ climbDraw(climbPreviewSpec(c, i, dirR, from*(1-t)*(1-t))); }, function(){ c.busy = false; c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); if(!c.dragging) climbArmRest(c); });
       return;
     }
     c.f = 0; c.loadT0 = 0; climbDraw(climbStanceSpec(c, c.idx)); climbArmRest(c);
+  }
+
+  /* ---- hanging is never frozen: he swings a little about the hand that holds, and settles after every catch ----
+     On #characterBody (the `rotate` property about the fist), so the pin on #characterWander stays exact. Also used by the Home perch hangs. */
+  var hangAnim = null;
+  function hangStill(){ if(hangAnim){ hangAnim.cancel(); hangAnim = null; } var b = document.getElementById("characterBody"); b.classList.remove("hang-sway"); b.style.transformOrigin = ""; }
+  function hangSettle(at, dir){ // at.a = the gripping point in frame units
+    hangStill(); var b = document.getElementById("characterBody"); if(prefersReducedMotion || !b.animate) return;
+    b.style.transformOrigin = (at.a[0]/1024*100).toFixed(2)+"% "+(at.a[1]/1536*100).toFixed(2)+"%"; b.classList.add("hang-sway");
+    hangAnim = b.animate([{ rotate:"0deg" }, { rotate:(2.6*dir)+"deg", offset:0.24 }, { rotate:(-1.3*dir)+"deg", offset:0.55 }, { rotate:(0.5*dir)+"deg", offset:0.8 }, { rotate:"0deg" }], { duration:760, easing:"ease-in-out" });
   }
 
   /* ---- coming and going ---- */
@@ -10976,7 +11161,7 @@
   }
   function climbEnd(x){ // back to the ordinary floor climber at scene-px x (default: where he is now), at once
     var c = homeClimb; if(!c) return;
-    climbClear(c); homeClimb = null;
+    climbClear(c); homeClimb = null; hangStill();
     var host = document.getElementById("climbHolds"); if(host) host.remove();
     var wander = document.getElementById("characterWander"), scene = document.getElementById("characterScene"), img = document.getElementById("characterStage"), shadow = document.getElementById("characterShadow");
     if(x==null) x = c.cur ? climbScr(c.cur, [CLIMB_A[c.cur.key].bb.cx, CLIMB_A[c.cur.key].bb.cy])[0] : c.g.W/2 + wanderOffsetX;
@@ -10993,7 +11178,7 @@
   function climbFall(){
     var c = homeClimb; if(!c || c.mode==="fall" || c.mode==="mount" || !c.cur) return false;
     var cur = c.cur, bb0 = CLIMB_A[cur.key].bb, g = c.g;
-    climbDisarmRest(c); c.mode = "fall"; c.busy = true; c.dragging = false; c.drag = null; c.landed = false;
+    hangStill(); climbDisarmRest(c); c.mode = "fall"; c.busy = true; c.dragging = false; c.drag = null; c.landed = false;
     var from = climbScr(cur, [bb0.cx, bb0.cy]), maxX = Math.max(0, (g.W - 2*g.vis.x/100*g.W)/2 - g.boxW/2 - 6);
     var x1 = climbClamp(from[0], g.W/2 - maxX, g.W/2 + maxX), bb = CLIMB_A.J2.bb, shadow = document.getElementById("characterShadow");
     function land(){
@@ -11072,7 +11257,8 @@
         var c0 = [x0, g.floorY - (j3.y1-j3.cy)*g.k - 8];
         climbAnim(c, CLIMB_MOUNT_MS, function(t){ // the size eases from the floor climber's to the wall size along the whole jump (smootherstep, every display frame), not in a rush
           shadow.style.opacity = String(Math.max(0, 1-t*3));
-          climbDraw({ key:"J3", a:[j3.cx, j3.cy], P:[c0[0]+(end[0]-c0[0])*t, c0[1]+(end[1]-c0[1])*t - Math.sin(t*Math.PI)*70], th:c.R.lean*t, s:g.k+(s-g.k)*perchSmoother(t), mir:false });
+          var pk = t<0.16 ? "J2" : t<0.66 ? "J3" : "RL", pb = CLIMB_A[pk].bb; // springs off, tucks, then reaches for the hold
+          climbDraw({ key:pk, a:[pb.cx, pb.cy], P:[c0[0]+(end[0]-c0[0])*t, c0[1]+(end[1]-c0[1])*t - Math.sin(t*Math.PI)*70], th:c.R.lean*t, s:g.k+(s-g.k)*perchSmoother(t), mir:false });
         }, function(){ climbShowStance(c, 0); });
       }, 140);
     }
@@ -11089,10 +11275,10 @@
       if(c.mode==="wall" || c.mode==="chalk"){ climbClear(c); c.busy = false; c.f = 0; c.desired = c.idx; c.loadT0 = 0; } // a step or spring-back in flight runs against the old route: drop it, stay on the hold he is on
       else { climbFinishNow(); c = homeClimb; if(!c) return; }
     }
-    var s = CLIMB_REL*g.W/375, i = c.idx, was = c.mode;
+    var s = CLIMB_REL*g.W/375, i = c.seat>c.idx && c.idx===c.R.n-1 ? c.seat : c.idx, was = c.mode; // a resize can come in two parts (the dock follows): a hold that only the first part had no room for is kept in mind
     c.g = g; c.s = s; c.R = climbBuildRoute(env, g, s); c.mid = climbMidOn(); c.key = climbKey(c);
     document.getElementById("characterWander").style.height = g.boxH+"px";
-    climbDrawHolds(c); climbShowStance(c, Math.min(i, c.R.n-1));
+    climbDrawHolds(c); climbShowStance(c, Math.min(i, c.R.n-1)); c.seat = i;
     if(was==="chalk" && !prefersReducedMotion) climbShowChalk(c);
   }
 
@@ -11334,7 +11520,7 @@
     if(climbInside(c.R.poly, xy) < -40 || climbVelY(c)>1.2){ c.drag = null; c.dragging = false; climbSwallowNext = true; climbFall(); return; } // 40 px off the board, or a fast fling down
     var raw = (d.y0-xy[1])/CLIMB_RISE, n = raw<0 ? Math.ceil(raw) : Math.floor(raw), f = raw-n; // sideways is ignored: only y is read
     var want = climbClamp(d.idx0+n, 0, c.R.n-1); if(want!==d.idx0+n) f = 0;
-    c.desired = want; c.f = f; climbPump(c);
+    c.desired = want; c.f = f; c.quick = true; climbPump(c);
   }
   function climbUp(e){
     if(climbSwallowNext){ climbSwallowNext = false; perchSwallowUntil = Date.now() + PERCH_SWALLOW_MS; } // the release after a fall: the click that follows is not a tap
@@ -11385,7 +11571,7 @@
   // (getters: the frames follow the equipped climber variant, see climberFrame())
   var MASCOT_CLIPS = {
     get idle(){ var I = IMG.mascot.idle.map(climberFrame);
-      return [[I[0], 900], [I[1], 300], [I[2], 400], [I[3], 300], [I[2], 300], [I[1], 350]]; },
+      return [[I[0], 1000], [I[1], 420], [I[2], 520], [I[3], 420], [I[2], 480], [I[1], 560]]; }, // in for about 1.4 s, out for 1.5 s, a short rest: a calm 3.4 s breath
     get blink(){ var B = IMG.mascot.blink.map(climberFrame);
       return [[B[0], 60], [B[1], 90], [B[0], 60]]; }
   };
@@ -11480,11 +11666,24 @@
     mascotBreathStop();
     var body = document.getElementById("characterBody");
     if(prefersReducedMotion || homePerch || homeClimb || perchRun || !body.animate) return;
-    var peak = (hold + 500)/total, ease = "cubic-bezier(.45,0,.55,1)";
+    var peak = (hold + 1000)/total, ease = "cubic-bezier(.45,0,.55,1)";
     mascotBreath = body.animate([{ scale:"1 1", easing:ease }, { scale:"1 1", offset:hold*0.6/total, easing:ease },
       { scale:"0.998 1.011", offset:peak, easing:ease }, { scale:"1 1" }], { duration:total });
   }
-  function mascotBreathStop(){ if(mascotBreath){ mascotBreath.cancel(); mascotBreath = null; } }
+  function mascotBreathStop(ease){ // ease: let the breath out over the start of a clip instead of dropping it (a 3 px snap of the head)
+    var nx = document.getElementById("breathNext"), at = ease && mascotBreath ? parseFloat(getComputedStyle(document.getElementById("characterBody")).scale.split(" ").pop()) : 1;
+    if(mascotBreath){ mascotBreath.cancel(); mascotBreath = null; }
+    if(nx){ if(nx._fade) nx._fade.cancel(); }
+    return at>0 ? at-1 : 0; // how much taller the breath had made him
+  }
+  function mascotFadeTo(src, ms){ // the next drawing of the breath fades in over the one on screen during its last part
+    var nx = document.getElementById("breathNext"), stage = document.getElementById("characterStage"); if(!stage.animate) return;
+    if(!nx){ nx = document.createElement("img"); nx.id = "breathNext"; nx.className = "breath-next"; nx.alt = ""; nx.draggable = false; nx.setAttribute("aria-hidden", "true"); stage.parentNode.appendChild(nx); nx.addEventListener("error", function(){ nx._bad = true; nx.hidden = true; }); }
+    if(nx._fade) nx._fade.cancel(); if(nx._bad) return;
+    if(nx.getAttribute("src")!==src) nx.src = src;
+    var fade = Math.min(ms, 560);
+    nx._fade = nx.animate([{ opacity:0 }, { opacity:1 }], { duration:fade, delay:ms-fade, fill:"forwards" });
+  }
   function scheduleMascotBlink(){ mascotAnim.nextBlinkAt = Date.now() + 3000 + Math.random()*3500; }
   function mascotTick(){
     mascotAnim.timer = null;
@@ -11516,6 +11715,10 @@
     var img = document.getElementById("characterStage");
     if(img.getAttribute("src")!==frame[0]) img.src = frame[0];
     syncFace();
+    var after = mascotAnim.queue[0], drawn = MASCOT_CLIPS.idle.map(function(f){ return f[0]; }), nxt = document.getElementById("breathNext");
+    if(after && drawn.indexOf(frame[0])>-1 && drawn.indexOf(after[0])>-1 && after[0]!==frame[0]) mascotFadeTo(after[0], frame[1]);
+    else if(!after && frame[0]!==drawn[0]) mascotFadeTo(drawn[0], frame[1]); // breathes out into the rest pose
+    else if(nxt && nxt._fade) nxt._fade.cancel();
     mascotAnim.timer = setTimeout(mascotTick, frame[1]);
   }
   function startMascotAnimation(){
