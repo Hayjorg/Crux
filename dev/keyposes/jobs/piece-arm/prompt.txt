@@ -1,0 +1,10 @@
+Use the built-in image generation tool to make exactly one picture. Do not write code, do not draw with a script, and do not look for other files.
+
+Three pictures are attached.
+Picture 1 is a POSE GUIDE from a rough 3D model. Take only the pose, the size and the place on the canvas from it. Do not copy its smooth plastic look, its big cracks or its simple shoes.
+Pictures 2 and 3 are the finished game character. Take everything about the LOOK from them: the painted clay texture with fine cracks, the warm soft light from the upper left, the colors, the thin dark edges, the fists, the shoes, the shorts with rolled cuffs, and the chalk bag.
+
+Paint ONLY his left arm, as a cut-out piece for animation, seen from behind: the short cream sleeve at the right end, the upper arm going left, the elbow bent, the forearm going straight up and a small closed fist on top. NO body, NO head.
+
+Match pictures 2 and 3 for color, texture and light, and picture 1 for shape, size and place.
+Upright portrait canvas, 1024 x 1536. Transparent background. No wall, no ground, no shadow, no glow, no text, no border. Nothing touches the edge of the canvas.
