@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts the no-backpack climber's two-hand hang (climb-hang-two, seen from behind) into the parts dev/rig/climb.js bends.
+"""Cuts the no-backpack climber's two-hand hang (climb-hang-two, seen from behind) into the parts the BEND CLIMBER block in crux.html bends.
 python3 dev/rig/cut_back.py -> dev/rig/parts-back/. One painting, plus the shoe from climb-reach-left. Each limb is straightened into a strip with its painted width kept."""
 import json, os
 import numpy as np, cv2
@@ -91,6 +91,8 @@ for side, P, a, c in (("R", rgb, A, clean), ("L", flip(rgb), flip(A), flip(rgb))
     shoe_y = np.where(Y > 764, 1528-Y, Y).astype(np.float32)      # nothing of the shoe in the skin
     strip("leg"+side, P, shoe_y, np.interp(shoe_y, ys_, mid), np.interp(shoe_y, ys_, half), np.concatenate([np.linspace(30, half[0], up), half]))
     save("shoe"+side, SHOE, SHOE_A)
+    # the shoe as the hang itself shows it, sole towards us: worn when he hangs from both hands
+    save("heel"+side, P, a*poly([(200+x/3, 560+y/3) for x, y in [(396, 790), (402, 742), (426, 698), (462, 668), (468, 640), (478, 626), (528, 626), (538, 640), (542, 670), (578, 692), (606, 740), (632, 850), (650, 940), (600, 1050), (420, 1050), (394, 950), (408, 880), (390, 830)]]))
     # shorts leg (always from the side without the bag)
     q = flip(rgb); qa = flip(A)
     TH = [(321, 583), (410, 583), (411, 630), (416, 640), (418.5, 652), (412, 663), (397, 668), (370, 669), (340, 669), (326, 664), (322, 650), (323, 640), (321, 628)]

@@ -644,6 +644,22 @@ Joins between moments, no new art, nothing extra happening by itself.
 - **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
 - **Tests:** "Small touches:". Not verified on a real phone.
 
+## Bending climber (2026-12-23)
+
+Owner: climbing should be "as fluid as a real life rock climber", on "the walls in each room", with more moves. On every room's climbing wall the climber is now one painting that bends, not a set of
+drawings. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
+- **Parts:** `dev/rig/cut_back.py` cuts `nopack` `climb-hang-two` (plus the side-on shoe from `climb-reach-left` and the default look's backpack) into one sheet, `assets/mascot/climber/bend/back.webp`, and prints
+  `BEND_CUT` / `BEND_HALF` for the app. Run it again after any change to those pictures. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
+- **Looks:** `bendLook()` = default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames, now in all five rooms too.
+- **Walls:** `climbBoardPx` uses `climbBoard`, else the room's `ROOM_ZONES[id].board[0]`. A new room needs that polygon and a `BEND_LIGHT` row (light direction, warmth, shade).
+- **A climb is one function:** `bendPose(R, s)`; `s` is the hand hold he is on, any fraction in between is a real pose, so a finger can stop or reverse a move. Order in a move: hips over the standing foot, that leg pushes, then the
+  hand goes. A tapped hold is worked into the route (`bendPlan`) and a hand ends exactly on it. Arms and legs have one length: when a hold is a bit far the body gives way, the limb doesn't stretch.
+- **Moves with their own clock** are acts, `act(t) -> pose`: `bendDyno` (flick up, or a hold 6+ moves above), `bendShake` (rest, chalk dip), `bendMount`, `bendFall`, `bendLeave` (leap to hangboard, rungs, rings). `bendStyle` adds a flag or a high step to some moves.
+- **On and off the wall** he turns in the air: the front drawing narrows, the back view widens. Never cross-fade them. At the hangboard the last pose matches `climb-hang-two`, so the hand-over doesn't show.
+- **Loop:** one `requestAnimationFrame` loop, only while he is on a wall. Reduced motion places poses with no loop. Nothing is saved.
+- **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). `dev/motion-check.py clip.mp4` counts pops in a clip.
+  Not verified on a real phone.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
