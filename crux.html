@@ -2595,6 +2595,14 @@
       </div>
     </div>
 
+    <div class="settings-section" id="restSection">
+      <p class="settings-section-title">Rest</p>
+      <div class="switch-row">
+        <div><div class="switch-label">Start rest after each climb</div><div class="switch-desc">Logging a climb starts your rest countdown. Set its length under Timer settings in a session.</div></div>
+        <button type="button" class="switch" data-setting="autoRest" aria-pressed="false" aria-label="Start rest after each climb"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
+
     <div class="settings-section" id="timerSoundSection">
       <p class="settings-section-title">Timer sound</p>
       <p class="settings-section-hint">How the workout timer tells you to start and stop. Spoken cues may not work on every phone.</p>
@@ -3800,7 +3808,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false, autoRest:true }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -3988,6 +3996,7 @@
     merged.settings.timerVibrate = merged.settings.timerVibrate !== false;
     merged.settings.timerVoice = merged.settings.timerVoice === true;
     merged.settings.timerSetLog = merged.settings.timerSetLog === true;
+    merged.settings.autoRest = merged.settings.autoRest !== false; // rest starts itself after a logged climb (2026-12-23), default on
     // Sounds (2026-12): app sounds default on, music default off; old saves and backups have neither.
     merged.settings.appSound = merged.settings.appSound !== false;
     merged.settings.music = merged.settings.music === true;
@@ -5212,6 +5221,7 @@
         changed = true;
         if(timer.pIndex >= timer.program.length-1){
           // the last phase is over: stop, and tell the runner (after this sync has finished)
+          if(fresh && autoRestOn()) timerSpeak("Climb");
           finishTimerProgram();
           break;
         }
@@ -5233,8 +5243,21 @@
     }
     return changed;
   }
+  // ---- rest that starts itself (settings.autoRest) ----
+  // Logging a climb starts one countdown of your rest length, and it ends on the work bell instead of looping into WORK.
+  // Only on a free timer: a running or loaded timer, or an open workout step, keeps the timer to itself.
+  function autoRestOn(){ return !!(timer.program && timer.programMeta && timer.programMeta.kind==="autorest"); }
+  function startAutoRest(session, attemptId){
+    if(!state.settings.autoRest || (session.workout && workoutStep(session.workout))) return;
+    if(!autoRestOn() && (timer.program || timer.phase!=="idle")) return;
+    loadTimerProgram([{ kind:"rest", label:"REST", ms:phaseDurationMs("rest"), tag:"" }], { kind:"autorest", attemptId:attemptId });
+    startTimer();
+  }
+  // Undoing the climb that started the rest takes the rest back too.
+  function cancelAutoRest(attemptId){ if(autoRestOn() && timer.programMeta.attemptId===attemptId) loadTimerProgram(null); }
   function finishTimerProgram(){
     var meta = timer.programMeta;
+    if(autoRestOn()){ stopTimerTicking(); timer = idleTimer(); return; } // rest over: straight back to a free timer
     timer.running = false; timer.phaseEndsAt = null; timer.remainingMs = 0; timer.phase = "done";
     stopTimerTicking();
     setTimeout(function(){ if(timerProgramDoneHook) timerProgramDoneHook(meta); }, 0);
@@ -5346,7 +5369,7 @@
     var prog = timer.program, meta = timer.programMeta, s = getActiveSession();
     setLogDismiss();
     timer = idleTimer();
-    if(prog && ((s && s.workout) || (opts && opts.keepCustom && meta && meta.kind==="custom"))){ timer.program = prog; timer.pIndex = 0; timer.programMeta = meta; timer.remainingMs = prog[0].ms; }
+    if(prog && !(meta && meta.kind==="autorest") && ((s && s.workout) || (opts && opts.keepCustom && meta && meta.kind==="custom"))){ timer.program = prog; timer.pIndex = 0; timer.programMeta = meta; timer.remainingMs = prog[0].ms; }
     persistTimer();
     renderTimer();
   }
@@ -5368,6 +5391,7 @@
     if(timer.phase==="done") return "";
     if(pp){
       var nx = timer.program[timer.pIndex+1];
+      if(autoRestOn()) return "Next: climb";
       return nx ? "Next: "+nx.label+" "+fmt(nx.ms) : "Next: Done";
     }
     if(timer.phase==="idle") return "";
@@ -5439,22 +5463,24 @@
     document.getElementById("playRestBtn").hidden = timer.phase!=="rest"; // GAMES hook
     restBuddySync(); // PETS hook
     setLogSync();
+    dockForText();
     document.getElementById("timerSkipRow").hidden = !timerSkipOk();
     document.getElementById("timerAddBtn").hidden = !(timerSkipOk() && timer.phase==="rest");
     // A workout step's program owns the timer; the free work/rest settings wait until it's unloaded.
-    var idle = timer.phase==="idle" && !timer.program;
+    // A rest that started itself doesn't: change the lengths (used from the next one) or pick another timer any time.
+    var idle = (timer.phase==="idle" && !timer.program) || autoRestOn();
     document.getElementById("workInput").disabled = !idle;
     document.getElementById("restInput").disabled = !idle;
     ["workMinus","workPlus","restMinus","restPlus"].forEach(function(id){ document.getElementById(id).disabled = !idle; });
     var custom = customProgramLoaded();
-    var canLoad = !timer.running && (idle || custom); // same guard as the builder's Load button
+    var canLoad = timerLoadAllowed(); // same guard as the builder's Load button
     document.querySelectorAll("#presets .chip").forEach(function(c){ c.disabled = !canLoad; });
     document.querySelectorAll("#tbSaved [data-load]").forEach(function(c){ c.disabled = !canLoad; });
     var advancedMode = state.settings.mode==="advanced";
     var builderEl = document.getElementById("timerBuilder");
     builderEl.classList.toggle("tb-simple", !advancedMode);
     builderEl.hidden = !advancedMode && !custom; // Simple mode: only the loaded note + Clear, never the builder
-    document.getElementById("tbLoadBtn").disabled = timer.running || !(idle || custom);
+    document.getElementById("tbLoadBtn").disabled = !canLoad;
     document.getElementById("tbClearBtn").hidden = !custom;
     document.getElementById("tbClearBtn").disabled = timer.running;
     document.getElementById("tbNote").hidden = !custom;
@@ -5512,7 +5538,7 @@
     });
     renderTimer();
   }
-  function timerLoadAllowed(){ return !timer.running && ((timer.phase==="idle" && !timer.program) || customProgramLoaded()); }
+  function timerLoadAllowed(){ return autoRestOn() || !timer.running && ((timer.phase==="idle" && !timer.program) || customProgramLoaded()); }
   function loadSavedTimer(id){
     var t = findCustomTimer(id);
     if(!t || !timerLoadAllowed()) return;
@@ -5874,6 +5900,7 @@
 
     var outcome = recomputeProfile();
     saveState();
+    startAutoRest(session, attempt.id);
     render();
 
     // A quick highlight on the row that just landed at the top of the list — the
@@ -6618,7 +6645,7 @@
     container.querySelector(".ae-close").addEventListener("click", function(){ editingAttemptId=null; onStructuralChange(); });
     container.querySelector(".ae-delete").addEventListener("click", function(){
       var idx = session.attempts.findIndex(function(x){ return x.id===a.id; });
-      if(idx>-1) session.attempts.splice(idx,1);
+      if(idx>-1) { session.attempts.splice(idx,1); cancelAutoRest(attempt.id); }
       workoutOnRemove(session, a.id);
       editingAttemptId = null;
       var outcome = recomputeProfile();
@@ -6721,7 +6748,7 @@
     '<button type="button" class="link-btn plan-switch" id="planRunWorkout">Or run a workout instead</button>';
     body.querySelector("#planRunWorkout").addEventListener("click", openWorkouts);
     body.querySelector(".plan-use-timer").addEventListener("click", function(){
-      if(timer.phase!=="idle"){ showToast("Reset the timer first to switch workouts"); return; }
+      if(timer.phase!=="idle" && !autoRestOn()){ showToast("Reset the timer first to switch workouts"); return; }
       setWork(p.workout.work); setRest(p.workout.rest);
       showToast("Timer set: "+p.workout.name+" ("+p.workout.work+"s on / "+p.workout.rest+"s off)");
       renderPlan(session);
@@ -6916,7 +6943,7 @@
     if(step){
       var res = stepRes(w, step);
       if(res.status==="pending") res.status = "active";
-      if(!timer.running){
+      if(!timer.running || autoRestOn()){
         if(isTimerStep(step)) loadTimerProgram(compileStep(step), { stepId:step.id, kind:"step" });
         else if(timer.program) loadTimerProgram(null);
       }
@@ -7358,9 +7385,16 @@
     var show = !!s && currentViewName==="session" && "IntersectionObserver" in window && !dockSees.log && !dockSees.finish;
     dock.hidden = !show;
     document.body.classList.toggle("has-log-dock", show);
-    if(!show) return;
-    var p = state.settings.mode==="advanced" ? findProject(s.projectId) : null, el = document.getElementById("logDockFor");
-    el.hidden = !p; el.textContent = p ? "Logging to "+p.name : "";
+    dockForText();
+  }
+  // The line above the dock's buttons: the picked project, and the rest left while one runs (the timer is often off screen).
+  function dockForText(){
+    var s = getActiveSession(), el = document.getElementById("logDockFor");
+    if(!s || document.getElementById("logDock").hidden) return;
+    var p = state.settings.mode==="advanced" ? findProject(s.projectId) : null, parts = [];
+    if(timer.running && timer.phase==="rest") parts.push("Rest "+fmtClock(Math.ceil(timerRemainingMs(Date.now())/1000)));
+    if(p) parts.push("Logging to "+p.name);
+    el.hidden = !parts.length; el.textContent = parts.join(" \u00b7 ");
   }
   if("IntersectionObserver" in window){
     var dockIO = new IntersectionObserver(function(list){
@@ -7669,6 +7703,7 @@
     var idx = session.attempts.findIndex(function(x){ return x.id===id; });
     if(idx<0) return;
     session.attempts.splice(idx,1);
+    cancelAutoRest(id);
     workoutOnRemove(session, id);
     recomputeProfile();
     // drop any highlight that attempt was responsible for
@@ -13416,7 +13451,7 @@
       showToast(chip.textContent+" loaded. Tap Start when you're ready.");
       return;
     }
-    if(customProgramLoaded()) resetTimer();
+    if(customProgramLoaded() || autoRestOn()) resetTimer();
     setWork(parseInt(d.work,10));
     setRest(parseInt(d.rest,10));
   });
