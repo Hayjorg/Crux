@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     const I = {}; for (const n in imgs) { I[n] = new Image(); I[n].src = imgs[n]; await I[n].decode(); }
     const c = document.getElementById('c'), rig = CruxClimb(c, P, I), rows = Math.ceil(ts.length/cols), W = 480, H = 750, s = document.createElement('canvas'); s.width = cols*W; s.height = rows*H;
     const x = s.getContext('2d'), out = []; x.fillStyle = '#c9b59a'; x.fillRect(0, 0, s.width, s.height);
-    ts.forEach((t, i) => { rig.set(t); rig.step(1/60); const cam = t*rig.RISE; rig.draw([-20, -40, 680, 1062], cam); const X = (i%cols)*W, Y = Math.floor(i/cols)*H, k = W/680;
+    ts.forEach((t, i) => { rig.set(t); rig.step(1/60); const cam = Math.round(t)*rig.RISE; rig.draw([-20, -40, 680, 1062], cam); const X = (i%cols)*W, Y = Math.floor(i/cols)*H, k = W/680;
       x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
       for (let n = -3; n < 8; n++) for (const sd of [-1, 1]) for (const [kind, col] of [['hand', '#b5462f'], ['foot', '#3f6f8f']]) { const h = rig.holds[kind](sd, n), px = X+(320+h.x+20)*k, py = Y+(592-(h.y-cam)+40)*k; x.fillStyle = col; x.beginPath(); x.ellipse(px, py+6, 26, 13, 0, 0, 7); x.fill(); }
       x.drawImage(c, X, Y, W, H); x.restore(); x.fillStyle = '#222'; x.font = '18px sans-serif'; x.fillText(t, X+8, Y+22); out.push(+rig.state().stretch.toFixed(3)); });

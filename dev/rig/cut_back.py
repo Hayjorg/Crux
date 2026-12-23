@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cuts the no-backpack climber's two-hand hang (climb-hang-two, seen from behind) into the parts dev/rig/climb.js bends.
-python3 dev/rig/cut_back.py -> dev/rig/parts-back/. One painting only. Each limb is straightened into a strip with its painted width kept."""
+python3 dev/rig/cut_back.py -> dev/rig/parts-back/. One painting, plus the shoe from climb-reach-left. Each limb is straightened into a strip with its painted width kept."""
 import json, os
 import numpy as np, cv2
 from PIL import Image, ImageDraw
@@ -57,6 +57,11 @@ ba = m_body*np.where((yy < 366) | (cv2.dilate(m_bag, np.ones((13, 13))) > 0), 1,
 rim = np.clip(1-cv2.GaussianBlur(m_body, (0, 0), 1.4), 0, 1)*(yy < 425)
 save("body", body*(1-0.35*np.clip(rim*1.6, 0, 1))[..., None], ba)
 
+# shoe: the side-on one from the reaching picture (the hang's shoes dangle toes-down and can't look like they stand on anything)
+s2 = np.asarray(Image.open(os.path.join(HERE, "../../assets/mascot/climber/variants/nopack/climb/climb-reach-left.png")).convert("RGBA")).astype(np.float32)
+SHOE = s2[..., :3]; SHOE_A = s2[..., 3]/255*poly(smooth([(455.5, 565), (456.5, 557), (462, 553), (471, 553), (479, 556), (483, 562), (490, 564), (497, 562.5), (501, 557), (502.5, 546), (501, 535), (501.5, 527), (508, 522), (515, 523), (525, 517), (535, 516), (546, 519), (557, 529),
+    (563, 540), (565, 552), (562, 565), (554, 576), (541, 586), (534, 594), (526, 608), (518, 619), (506, 628), (492, 633), (480, 634), (469, 628), (465, 617), (461, 600), (460, 580), (455, 573)], 6))
+
 for side, P, a, c in (("R", rgb, A, clean), ("L", flip(rgb), flip(A), flip(rgb))):   # the left side is cut from the mirrored picture
     f = (lambda p: p) if side == "R" else flip
     hd = f(m_head)
@@ -85,11 +90,7 @@ for side, P, a, c in (("R", rgb, A, clean), ("L", flip(rgb), flip(A), flip(rgb))
     Y = np.concatenate([ref, ys_]).astype(np.float32); mm = np.interp(Y, ys_, mid); hh = np.interp(Y, ys_, half)
     shoe_y = np.where(Y > 764, 1528-Y, Y).astype(np.float32)      # nothing of the shoe in the skin
     strip("leg"+side, P, shoe_y, np.interp(shoe_y, ys_, mid), np.interp(shoe_y, ys_, half), np.concatenate([np.linspace(30, half[0], up), half]))
-    lum = P.mean(2); skin = ((lum > 105) & (P[..., 2] > 70) & (yy < 800) & (yy > 660) & (xx > 330)).astype(np.uint8)
-    n, lb = cv2.connectedComponents(cv2.morphologyEx(skin, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
-    sk = cv2.morphologyEx((lb == lb[740, 368]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-    sk = np.maximum(sk, (yy < 766).astype(np.uint8)); sk = cv2.GaussianBlur(cv2.dilate(sk, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 0.7)
-    save("shoe"+side, P, a*(xx > 322)*(1-sk)*(yy > 764)*np.maximum(yy > 788, np.abs(xx-366) < 15))
+    save("shoe"+side, SHOE, SHOE_A)
     # shorts leg (always from the side without the bag)
     q = flip(rgb); qa = flip(A)
     TH = [(321, 583), (410, 583), (411, 630), (416, 640), (418.5, 652), (412, 663), (397, 668), (370, 669), (340, 669), (326, 664), (322, 650), (323, 640), (321, 628)]

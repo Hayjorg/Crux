@@ -13,7 +13,7 @@
   main{max-width:560px;margin:0 auto;padding:16px 14px 28px;}
   h1{font-size:22px;margin:0 0 4px;}
   p{margin:0 0 12px;}
-  canvas{display:block;width:100%;aspect-ratio:680/900;max-height:72vh;object-fit:contain;border-radius:14px;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;}
+  canvas{display:block;width:100%;aspect-ratio:720/1040;max-height:72vh;object-fit:contain;border-radius:14px;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;}
   canvas:active{cursor:grabbing;}
   .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
   button{font:inherit;font-weight:650;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid #33281f;background:transparent;color:inherit;cursor:pointer;}
@@ -28,7 +28,7 @@
   <h1>Climbing test</h1>
   <p>Drag him up or down the wall, as fast or slow as you like. Let go and he finds his balance.</p>
   <p id="msg" role="status"></p>
-  <canvas id="wall" width="680" height="900" tabindex="0" role="img" aria-label="Climber on a plywood wall. Up and down arrow keys move him."></canvas>
+  <canvas id="wall" width="720" height="1040" tabindex="0" role="img" aria-label="Climber on a plywood wall. Up and down arrow keys move him."></canvas>
   <div class="row">
     <button class="main" id="go">Climb</button>
     <button id="slow" aria-pressed="false">Slow motion</button>
@@ -51,9 +51,9 @@
     return Promise.all([P, all(m), all(wallMap)]);
   }).then(function(r){
     var cv = document.getElementById("wall"), x = cv.getContext("2d"), body = document.createElement("canvas"), art = r[2], rig, slow = false, cam = 0, camV = 0;
-    var V = [-20, -45, 680, 900], ply = null, fixed = null;
+    var V = [-40, -62, 720, 1040], ply = null, fixed = null;
     function size(w){ cv.width = body.width = w; cv.height = body.height = Math.round(w*V[3]/V[2]); ply = null; }
-    size(680); rig = CruxClimb(body, r[0], r[1]);
+    size(720); rig = CruxClimb(body, r[0], r[1]);
     function hold(name, px, py, k, turn){ var s = SIZE[name]; x.save(); x.translate(px, py); x.rotate(turn); x.scale(k, k); x.drawImage(art[name], -s[0]/2, -s[1]/2, s[0], s[1]); x.restore(); }
     function drawWall(){
       var k = cv.width/V[2], T = 330*k, off = ((cam+V[1])*k % T + T) % T, ix, iy;
@@ -78,10 +78,10 @@
     function fit(){ var w = Math.round(Math.min(1100, cv.clientWidth*Math.min(3, window.devicePixelRatio||1))); if(w && w!==cv.width) size(w); }
     fit(); addEventListener("resize", fit);
     var go = document.getElementById("go"), sl = document.getElementById("slow"), climbing = false, from = null;
-    function auto(on){ climbing = on; go.textContent = on ? "Stop" : "Climb"; rig.climb(on ? 0.85 : 0); }
+    function auto(on){ climbing = on; go.textContent = on ? "Stop" : "Climb"; rig.climb(on ? 0.8 : 0); }
     go.addEventListener("click", function(){ auto(!climbing); });
     sl.addEventListener("click", function(){ slow = !slow; sl.setAttribute("aria-pressed", String(slow)); });
-    cv.addEventListener("pointerdown", function(e){ if(climbing) auto(false); from = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointerdown", function(e){ if(climbing) auto(false); rig.move(0); from = e.clientY; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener("pointermove", function(e){ if(from===null) return; rig.move((from-e.clientY)*V[3]/cv.clientHeight/rig.RISE*1.25); from = e.clientY; });
     ["pointerup", "pointercancel"].forEach(function(n){ cv.addEventListener(n, function(){ if(from===null) return; from = null; rig.settle(); }); });
     cv.addEventListener("keydown", function(e){ var d = e.key==="ArrowUp" ? 1 : e.key==="ArrowDown" ? -1 : 0; if(!d) return; e.preventDefault(); if(climbing) auto(false); rig.move(d); rig.settle(); });
