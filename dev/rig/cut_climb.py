@@ -20,7 +20,7 @@ for n in ("head", "bag", "handL", "handR", "armL", "armR", "legL", "legR", "shoe
 body = full("body"); hem = 543.5+9*(1-((xx-320)/90)**2)                     # the painted lower edge of the shirt
 shirt = body.copy(); shirt[..., 3] *= np.clip(hem-yy+0.5, 0, 1)
 
-# the cloth itself comes from the painted pull (a whole shirt seen from behind) and the sleeve from the painted reach; only the shape stays the rig's
+# the cloth itself comes from the painted pull (a whole shirt seen from behind, sleeve and all); only the shape stays the rig's
 CLIMB = os.path.join(HERE, "../../assets/mascot/climber/variants/nopack/climb/")
 def painted(n): return np.asarray(Image.open(CLIMB+n+".png").convert("RGB")).astype(np.float32)
 def pick(a, x, y): return cv2.remap(a, x.astype(np.float32), y.astype(np.float32), cv2.INTER_CUBIC).clip(0, 255)
@@ -35,11 +35,12 @@ yoke = np.clip((np.abs(xx-320)-np.where(yy < 368, 40, 56))/10, 0, 1)[..., None]*
 tone = shirt[mid][:, :3].mean(0); cloth = (cloth*(tone/cloth[mid].mean(0))).clip(0, 255); k = np.maximum(np.clip((yy-368)/6, 0, 1)[..., None], yoke); shirt[..., :3] = shirt[..., :3]*(1-k)+cloth*k; save("shirt", shirt)
 def curve(pts, t): # evenly spaced points on a smooth line through pts
     pts = np.array(pts, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]; q = np.linspace(0, d[-1], 200); c = np.stack([np.convolve(np.pad(np.interp(q, d, pts[:, i]), 12, "reflect", reflect_type="odd"), np.ones(25)/25, "valid") for i in (0, 1)], 1); return np.stack([np.interp(t*199, np.arange(200), c[:, i]) for i in (0, 1)], -1)
-v, u = np.mgrid[0:128, 0:120]; v = (v+0.5)/128; u = (u+0.5)/120; TOP = [(402, 353.5), (418, 358), (430, 363.5), (445, 367), (453, 370.5)]; LOW = [(397, 424), (408, 426.5), (420, 430.5), (430, 435.5)]; SEAM = [(402, 353.5), (393, 370), (390.5, 395), (392, 412), (397, 424)]; HEM = [(453, 370.5), (457, 383), (456, 398), (449, 417), (438, 432), (430, 435.5)]
+v, u = np.mgrid[0:128, 0:120]; v = (v+0.5)/128; u = (u+0.5)/120; TOP = [(411, 471.5), (421, 477.5), (432, 488), (443, 500.5), (453, 507.5)]; LOW = [(393, 532), (399, 542), (406, 550), (414, 557.5)]; SEAM = [(411, 471.5), (400, 479), (393, 491), (391, 508), (391.5, 522), (393, 532)]; HEM = [(453, 507.5), (456.5, 514), (455, 525), (447, 540), (432, 553), (414, 557.5)]
 P = curve(TOP, v)*(1-u)[..., None]+curve(LOW, v)*u[..., None]+curve(SEAM, u)*(1-v)[..., None]+curve(HEM, u)*v[..., None]
 for q, m in ((TOP[0], (1-u)*(1-v)), (LOW[0], u*(1-v)), (TOP[-1], (1-u)*v), (LOW[-1], u*v)): P -= m[..., None]*np.array(q)
-sl = pick(painted("climb-mid-reach-right-v2"), P[..., 0], P[..., 1]); across = sl.mean((0, 2)); across = np.convolve(np.pad(across, 12, "edge"), np.ones(25)/25, "valid"); sl *= ((across.mean()/across)**0.6)[None, :, None]     # lit evenly: the arm turns, the light doesn't
-sl *= tone/sl.mean((0, 1)); sl *= (0.62+0.38*np.clip((1-np.abs(u*2-1))*5, 0, 1)**0.7)[..., None]
+sl = pick(pull, P[..., 0], P[..., 1]); across = sl.mean((0, 2)); across = np.convolve(np.pad(across, 12, "edge"), np.ones(25)/25, "valid"); sl *= ((across.mean()/across)**0.6)[None, :, None]     # lit evenly: the arm turns, the light doesn't
+sl *= tone/sl.mean((0, 1))*0.99
+sl *= (0.62+0.38*np.clip((1-np.abs(u*2-1))*5, 0, 1)**0.7)[..., None]
 for n in ("sleeveL", "sleeveR"): Image.fromarray(sl.clip(0, 255).round().astype(np.uint8)).convert("RGBA").save(os.path.join(OUT, n+".png")); parts[n] = [0, 0, 60, 64]
 low = body.copy()
 for y in range(515, 562): m = yy[y] < hem[y]+3; src = np.minimum(H-1, (hem[y]+4).astype(int)); low[y][m] = (low[src, np.arange(W)]*[0.55, 0.55, 0.55, 1])[m]   # belt carried on up inside the shirt, in its shade
