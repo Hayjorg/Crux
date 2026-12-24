@@ -759,7 +759,7 @@
   .timer-skip-row[hidden], .timer-skip-row [hidden]{display:none;}
   .timer-skip-btn{min-height:44px;min-width:44px;padding:10px 14px;font-size:13px;}
   .timer-skip-chip{min-height:44px;min-width:44px;padding:8px 16px;font-size:13px;}
-  .timer-full-btn{display:flex;margin:-10px -8px 6px auto;min-height:32px;font-size:12px;}
+  .timer-full-btn{display:flex;margin:-10px -8px 6px auto;min-height:44px;align-items:center;font-size:12px;}
   .timer-card{position:relative;}
   .timer-next{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--text-dim);margin:-8px 0 14px;font-variant-numeric:tabular-nums;}
   .timer-next[hidden]{display:none;}
@@ -3937,7 +3937,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false, autoRest:true }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel","pluto"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false, autoRest:true }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -4101,6 +4101,8 @@
   }
   function normalizeState(parsed){
     var migrated = migrateIfNeeded(parsed);
+    // A damaged save can hold a number or text where a group of settings belongs; treat that as empty, never as a reason to fail to load.
+    ["counts","timerDefaults","settings","character"].forEach(function(k){ if(!migrated[k] || typeof migrated[k]!=="object" || Array.isArray(migrated[k])) migrated[k] = {}; });
     var base = defaultState();
     var merged = Object.assign(base, migrated, {
       counts: Object.assign(base.counts, migrated.counts||{}),
@@ -4181,7 +4183,7 @@
     function okId(v){ return typeof v==="string" && ID.test(v) ? v : (typeof v==="number" && isFinite(v) ? String(v) : uid()); }
     function num(v, dflt){ if(typeof v==="number") return isFinite(v) ? v : dflt; var n = (v===null || v===undefined || v==="") ? NaN : Number(v); return isFinite(n) ? n : dflt; }
     function media(list){
-      if(!Array.isArray(list)) return list;
+      if(!Array.isArray(list)) return [];
       return list.filter(function(p){ return p && typeof p==="object"; }).map(function(p){
         if(p.id!==undefined) p.id = okId(p.id);
         if(p.url!==undefined && typeof p.url!=="string") p.url = "";
@@ -4189,8 +4191,9 @@
         return p;
       });
     }
-    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object"; });
+    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object" && !Array.isArray(se); });
     st.sessions.forEach(function(se){
+      if(!Array.isArray(se.attempts)) se.attempts = []; // nothing readable to keep; the screens all read se.attempts directly
       se.id = okId(se.id);
       se.startedAt = num(se.startedAt, 0);
       ['location','note'].forEach(function(k){ if(se[k]!==undefined && typeof se[k]!=="string") se[k] = ""; });
@@ -5664,7 +5667,7 @@
     document.getElementById("timerFill").style.width = pct+"%";
     document.getElementById("startBtn").textContent = timer.running ? "Pause" : (timer.phase==="idle" ? "Start" : timer.phase==="done" ? "Done" : "Resume");
     document.getElementById("startBtn").disabled = timer.phase==="done";
-    document.getElementById("playRestBtn").hidden = timer.phase!=="rest"; // GAMES hook
+    document.getElementById("playRestBtn").hidden = timer.phase!=="rest" || !!(timer.program && timer.program[timer.pIndex] && timer.program[timer.pIndex].label==="GET READY"); // GAMES hook (not for the 10 s lead-in)
     restBuddySync(); // PETS hook
     setLogSync();
     dockForText();
@@ -7018,12 +7021,19 @@
       focus: focusReason && reasons[focusReason]>=2 ? { reason:focusReason, text:PLAN_FOCUS[focusReason] } : null
     };
   }
+  // The plan is open until the first climb is logged; after that it folds to one line so the
+  // timer and log buttons are on screen. An explicit Hide / Show tap always wins.
+  function planIsOpen(session){
+    if(typeof session.planHidden==="boolean") return !session.planHidden;
+    return !(session.attempts && session.attempts.length);
+  }
   function renderPlan(session){
     var card = document.getElementById("planCard");
     card.hidden = !session || !!session.workout; // a workout you're running replaces the plan
     if(card.hidden) return;
-    var p = planFor(session), open = !session.planHidden;
-    document.getElementById("planWhyShort").textContent = p.why;
+    var p = planFor(session), open = planIsOpen(session);
+    // Open it shows why; folded it shows the main block, so the line is still useful.
+    document.getElementById("planWhyShort").textContent = open ? p.why : p.steps.filter(function(x){ return x.main; }).map(function(x){ return x.title; })[0] || p.why;
     var toggle = document.getElementById("planToggle");
     toggle.textContent = open ? "Hide" : "Show";
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -8113,6 +8123,9 @@
       pablo_curlup: asset("pets/pablo-curlup.sheet.webp", "96a1ff822b9c3e4d7285477a191591ce"),
       pablo_happy: asset("pets/pablo-happy.sheet.webp", "eeb9e6eb3d2e798d59c976044ff5bf7c"),
       pablo_idle: asset("pets/pablo-idle.sheet.webp", "32091a77da3c818147fa4832f1d23a01"),
+      pluto_idle: asset("pets/pluto-idle.sheet.webp", ""), // blob ids empty until uploaded (rule 2)
+      pluto_curlup: asset("pets/pluto-curlup.sheet.webp", ""),
+      pluto_asleep: asset("pets/pluto-asleep.sheet.webp", ""),
       pablo_pet: asset("pets/pablo-pet.sheet.webp", "03096c1e5d076dbf0ab73565688ebf1a"),
       pablo_pickup: asset("pets/pablo-pickup.sheet.webp", "3f51b501b8e466351efd386a1faf4f40"),
       pablo_spin: asset("pets/pablo-spin.sheet.webp", "2a99d037c0cd7bb5721b46f936f7c03c"),
@@ -8239,6 +8252,10 @@
     // frames edited from it; feet at row 839 of 960, centred on x 320).
     mascot: {
       bend: asset("mascot/climber/bend/back.webp", ""), // the painted pieces he climbs with (BEND CLIMBER)
+      // other climbers, clothes and hats for the same pieces (dev/rig/cut_looks.py). Uploaded copies: none yet
+      bendLook:{ slate:asset("mascot/climber/bend/look-slate.webp", ""), moss:asset("mascot/climber/bend/look-moss.webp", ""), sandstone:asset("mascot/climber/bend/look-sandstone.webp", "") },
+      bendWear:{ "shirt":asset("mascot/climber/bend/wear-shirt.webp", ""), "shorts":asset("mascot/climber/bend/wear-shorts.webp", ""), "blue":asset("mascot/climber/bend/wear-blue.webp", ""), "teal":asset("mascot/climber/bend/wear-teal.webp", "") },
+      bendHat:{ "teal-knit":asset("mascot/climber/bend/hat-teal-knit.webp", ""), "painted-beanie":asset("mascot/climber/bend/hat-painted-beanie.webp", ""), "headlamp":asset("mascot/climber/bend/hat-headlamp.webp", "") },
       idle: [
         asset("mascot/climber/default/idle/idle-01.png", "6627d5bbf782794cdea21947f17e0ff5"),
         asset("mascot/climber/default/idle/idle-02.png", "8f208b3b8ad1dc6f615d42acbb3033ba"),
@@ -10282,13 +10299,14 @@
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
-    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.13, 0.93], w:14, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
-    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.32, 0.955], w:14, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
+    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.13, 0.93], w:9.5, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
+    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.32, 0.955], w:9.5, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
     { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.87, 0.93], w:11.5, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead","pounce","loaf"] },
     { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:7, taps:["happy","bob","preen","surprise","cheer"], tricks:["flip","flap"] },
     { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:7, taps:["happy","bob","wave","surprise","cheer"], tricks:["flip","flap","preen","snack"] },
-    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:8.5, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] }];
-  var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]}}; // sheet cell sizes (px), from export_sheets.py
+    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:8.5, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] },
+    { id:"pluto", kind:"dog", art:"pluto", name:"Pluto", at:[0.68, 0.96], w:22, taps:["idle"], tricks:[] }]; // 140 lb cane corso; idle + curlup/asleep sheets so far (no walk, so he stays put)
+  var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]},"pluto":{"body":174,"sit":[256,240],"lie":[288,200]}}; // sheet cell sizes (px), from export_sheets.py
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
   // Ledges painted into each room (scene fractions, where the feet go). Decorations with a top edge to sit on come from PET_TOPS.
   var PET_LEDGES = { garage:[[0.69,0.523],[0.81,0.518],[0.62,0.585]], homewall:[[0.84,0.208],[0.73,0.722],[0.84,0.722]], local:[[0.84,0.567],[0.56,0.262]],
@@ -10311,7 +10329,8 @@
   function petPlay(p, clip, loop, then, fps){
     if(!IMG.pets[p.art+"_"+clip]) clip = then && IMG.pets[p.art+"_"+then] ? then : "idle";
     if(prefersReducedMotion && !loop && then){ clip = then; loop = true; }
-    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : size.sit, url = IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)];
+    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : (clip==="curlup" || clip==="asleep") && size.lie ? size.lie : size.sit, // a pet may have its own cell for lying down (`lie`)
+         url = IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)];
     p.clip = clip; p.loop = loop; p.then = then || null; p.fps = fps || 16; p.t0 = performance.now(); p.frame = -1; p.lap = 0; p.rev = false; p.next = null;
     p.el.setAttribute("data-clip", clip); p.url = url; p.wait = false;
     function show(){ p.pic.style.width = (g[0]/size.sit[0]*100)+"%"; p.pic.style.aspectRatio = g[0]+" / "+g[1]; p.pic.style.backgroundImage = 'url("'+url+'")'; p.frame = -1; petDraw(p, 0); }
@@ -10400,7 +10419,8 @@
       taken.push({ x0:q.goal[0]-qw/2, x1:q.goal[0]+qw/2, y0:q.goal[1]-qw, y1:q.goal[1], k:2.5 });
     });
     if(petBall && !petBall.busy && p.id!=="ball" && petBall.style.left){ var bx = parseFloat(petBall.style.left), by = parseFloat(petBall.style.top); taken.push({ x0:bx-12, x1:bx+12, y0:by-24, y1:by, k:1 }); } // not on top of the ball
-    for(var fx=0.09; fx<0.92; fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
+    var an = PET_ANIM[p.art], hw = an && an.lie ? p.w/100*an.lie[0]/an.body/2*1.05 : 0; // a pet that lies down in a wider cell keeps room for it at both edges
+    for(var fx=Math.max(0.09, hw); fx<Math.min(0.92, 1-hw+0.001); fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
       var x = b.x + b.w*fx, y = b.h*fy, s = petDepth(y, b)*w, cost = Math.abs(fx-want[0])*0.9 + Math.abs(fy-want[1])*1.5;
       taken.forEach(function(r){
         var ox = Math.min(x+s/2, r.x1) - Math.max(x-s/2, r.x0), oy = Math.min(y, r.y1) - Math.max(y-s*1.1, r.y0);
@@ -10450,6 +10470,7 @@
     if(p.clip==="carry" || p.clip==="pickup" || clip==="carry") start(); else petPose(p, start); // already on his feet
   }
   function petWalk(p){
+    if(!IMG.pets[p.art+"_walk"]) return false; // a pet with no walk sheet stays where he sits
     var b = petBox(), to = petFloorSpot(p, b, [0.08 + Math.random()*0.84, 0.9 + Math.random()*0.05], p.at[0]); if(!to) return false;
     p.at = to; var h = petHome(p, b); petGo(p, h[0], h[1], 46, "walk"); return true;
   }
@@ -10490,11 +10511,12 @@
   function petMidway(p){ return !prefersReducedMotion && !p.wait && p.clip!=="idle" && p.frame>4 && p.frame<43; }
   function petSleep(p){
     var go = function(){ petPlay(p, "curlup", false, "asleep"); };
-    p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; if(petMidway(p)) petPose(p, go); else go();
+    p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; if(petMidway(p) || PET_ANIM[p.art].lie) petPose(p, go); else go(); // a pet with a lying cell (Pluto) goes down through the dip: his clip only breathes, it has no lying-down
   }
   function petWake(p, then){ // then = what he does once he is up (else he sits)
     var from = p.clip==="asleep" ? 47 : p.clip==="curlup" ? p.frame : 0;
     p.mode = "react"; p.after = null; p.el.classList.remove("sleeping");
+    if(PET_ANIM[p.art].lie && !prefersReducedMotion) return petPose(p, function(){ if(then) then(); else petPlay(p, "surprise", false, "idle"); }); // his clip only breathes, so he gets up through the dip, not by playing it backwards
     if(from<5 || prefersReducedMotion){ if(then) return then(); return petPlay(p, "surprise", false, "idle"); }
     petPlay(p, "curlup", false, "idle", 26); p.rev = true; p.t0 -= (47-from)/26*1000; petDraw(p, from); p.after = then || null; // lying down, played backwards from where he is: he gets up again
   }
@@ -10562,7 +10584,7 @@
     })(t0);
   }
   function petFetcher(x){
-    var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch"; });
+    var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch" && IMG.pets[p.art+"_walk"]; });
     free.sort(function(a, c){ return (a.mode==="sleep") - (c.mode==="sleep") || (a.fetched||0) - (c.fetched||0) || Math.abs(a.x-x) - Math.abs(c.x-x); });
     return free[0] || null;
   }
@@ -10647,7 +10669,7 @@
     var p = free[Math.floor(Math.random()*free.length)], roll = Math.random(); p.rest = petClock + 60;
     if(p.kind==="bird"){ if(roll<0.2 && petLand(p)) return; if(roll<0.45) return petLeaveClimber(p); }
     else if(roll<0.35 && petWalk(p)) return;
-    p.next = roll<0.88 ? function(){ petReact(p, p.taps.concat(p.tricks), true); } : function(){ petSleep(p); };
+    p.next = roll<0.88 || !IMG.pets[p.art+"_curlup"] ? function(){ petReact(p, p.taps.concat(p.tricks), true); } : function(){ petSleep(p); };
   }
   function petsStop(){
     clearInterval(petTimer); petTimer = 0; cancelAnimationFrame(petRaf); petRaf = 0; petQuiet = petClock + 20; petLater.forEach(clearTimeout); petLater = []; petList = []; petBall = null; petPlanned = "";
@@ -10686,7 +10708,7 @@
         p.trip = null; p.after = null; p.onClimber = false; p.pose = (p.pose || 0) + 1; p.el.classList.remove("walking","flying"); p.el.style.setProperty("--bank", "0deg"); petIdle(p);
       });
       if(petBall){ petBall.busy = petBall.hidden = false; petBall.go = (petBall.go || 0) + 1; }
-       petList.forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
+       petList.slice().sort(function(a, c){ return c.w - a.w; }).forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
     petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch" && p.mode!=="fly"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
     if(petBall && !petBall.busy) petBallReset();
     if(!petTimer) petTimer = setInterval(petTick, 200);
@@ -10790,7 +10812,7 @@
     else if(mood==="up" && was && rb.pet.art==="cat") rbFx(rb.pet, "wag");
     else rbFx(rb.pet, "");
   }
-  function rbIsDog(p){ return p.art==="maggie" || p.art==="pablo"; }
+  function rbIsDog(p){ return p.art==="maggie" || p.art==="pablo" || p.art==="pluto"; }
   function rbPlay2(p, clip){ if(p.clip!==clip) rbPlay(p, clip, true); } // don't restart a looping clip every tick
   function restBuddyResult(result){
     if(!rb) return;
@@ -11380,7 +11402,7 @@
   }
   // a resize / re-render: rebuild the route for the new scene size and re-seat him on the same hold (or end it when the room changed)
   function climbRelayout(env){
-    var c = homeClimb; if(bendWarm && !bendKit && bendLook()) bendLoad(); if(!c) return;
+    var c = homeClimb; if(bendWarm) bendLoad(); if(!c) return;
     if(env.id!==c.envId || arrangeMode || !document.getElementById("characterScene").offsetWidth){ climbEnd(); return; }
     var g = climbGeo(); if(climbKey({ g:g })===c.key && (!c.b || bendOn())) return;
     if(c.b){ // a new size: the same height up the wall on a route built for it. Another look: down to the floor in it
@@ -11685,6 +11707,7 @@
      In memory only. Remove: this block, the `bend` picture in IMG.mascot, the `.bend-*` CSS, the `if(c.b)` / `bendOn()` lines in HOME CLIMB, `bendMountFor` in perchRelease, and the "Bending climber:" tests. */
   /* CLIMB-RIG BEGIN: written by dev/rig/into-app.py from dev/rig/climb.js and climb-draw.js. Change it there. */
   var BEND_INFO = {"sheet":{"armL":[549,298,60,228],"armR":[615,298,60,228],"bag":[398,771,82,108],"cuff":[683,771,98,31],"fhead":[6,298,335,241],"fpack":[6,6,172,286],"fpelvis":[6,771,190,114],"fshirt":[681,298,189,220],"fshirtP":[6,545,189,220],"fshoe":[333,545,127,146],"handL":[486,771,92,88],"handR":[584,771,93,88],"head":[380,6,312,251],"legL":[201,545,60,217],"legR":[267,545,60,217],"pack":[184,6,190,281],"pelvis":[202,771,190,114],"shirt":[347,298,196,239],"shoeL":[699,545,115,122],"shoeR":[820,545,115,122],"short":[592,545,101,125],"skin":[698,6,150,251],"sleeveL":[466,545,120,128],"sleeveR":[466,545,120,128]},"parts":{"armL":[0,0,60,228],"armR":[0,0,60,228],"bag":[361,511,82,108],"cuff":[322,639,98,31],"fhead":[117,127,335,241],"fpack":[87,331,172,286],"fpelvis":[225,516,190,114],"fshirt":[226,336,189,220],"fshirtP":[226,336,189,220],"fshoe":[420,529,127,146],"handL":[438,30,92,88],"handR":[437,30,93,88],"head":[164,116,312,251],"legL":[0,0,60,217],"legR":[0,0,60,217],"pack":[206,336,190,281],"pelvis":[225,516,190,114],"shirt":[222,317,196,239],"shoeL":[451,514,115,122],"shoeR":[451,514,115,122],"short":[319,537,101,125],"skin":[0,116,150,251],"sleeveL":[0,0,60,64],"sleeveR":[0,0,60,64]},"edge":{"head":[120,363,[[302,337],[271,367],[259,387],[245,398],[235,408],[226,416],[219,423],[211,430],[206,436],[201,441],[197,445],[189,450],[186,453],[183,456],[180,458],[177,460],[175,463],[172,465],[171,467],[169,469],[168,470],[168,471],[168,472],[168,472],[168,472],[168,471],[169,470],[170,469],[172,467],[174,465],[176,463],[179,460],[182,456],[187,452],[193,445],[201,438],[211,429],[224,418],[239,404],[260,380],[320,321]]],"fhead":[131,363,[[283,306],[248,347],[228,364],[217,375],[206,385],[196,393],[187,400],[180,406],[174,410],[168,415],[163,419],[158,423],[154,426],[150,428],[147,431],[143,433],[139,436],[136,437],[134,439],[131,440],[128,441],[126,443],[125,443],[124,444],[123,445],[122,445],[121,445],[121,444],[121,443],[122,442],[123,439],[125,437],[127,433],[130,430],[135,425],[141,419],[151,411],[166,399],[184,387],[211,361],[274,314]]]},"half":{"armR":[23.04,23.49,24.89,26.46,27.8,28.83,29.63,29.5,28.92,28.18,27.26,26.44,25.75,25.36,25.16,25.02,25.0,25.0,25.0,25.0,25.0,25.0,25.0,25.0],"legR":[30.0,30.24,30.48,30.72,30.96,31.2,31.45,31.69,31.93,32.17,30.74,29.77,29.38,30.17,32.39,33.73,33.96,32.85,30.62,27.9,25.84,24.71,24.5,24.5]}};
+  var BEND_HATS = {"size":[779,221],"sheet":{"hat":[4,4,301,203],"fhat":[311,4,306,213],"hatside":[623,4,150,170]},"parts":{"hat":[170,53,301,203],"fhat":[136,59,306,213],"hatside":[0,53,150,170]},"edge":{"teal-knit":{"hat":[120,363,[[302,337],[271,367],[259,387],[245,398],[235,408],[226,416],[219,423],[210,430],[204,436],[199,441],[194,446],[189,450],[185,454],[183,456],[180,458],[177,460],[175,463],[172,465],[171,467],[169,469],[168,470],[168,471],[168,472],[168,472],[168,472],[168,471],[169,470],[170,469],[172,467],[174,465],[176,463],[179,460],[182,456],[187,452],[193,445],[201,438],[211,429],[224,418],[239,404],[260,380],[320,321]]],"fhat":[131,363,[[283,306],[248,347],[228,364],[217,375],[206,385],[196,393],[187,400],[180,406],[172,411],[166,416],[160,421],[155,425],[151,428],[148,431],[147,433],[143,433],[139,436],[136,437],[134,439],[131,440],[128,441],[126,443],[125,443],[124,444],[123,445],[122,445],[121,445],[121,444],[121,443],[122,442],[123,439],[125,437],[127,433],[130,430],[135,425],[141,419],[151,411],[166,399],[184,387],[211,361],[274,314]]]},"painted-beanie":{"hat":[56,363,[[283,289],[260,332],[253,343],[251,351],[251,355],[253,355],[237,354],[209,392],[201,419],[196,434],[192,442],[190,446],[180,459],[176,464],[174,466],[173,467],[173,468],[172,468],[173,469],[176,460],[177,460],[175,463],[172,465],[170,468],[169,470],[168,471],[168,472],[168,472],[168,471],[170,470],[171,468],[173,466],[176,463],[179,459],[184,454],[191,447],[200,439],[213,427],[231,411],[252,390],[320,321]]],"fhat":[63,363,[[252,264],[231,301],[223,314],[221,321],[220,325],[223,326],[213,324],[181,360],[171,388],[166,402],[163,411],[160,416],[154,419],[147,433],[144,436],[143,437],[142,438],[142,438],[141,439],[142,436],[146,431],[141,434],[137,437],[133,439],[130,441],[127,442],[125,443],[123,444],[122,445],[121,445],[121,444],[121,443],[123,440],[124,437],[127,433],[133,427],[140,420],[151,411],[171,394],[206,366],[274,314]]]},"headlamp":{"hat":[120,363,[[302,337],[271,367],[259,387],[245,398],[235,408],[226,416],[219,423],[211,430],[206,436],[198,442],[194,446],[189,453],[181,455],[183,456],[180,458],[177,460],[175,463],[172,465],[171,467],[169,469],[168,470],[168,471],[168,472],[168,472],[168,472],[168,471],[169,470],[170,469],[172,467],[174,465],[176,463],[179,460],[182,456],[187,452],[193,445],[201,438],[211,429],[224,418],[239,404],[260,380],[320,321]]],"fhat":[131,363,[[283,306],[248,347],[228,364],[217,375],[206,385],[196,393],[187,400],[180,406],[174,410],[168,415],[160,422],[155,426],[150,429],[147,431],[147,431],[143,433],[139,436],[136,437],[134,439],[131,440],[128,441],[126,443],[125,443],[124,444],[123,445],[122,445],[121,445],[121,444],[121,443],[122,442],[123,439],[125,437],[127,433],[130,430],[135,425],[141,419],[151,411],[166,399],[184,387],[211,361],[274,314]]]}}};
   /* One plain climb, worked out as a body: dev/climb-rework.html (not in the app).
      The two rest poses are read off the painted climb-reach-left / climb-reach-right: straight under the hips on one foot, the other knee high and out to the side, one arm up, one hand at the shoulder.
      Legs and arms are solved in three dimensions (z = away from the wall) and then drawn flat, so a knee turns out and shortens the way a real one does, and never folds in under him.
@@ -11794,7 +11817,9 @@
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       var tex = {}, fb = gl.createFramebuffer(), silT = gl.createTexture(), sw = W>>2, sh = H>>2;
       function setup(t, min){ [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q){ gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); }); }
-      Object.keys(img).forEach(function(n){ gl.bindTexture(gl.TEXTURE_2D, tex[n] = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img[n]); gl.generateMipmap(gl.TEXTURE_2D); setup(0, gl.LINEAR_MIPMAP_LINEAR); });
+      function paint(img){ Object.keys(img).forEach(function(n){ gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[n] = tex[n] || gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img[n]); gl.generateMipmap(gl.TEXTURE_2D); setup(0, gl.LINEAR_MIPMAP_LINEAR); }); }
+      var hat = null; this.dress = function(img, h){ paint(img); hat = h || null; if(hat){ paint(hat.img); ["hat", "fhat", "hatside"].forEach(function(n){ info.parts[n] = hat.parts[n]; }); info.edge.hat = hat.edge.hat; info.edge.fhat = hat.edge.fhat; } }; // other clothes, another climber: same pieces, new paint
+      paint(img);
       function sized(){ W = canvas.width; H = canvas.height; sw = Math.max(1, W>>2); sh = Math.max(1, H>>2); gl.bindTexture(gl.TEXTURE_2D, silT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setup(0, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silT, 0); }
       sized();
       var map, alpha = 1;
@@ -11830,11 +11855,11 @@
         return function(x, y){ var u = clamp((x-320)/half/0.97, -1, 1), a = o+Math.asin(u)+more*ss(0.86, 1, u)-e[1], c = Math.cos(a), s = c>0 ? Math.sin(a) : Math.sin(a)<0 ? -1 : 1, q = Math.min(1, 1.6*Math.abs(Math.sin(t))); return [320+half*mix(e[0], low[0], ss(566, 604, y))*s, y, 1-0.30*q*Math.pow(Math.abs(s), 5), c<=0]; };
       }
       function rim(n, y){ var e = info.edge[n], v = clamp((y-e[0])/(e[1]-e[0]), 0, 1)*40, i = Math.min(39, Math.floor(v)), a = e[2][i], b = e[2][i+1]; return [mix(a[0], b[0], v-i), mix(a[1], b[1], v-i), v/40]; }
-      function skull(t, name){ // the same for the head, whose two paintings have outlines of their own
-        var f = facing(t), B = info.edge.head, F = info.edge.fhead, more = skirt(t), side = name==="skin" ? (t<PI ? 80*D : 264*D) : 0;
+      function skull(t, name){ // the same for the head, whose two paintings have outlines of their own, and for a hat, which goes round it the same way
+        var hatted = /hat/.test(name), bk = hatted ? "hat" : "head", fr = hatted ? "fhat" : "fhead", f = facing(t), B = info.edge[bk], F = info.edge[fr], more = skirt(t), side = name==="skin" || name==="hatside" ? (t<PI ? 80*D : 264*D) : 0;
         return function(x, y){
-          var v, a, u; if(side){ v = clamp((y-B[0])/(B[1]-B[0]), 0, 1); a = side+(t<PI ? 1 : -1)*(x/150*2-1)*50*D; } else { var r = rim(name, y); v = r[2]; u = clamp((x-(r[0]+r[1])/2)/Math.max(1, (r[1]-r[0])/2*0.965), -1, 1); a = Math.asin(u); if(name==="fhead") a += FRONT+more*ss(0.90, 1, u); }
-          var yb = mix(B[0], B[1], v), yf = mix(F[0], F[1], v), b = rim("head", yb), g = rim("fhead", yf), l = mix(b[0], g[0], f), h = mix(b[1], g[1], f), c = Math.cos(a-t), s = c>0 ? Math.sin(a-t) : Math.sin(a-t)<0 ? -1 : 1, over = name==="skin" ? 0 : y-(name==="head" ? yb : yf);
+          var v, a, u; if(side){ v = clamp((y-B[0])/(B[1]-B[0]), 0, 1); a = side+(t<PI ? 1 : -1)*(x/150*2-1)*50*D; } else { var r = rim(name, y); v = r[2]; u = clamp((x-(r[0]+r[1])/2)/Math.max(1, (r[1]-r[0])/2*0.965), -1, 1); a = Math.asin(u); if(name===fr) a += FRONT+more*ss(0.90, 1, u); }
+          var yb = mix(B[0], B[1], v), yf = mix(F[0], F[1], v), b = rim(bk, yb), g = rim(fr, yf), l = mix(b[0], g[0], f), h = mix(b[1], g[1], f), c = Math.cos(a-t), s = c>0 ? Math.sin(a-t) : Math.sin(a-t)<0 ? -1 : 1, over = side ? 0 : y-(name===bk ? yb : yf);
           return [(l+h)/2+(h-l)/2*s, mix(yb, yf, f)+over, 1-0.26*Math.min(1, 1.6*Math.abs(Math.sin(t)))*Math.pow(Math.abs(s), 5), c<=0];
         };
       }
@@ -11885,9 +11910,9 @@
         if(bagNear) bag(); if(turned) sides.forEach(function(sd, i){ if(J.az[i]>=near2) arm(sd, i); });
         var hc = rot([P.cx, P.cy-17], CH, P.chestTilt*D), roll = (P.headTurn*3.5+P.chestTilt*0.35)*D, dy = clamp((S.hy-P.y)*0.35, -6, 6);
         function face(x, y){ var u = (x-320)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
-        if(!turned) part("head", face); else {
+        if(!turned){ part("head", face); if(hat) part("hat", face); } else {
           var on = function(name, al){ var w = skull(tH, name); part(name, function(x, y){ var q = w(x, y), r = face(q[0], q[1]); return [r[0], r[1], q[2], q[3]]; }, 5, al); };
-          if(tH<158*D || tH>182*D) on("head"); if(tH>20*D && tH<338*D) on("fhead"); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on("skin", plain);
+          [["head", "fhead", "skin"], ["hat", "fhat", "hatside"]].forEach(function(n){ if(n[0]==="hat" && !hat) return; if(tH<158*D || tH>182*D) on(n[0]); if(tH>20*D && tH<338*D) on(n[1]); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on(n[2], plain); });
         }
         return J;
       }
@@ -11916,26 +11941,44 @@
   };
   var BEND_HAND = ["r2_hold_mint", "r2_hold_yellow", "r2_hold_blue"], BEND_FOOT = ["r2_hold_grey", "r2_hold_red"];
   var RIG = window.CLIMB, bMix = RIG.mix, bSs = RIG.ss;
-  var bendKit = null, bendBad = false, bendWaiting = null, bendWarm = false, bendUse = BEND_LIVE && !window.__cruxTest; // "Bending climber:" tests turn this on
-  function bendLook(){ var v = climberVariantId(); return (v==="default" || v==="nopack") && !climbOutfitted(); }
-  function bendOn(){ return bendUse && !bendBad && !!bendKit && bendLook(); }
-  function bendLoad(cb){ // the sheet and the WebGL parts, once
-    if(bendBad || bendKit || !bendUse || !IMG.mascot.bend){ if(cb) cb(); return; }
-    if(bendWaiting){ if(cb) bendWaiting.push(cb); return; }
-    bendWaiting = cb ? [cb] : [];
-    function done(){ var w = bendWaiting; bendWaiting = null; w.forEach(function(f){ f(); }); }
-    var im = new Image();
-    im.onload = function(){
-      try{
-        var cv = document.createElement("canvas"), img = {}; cv.id = "bendCanvas"; cv.className = "bend-canvas"; cv.setAttribute("aria-hidden", "true"); cv.width = cv.height = 4;
-        Object.keys(BEND_INFO.sheet).forEach(function(n){ var q = BEND_INFO.sheet[n], p = img[n] = document.createElement("canvas"); p.width = q[2]; p.height = q[3]; p.getContext("2d").drawImage(im, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); });
-        bendKit = { canvas:cv, rig:new window.ClimbDraw(cv, img, { parts:BEND_INFO.parts, half:BEND_INFO.half, edge:BEND_INFO.edge, keep:!!window.__cruxTest }) };
-        cv.addEventListener("webglcontextlost", function(){ bendKit = null; bendBad = true; if(homeClimb && homeClimb.b) climbEnd(); });
-      }catch(e){ bendBad = true; bendKit = null; }
-      done();
-    };
-    im.onerror = function(){ bendBad = true; done(); };
-    im.src = IMG.mascot.bend;
+  var bendKit = null, bendBad = {}, bendWant = "", bendWaiting = [], bendWarm = false, bendUse = BEND_LIVE && !window.__cruxTest; // "Bending climber:" tests turn this on
+  // What he wears on the wall: the climber's own sheet, then every worn item's sheet over it in the item's colour, as on the floor. Every sheet is laid out alike (BEND_INFO.sheet), the hats have their own table.
+  function bendLook(){
+    var v = climberVariantId(), o = state.character.outfit || {}, skip = CLIMBER_VARIANTS[v].outfitSkip || {}, M = IMG.mascot, k = { sheet:v==="default" || v==="nopack" ? M.bend : (M.bendLook||{})[v], wear:[], hat:null };
+    var ok = OUTFIT_SLOTS.every(function(slot){
+      var it = o[slot] && OUTFIT_ITEMS[o[slot]], art = it && (it.art || o[slot]), src; if(!it || it.slot!==slot || !outfitUnlocked(it, state.level, outfitHolds) || skip[slot]===true) return true;
+      src = ((slot==="headband" ? M.bendHat : M.bendWear)||{})[art]; if(slot==="headband") k.hat = { art:art, src:src, tint:it.tint }; else k.wear.push({ src:src, tint:it.tint }); return !!src;
+    });
+    if(!ok || !k.sheet) return null; k.key = JSON.stringify(k); return bendBad[k.key] ? null : k;
+  }
+  function bendOn(){ var k = bendUse && bendKit && bendLook(); return !!k && bendKit.key===k.key; }
+  var BEND_PICS = {};
+  function bendPic(src, ok, no){ // one picture, kept; asked for again only after a failure
+    var im = BEND_PICS[src]; if(im && im.complete && im.naturalWidth) return ok(im);
+    if(!im){ im = BEND_PICS[src] = new Image(); im.src = src; }
+    im.addEventListener("load", function(){ ok(im); }, { once:true }); im.addEventListener("error", function(){ if(BEND_PICS[src]===im) delete BEND_PICS[src]; no(); }, { once:true });
+  }
+  function bendCut(im, table){ var img = {}; Object.keys(table).forEach(function(n){ var q = table[n], p = img[n] = document.createElement("canvas"); p.width = q[2]; p.height = q[3]; p.getContext("2d").drawImage(im, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); }); return img; }
+  function bendDress(k){ // paints the pieces, and makes the WebGL parts the first time
+    var c = document.createElement("canvas"), im = BEND_PICS[k.sheet], x = c.getContext("2d"), hat = null, cv, kit; c.width = im.naturalWidth; c.height = im.naturalHeight; x.drawImage(im, 0, 0);
+    k.wear.forEach(function(w){ x.drawImage(outfitTintCanvas(BEND_PICS[w.src], w.tint), 0, 0); });
+    if(k.hat) hat = { img:bendCut(outfitTintCanvas(BEND_PICS[k.hat.src], k.hat.tint), BEND_HATS.sheet), parts:BEND_HATS.parts, edge:BEND_HATS.edge[k.hat.art] };
+    var img = bendCut(c, BEND_INFO.sheet);
+    if(bendKit) bendKit.rig.dress(img, hat);
+    else {
+      cv = document.createElement("canvas"); cv.id = "bendCanvas"; cv.className = "bend-canvas"; cv.setAttribute("aria-hidden", "true"); cv.width = cv.height = 4;
+      kit = { canvas:cv, rig:new window.ClimbDraw(cv, img, { parts:BEND_INFO.parts, half:BEND_INFO.half, edge:BEND_INFO.edge, keep:!!window.__cruxTest }) }; kit.rig.dress({}, hat); bendKit = kit;
+      cv.addEventListener("webglcontextlost", function(){ if(bendKit!==kit) return; bendKit = null; bendUse = false; if(homeClimb && homeClimb.b) climbEnd(); });
+    }
+    bendKit.key = k.key; bendKit.rig.pack = climberVariantId()!=="nopack";
+  }
+  function bendLoad(cb){ // dresses him as he is now, if he isn't yet; loads only what he wears
+    var k = bendUse && bendLook(); if(!k || (bendKit && bendKit.key===k.key)){ if(cb) cb(); return; }
+    if(cb) bendWaiting.push(cb); if(bendWant===k.key) return; bendWant = k.key;
+    var srcs = [k.sheet].concat(k.wear.map(function(w){ return w.src; }), k.hat ? [k.hat.src] : []), left = srcs.length;
+    function done(){ bendWant = ""; var w = bendWaiting; bendWaiting = []; w.forEach(function(f){ f(); }); }
+    function bad(){ if(bendWant!==k.key) return; bendBad[k.key] = true; done(); }
+    srcs.forEach(function(src){ bendPic(src, function(){ if(--left || bendWant!==k.key) return; try{ bendDress(k); }catch(e){ if(!bendKit) bendUse = false; bendBad[k.key] = true; } done(); if(homeClimb && homeClimb.b && homeClimb.b.P && !homeClimb.b.raf) bendPaint(homeClimb, homeClimb.b.P, homeClimb.b.M); }, bad); });
   }
 
   /* ---- places ---- */
@@ -12015,7 +12058,7 @@
   }
   function bendPaint(c, P, M, on, dt){ // on: how much of his shadow is on the wall (0 in the air)
     var b = c.b, hip = bendAt(M, P.x, P.y), box = bendBox(c, hip), d = box[2], L = BEND_LIGHTS[c.envId] || BEND_LIGHT, kit = bendKit.rig; b.P = P; b.M = M;
-    kit.pack = climberVariantId()==="default"; if(b.fresh || !dt) kit.still(P); else kit.step(P, dt); b.fresh = false;
+    if(b.fresh || !dt) kit.still(P); else kit.step(P, dt); b.fresh = false;
     b.over = kit.draw(P, function(x, y){ var q = bendAt(M, x, y); return [(q[0]-box[0])*d, (q[1]-box[1])*d]; }, { dir:L.dir, key:L.key, pow:L.pow, amb:L.amb, shadow:L.shadow*on }, M.k*d).over;
     // the hidden sprite stays with him: it takes the finger, and says where he is (and which hand is high) when he leaves the wall
     var left = -RIG.side(Math.floor((P.m||0)+0.45)+1)<0, key = left ? "RL" : "RR", at = bendHipOf(key); climbDraw({ key:key, a:at, P:hip, th:M.a*180/Math.PI, s:M.k*0.625, mir:false });
@@ -12052,12 +12095,14 @@
       c.idx = climbClamp(Math.round(b.s), R.lo, R.hi);
       var grabbed = Math.floor(b.s+0.38); if(grabbed!==b.grab){ if(grabbed>b.grab) sfx("grab", grabbed); b.grab = grabbed; }
       var still = b.s===b.want && !c.dragging; c.busy = !still;
+      if(still && c.auto && !c.pend && (c.auto.wait -= dt)<=0) bendAutoNext(c); if(homeClimb!==c || b.act) return bendAgain(c);
       if(still && b.onward && !c.pend && (b.onward.wait -= dt)<=0){ var on = b.onward.to; bendGo(c, on); }
       if(still && c.idx===c.desired){ if(c.goal && !c.pend) c.goal = null; if(c.pend) climbRunPending(c); if(homeClimb!==c) return; }
       if(!b.act) bendPaint(c, bendBreath(c, bendPose(c.R, b.s), dt), c.R, 1, dt);
     }
-    if(homeClimb===c && !b.raf) b.raf = requestAnimationFrame(bendTick);
+    bendAgain(c);
   }
+  function bendAgain(c){ if(homeClimb===c && !c.b.raf) c.b.raf = requestAnimationFrame(bendTick); }
   function bendStart(c){ if(prefersReducedMotion){ bendStill(c); return; } if(!c.b.raf){ c.b.t = performance.now(); c.b.raf = requestAnimationFrame(bendTick); } }
   function bendStop(c){ if(c.b && c.b.raf){ cancelAnimationFrame(c.b.raf); c.b.raf = 0; } }
   function bendStill(c){ var b = c.b; b.act = null; b.s = b.want = c.idx; b.v = b.fast = b.pause = 0; c.busy = false; bendShow(true); bendPaint(c, bendPose(c.R, c.idx), c.R, 1, 0); }
@@ -12070,7 +12115,7 @@
     var b = c.b; b.want = climbClamp(want, c.R.lo, c.R.hi); b.fast = fast || 0; b.onward = null; c.desired = Math.round(b.want); if(prefersReducedMotion){ c.idx = c.desired; bendStill(c); }
   }
   function bendGoTo(c, t){
-    var T = [t.x+t.w/2, t.y+t.h/2], b = c.b, s; if(c.mode==="fall") return false;
+    var T = [t.x+t.w/2, t.y+t.h/2], b = c.b, s; bendAutoStop(); if(c.mode==="fall") return false;
     if(c.mode!=="wall" || b.act || b.want!==b.s || c.dragging){ // the move he is in lands first
       if(c.pend!==t.id) b.tries = null; c.pend = t.id; c.goal = { id:t.id, idx:null }; c.drag = null; c.dragging = false; if(c.mode==="wall" && !b.act) bendGo(c, b.v<0 ? Math.floor(b.s) : Math.ceil(b.s)); if(prefersReducedMotion) climbRunPending(c); return true;
     }
@@ -12169,6 +12214,19 @@
     var y = r.kind==="sit" ? PERCH_SEAT : 945/1536; return bendFall(c, { hip:[g.left0+g.boxW/2+r.dx, g.top0+g.boxH/2+(r.dy||0)+(y-0.5)*g.boxH*s], k:g.boxW/640*s, done:function(){ perchTo(id); } });
   }
 
+  /* ---- by himself: when Home has been quiet for a while he goes for a climb: on, up, a rest, down again, and a hop to the floor. Any touch makes it an ordinary climb that stays where you leave it ---- */
+  var bendAutoTimer = 0;
+  function bendAutoCan(){ return bendOn() && !prefersReducedMotion && !homeClimb && !homePerch && !perchRun && !perchG && !arrangeMode && !motionPlaying && !cm && !document.getElementById("view-home").hidden && document.visibilityState==="visible" && !document.querySelector(".modal-overlay:not([hidden])") && !petsBusy() && !petList.some(function(p){ return p.onClimber; }); }
+  function bendAutoGo(){ if(!bendAutoCan() || !climbMount()) return false; homeClimb.auto = { step:0, wait:0.5 }; return true; }
+  function bendAutoNext(c){
+    var a = c.auto, R = c.R; a.step++;
+    if(a.step===1){ a.wait = 5+Math.random()*4; bendGo(c, Math.min(R.hi, c.idx+(Math.random()<0.6 ? 9 : 2))); }
+    else if(a.step===2){ a.wait = 0.4; bendGo(c, R.lo); }
+    else bendFall(c);
+  }
+  function bendAutoStop(){ if(homeClimb) homeClimb.auto = null; }
+  function bendAutoPlan(wait){ clearTimeout(bendAutoTimer); if(prefersReducedMotion) return; bendAutoTimer = setTimeout(function(){ if(bendAutoGo()) bendAutoPlan(120000); else bendAutoPlan(15000); }, wait*(0.8+Math.random()*0.5)); }
+
   /* ---- carried: he hangs from the finger (or the mouse) by the back of his shirt ----
      The point he is held by follows the finger on a stiff spring; under it his body swings, and his legs swing under his hips a little later and kick. Over the climbing wall he turns to face it, comes down to
      climbing size and reaches for the holds. bendDrop: on the wall he takes the nearest holds and climbs on by himself, on another target he goes there, anywhere else he drops to the floor. */
@@ -12252,7 +12310,7 @@
 
   /* ---- the finger ---- */
   function bendDown(c, e){
-    var b = c.b; if(c.mode!=="wall" || b.act) return false; if(e.pointerType==="mouse" && e.button!==0) return false;
+    var b = c.b; bendAutoStop(); if(c.mode!=="wall" || b.act) return false; if(e.pointerType==="mouse" && e.button!==0) return false;
     if(c.drag){ var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){} if(c.drag.id===e.pointerId && cap) return false; }
     var xy = climbXY(e); c.samples = [{ t:e.timeStamp, y:xy[1] }]; c.goal = null; c.pend = null; b.tries = null; bendGo(c, Math.round(b.s)); c.drag = { x0:xy[0], y0:xy[1], s0:b.s, idx0:c.idx, id:e.pointerId, moved:false }; c.dragging = true;
     try{ document.getElementById("characterStage").setPointerCapture(e.pointerId); }catch(err){} e.preventDefault(); return true;
@@ -12262,11 +12320,11 @@
     var b = c.b, v = climbVelY(c); if(v<-0.9 && c.samples.length>2 && performance.now()-b.t<200){ bendGo(c, Math.round(b.s)+2); return; }
     bendGo(c, Math.round(b.want+climbClamp(b.v*0.12, -0.45, 0.45)), climbClamp(Math.abs(b.v), 1.4, 3));
   }
-  if(!window.__cruxTest) setTimeout(function(){ bendWarm = true; if(bendLook()) bendLoad(); }, 1200);
+  if(!window.__cruxTest) setTimeout(function(){ bendWarm = true; bendLoad(); }, 1200);
   /* ==== END BEND CLIMBER ==== */
   climbPreload(function(){}); // warm the frames at start (mid frames only when they can be drawn)
   if(window.__cruxTest) window.__cruxClimb = { // dev/tests.html only
-    bend:function(on, cb){ bendUse = !!on; if(on) bendLoad(cb || function(){}); else if(homeClimb && homeClimb.b) climbEnd(); }, bendOn:bendOn, bendPose:bendPose, bendTurn:bendTurn, bendState:function(){ var c = homeClimb, b = c && c.b; if(!b) return null; function sc(q, f){ return q.map(function(h, i){ return bendAt(b.M, h[0], h[1]).concat(f[i]); }); }
+    bend:function(on, cb){ bendUse = !!on; if(on) bendLoad(cb || function(){}); else if(homeClimb && homeClimb.b) climbEnd(); }, bendOn:bendOn, bendPose:bendPose, bendTurn:bendTurn, autoGo:bendAutoGo, autoState:function(){ return homeClimb && homeClimb.auto; }, bendState:function(){ var c = homeClimb, b = c && c.b; if(!b) return null; function sc(q, f){ return q.map(function(h, i){ return bendAt(b.M, h[0], h[1]).concat(f[i]); }); }
       return { s:b.s, want:b.want, act:!!b.act, carry:b.carry && { w:b.carry.w, a:b.carry.a, legs:b.carry.l, k:b.carry.k, p:b.carry.p.slice() }, onward:b.onward && b.onward.to, over:b.over, running:!!b.raf, lo:c.R.lo, hi:c.R.hi, P:b.P && { hip:bendAt(b.M, b.P.x, b.P.y), hand:sc(b.P.hand, b.P.handFree), foot:sc(b.P.foot, b.P.footFree), k:b.M.k } }; },
     bendSet:function(v){ var c = homeClimb, b = c.b; bendStop(c); b.s = b.want = v; b.v = 0; b.act = null; c.idx = c.desired = Math.round(v); bendShow(true); bendPaint(c, bendPose(c.R, v), c.R, 1, 0); }, bendGo:function(v){ var c = homeClimb; if(c && c.b) bendGo(c, v); },
     mount:climbMount, fall:climbFall, goTo:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbGoTo(t); }, tap:climbTap, wallTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbWallTarget(t); }, nearest:function(id){ var c = homeClimb, t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return c && t ? climbNearest(c, t) : -1; }, jumpTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbJumpTarget(t); }, act:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbAct(t); }, smooth:perchSmoother, mountMs:CLIMB_MOUNT_MS, fallMs:CLIMB_FALL_MIN_MS, end:function(){ climbEnd(); }, finish:climbFinishNow, relayout:function(){ climbRelayout(selectedEnvironment()); }, chalk:function(){ if(homeClimb && homeClimb.mode==="wall") climbShowChalk(homeClimb); },
@@ -14615,7 +14673,7 @@
   (function(){ var rb = document.getElementById("resetBtn"), armed = 0, tm = null, label = rb.textContent;
     function disarm(){ armed = 0; clearTimeout(tm); rb.textContent = label; }
     rb.addEventListener("click", function(){
-      if(timer.running && timer.phase==="work" && !autoRestOn() && !armed){ armed = 1; label = rb.textContent; rb.textContent = "Tap to reset"; tm = setTimeout(disarm, 3000); return; }
+      if(timer.running && !autoRestOn() && (timer.phase==="work" || timer.program) && !armed){ armed = 1; label = rb.textContent; rb.textContent = "Tap to reset"; tm = setTimeout(disarm, 3000); return; }
       disarm(); resetTimer({ keepCustom:true });
     }); })();
   document.getElementById("timerBackBtn").addEventListener("click", function(){ timerSkip(-1); });
@@ -14690,7 +14748,7 @@
   document.getElementById("planToggle").addEventListener("click", function(){
     var s = getActiveSession();
     if(!s) return;
-    s.planHidden = !s.planHidden;
+    s.planHidden = planIsOpen(s);
     saveState(); renderPlan(s);
   });
   document.getElementById("logFlash").addEventListener("click", function(){ logAttempt("flash"); });
@@ -15604,16 +15662,27 @@
     if(!upd.pending || upd.dismissed) return;
     if(updAppBusy()) updHideBanner(); else updShowBanner();
   }
+  function updCachedSig(){ // signature of the page copy the service worker holds, or null when there is none to read
+    var e = updEnv(), cs = e.caches!==undefined ? e.caches : (window.caches || null);
+    if(!cs || !cs.match) return Promise.resolve(null);
+    return Promise.resolve().then(function(){ return cs.match(new URL("index.html", document.baseURI).href); })
+      .then(function(res){ return res && res.ok ? updSignature(res.clone()) : null; }).catch(function(){ return null; });
+  }
   function updCheck(force){
     if(!updEnabled()) return Promise.resolve("off");
     var now = updNow();
     if(!force && upd.last && now-upd.last < UPD_MIN_MS) return Promise.resolve("throttled");
     upd.last = now;
     return updLive().then(function(sig){
-      if(upd.base===null){ upd.base = sig; return "base"; }
+      if(upd.base!==null) return sig;
+      // First check: the copy this page was loaded from is the one the service worker saved (the page is network-first, offline it
+      // is served from there). Its signature is the baseline, so a page that was opened offline still notices a later deploy.
+      return updCachedSig().then(function(c){ upd.base = c || sig; return upd.base===sig ? "base" : sig; });
+    }).then(function(sig){
+      if(sig==="base") return "base";
       if(sig!==upd.base){ upd.pending = true; updRefreshBanner(); return "new"; }
       return "same";
-    }).catch(function(){ return "offline"; });
+    }).catch(function(){ upd.last = 0; return "offline"; }); // a check that could not reach the network does not use up the 5 minutes
   }
   function updLoadVersion(){
     var el = document.getElementById("appVersionText");
@@ -15666,6 +15735,7 @@
   initAssets();
   scheduleAutoHop();
   cmAmbient(); // CLIMBER MOVES hook
+  bendAutoPlan(50000); // HOME CLIMB hook: now and then he climbs by himself
   startMascotAnimation();
   restoreTimer();
   updateWakeLock();

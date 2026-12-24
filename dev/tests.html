@@ -53,6 +53,8 @@ and the project rules. It runs on its own private copy of the data, never your r
   function qa(sel){ return Array.prototype.slice.call(D.querySelectorAll(sel)); }
   function visible(id){ var el = D.getElementById(id); return !!el && !el.hidden && !el.closest("[hidden]"); }
   async function click(el, ms){ if(typeof el==="string") el = $(el); el.click(); await wait(ms==null ? 150 : ms); }
+  // Reset the timer the way a person must: a running work phase or program asks for a second tap.
+  async function resetNow(ms){ await click("resetBtn", 60); if(/tap/i.test($("resetBtn").textContent)) await click("resetBtn", ms==null ? 150 : ms); else await wait(ms==null ? 150 : ms); }
   function fire(el, type){ el.dispatchEvent(new W.Event(type, { bubbles:true })); }
   async function type(el, value){ el.value = value; fire(el, "input"); await wait(450); }
   async function setGym(el, value){ fire(el, "focus"); el.value = value; fire(el, "input"); await wait(450); fire(el, "change"); await wait(100); }
@@ -294,7 +296,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="REST", "rest lost on a reload");
     await log("send"); var undo = qa("#toastStack .toast-action").pop(); await click(undo, 250);
     expect($("phaseLabel").textContent==="READY", "Undo left its rest running");
-    await log("send"); await click("resetBtn"); expect($("phaseLabel").textContent==="READY", "Reset didn't clear it");
+    await log("send"); await resetNow(); expect($("phaseLabel").textContent==="READY", "Reset didn't clear it");
     await goHome(); await click("openSettingsBtn"); await click(q('.switch[data-setting="autoRest"]')); await click("closeSettingsBtn");
     await startOrResume(); await log("send");
     expect(saved().settings.autoRest===false && $("phaseLabel").textContent==="READY", "it started with the switch off");
@@ -305,7 +307,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="WORK", "it replaced your running timer");
     await click("resetBtn"); await click("resetBtn"); /* a running work phase needs two taps */ await click(q('#presets [data-sets="5"]')); await log("send");
     expect(/READY/.test($("phaseLabel").textContent) && $("phaseLabel").textContent!=="READY", "it replaced a loaded program: "+$("phaseLabel").textContent);
-    await click("startBtn"); await click("startBtn"); await click("resetBtn"); await click("tbClearBtn");
+    await click("startBtn"); await click("startBtn"); await resetNow(); await click("tbClearBtn");
     await log("send"); expect($("phaseLabel").textContent==="REST", "no rest on a free timer");
     await click(q('#presets [data-work="60"]'));
     expect($("phaseLabel").textContent==="READY" && saved().timerDefaults.restSec===180, "the preset didn't take over: "+$("phaseLabel").textContent);
@@ -775,6 +777,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/s work/.test($("detailMeta").textContent), "session detail didn't open");
   });
 
+  test("Import safety: a saved session with no list of climbs, or settings that aren't a group, still loads", async function(){
+    var bad = clone(TEMPLATE); bad.settings = 5;
+    bad.sessions = [{ id:"x1", startedAt:Date.now()-7200000, endedAt:Date.now()-3600000, attempts:null, photos:"x", note:"" }, {}];
+    await boot(bad);
+    var st = saved();
+    expect(st && st.sessions.length===2 && st.sessions.every(function(x){ return Array.isArray(x.attempts) && !Array.isArray(x.photos) || Array.isArray(x.photos); }), "damaged sessions not repaired");
+    expect(!D.getElementById("saveGuardBanner"), "a damaged save paused saving");
+    await goHome(); await click("openProgressBtn", 250);
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
@@ -1011,6 +1023,18 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!/Focus today/.test(planText().body), "focus shown with no logged fall reasons");
   });
 
+  test("Today's plan: folds to one line after the first climb, and a tap still wins", async function(){
+    await boot(TEMPLATE); await startOrResume();
+    expect(!$("planBody").hidden, "plan should be open before any climb");
+    await click("logSend", 300);
+    expect($("planBody").hidden && /Show/.test($("planToggle").textContent), "plan didn't fold after the first climb");
+    expect(/2 On \/ 2 Off/.test($("planWhyShort").textContent), "folded line: "+$("planWhyShort").textContent);
+    await click("planToggle");
+    expect(!$("planBody").hidden, "Show didn't reopen it");
+    await click("logSend", 300);
+    expect(!$("planBody").hidden, "an explicit Show was overridden by the next climb");
+  });
+
   test("Today's plan: Hide sticks after a reload; the timer button won't change a running timer", async function(){
     await boot(planSave([{ daysAgo:3 }])); await startOrResume();
     await click("planToggle");
@@ -1022,7 +1046,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var before = saved().timerDefaults.workSec;
     await click(q(".plan-use-timer"), 200);
     expect(saved().timerDefaults.workSec===before, "the plan changed the timer while it was running");
-    await click("startBtn", 150); await click("resetBtn", 150);
+    await click("startBtn", 150); await resetNow(150);
   });
 
   // ---- Workouts (Phase 0) ----
@@ -1178,7 +1202,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("tbLoadBtn", 300);
     expect($("phaseLabel").textContent==="READY \u00b7 GET READY" && $("countdown").textContent==="00:05", "after load: "+$("phaseLabel").textContent+" "+$("countdown").textContent);
     expect($("workInput").disabled && !$("tbClearBtn").hidden, "free steppers should be disabled and Clear shown");
-    await click("startBtn", 300); await click("resetBtn", 300);
+    await click("startBtn", 300); await click("resetBtn", 100); await click("resetBtn", 300); /* a running program needs two taps */
     expect($("countdown").textContent==="00:05" && $("workInput").disabled && !$("tbClearBtn").hidden, "Reset dropped the custom program");
     await click("tbClearBtn", 300);
     expect($("phaseLabel").textContent==="READY" && !$("workInput").disabled && $("countdown").textContent==="00:45" && $("tbClearBtn").hidden, "Clear: "+$("phaseLabel").textContent);
@@ -1201,7 +1225,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var ends = T().phaseEndsAt;
     W.__cruxTimer.skip(1); W.__cruxTimer.skip(-1); W.__cruxTimer.add(15000);
     expect(T().phase==="work" && T().phaseEndsAt===ends && !T().program, "free mode changed by skip: "+T().phase);
-    await click("resetBtn", 200);
+    await resetNow(200);
     expect($("countdown").textContent==="00:45" && $("timerSkipRow").hidden, "reset in free mode");
   });
 
@@ -1287,7 +1311,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(T().phase==="done" && !T().running && $("phaseLabel").textContent==="DONE" && $("timerSkipRow").hidden, "not done: "+T().phase);
     expect(T().round===1, "round at done: "+T().round);
     expect(activeWorkout().index===idx0 && JSON.stringify(activeWorkout().steps)===st0, "custom skip advanced the workout");
-    await click("resetBtn", 200);
+    await resetNow(200);
     expect(T().phase==="idle" && T().program, "reset should keep the custom program");
     // running a custom program to natural completion must not call the runner either
     loadCustom([ph("work",700), ph("rest",600)]);
@@ -3600,7 +3624,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     loadCustom([{ kind:"rest", label:"REST", ms:4400, tag:"" }]); await click("startBtn", 50);
     S.sfx("badge", 0, 1500); await wait(1900);
     expect(badges()===1, "the badge played over the countdown");
-    await click("resetBtn", 100);
+    await resetNow(100);
   });
 
   test("Sounds: music schedules each note ahead of time and skips what a stall missed", async function(){
@@ -3659,7 +3683,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     // off (default): silent
     loadCustom(prog); await click("startBtn", 1200);
     expect(T().phase==="rest" && sp.spoken.length===0, "spoke with voice off: "+JSON.stringify(sp.spoken));
-    await click("resetBtn", 100);
+    await resetNow(100);
     // turn voice on and vibrate off through the Settings sheet
     await click("openSettingsBtn");
     q('.switch[data-setting="timerVoice"]').click(); q('.switch[data-setting="timerVibrate"]').click(); setTimerSetting("timerVolume", 40);
@@ -3839,6 +3863,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!W.__cruxTimer.get().running && $("resetBtn").textContent==="Reset", "second tap didn't reset");
     await click("startBtn", 100); await click("startBtn", 100); await click("resetBtn", 200);
     expect(!W.__cruxTimer.get().running && W.__cruxTimer.get().phase==="idle", "paused reset needed two taps");
+    // a loaded program is guarded in its rests too (a set rest can be 3 min of work to lose); its 10 s lead-in offers no game
+    await click(q('#presets [data-sets="3"]'), 300); await click("startBtn", 200);
+    expect($("phaseLabel").textContent.indexOf("GET READY")>=0 && $("playRestBtn").hidden, "lead-in offers Play");
+    await click("resetBtn", 100);
+    expect(W.__cruxTimer.get().running && /tap/i.test($("resetBtn").textContent), "one tap reset a running program's rest");
+    await click("resetBtn", 200);
+    expect(!W.__cruxTimer.get().running, "second tap didn't reset the program");
   });
   test("Saved timers: pinned chips come first, load the right program, obey the guards; fixed presets unchanged", async function(){
     var list = [ctEntry("t1", "Alpha", CFG_A, true), ctEntry("t2", "Beta", CFG_B, true), ctEntry("t3", "Gamma", CFG_A, false)];
@@ -3858,7 +3889,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var before = JSON.stringify(W.__cruxTimer.get().program);
     qa("#presets .preset-pinned")[1].click(); qa("#tbSaved [data-load]")[1].click(); await wait(150);
     expect(JSON.stringify(W.__cruxTimer.get().program)===before, "program changed while running");
-    await click("resetBtn", 200);
+    await resetNow(200);
     // a fixed preset still works (after clearing the custom program)
     await click("tbClearBtn", 200);
     await click(qa("#presets .chip").find(function(c){ return /Limit Boulder/.test(c.textContent); }), 200);
@@ -3926,19 +3957,19 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click(q("#setLogStrip .sl-skip"), 100);
     expect(!stripUp() && active().setLog.length===0, "Skip logged or left the strip");
     // step 2 skip from work does not offer or log
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 100);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 100);
     W.__cruxTimer.skip(1);
     expect(T().phase==="rest" && !stripUp() && active().setLog.length===0, "skip control offered/logged a set");
     // work phase 1 ends, strip up, then the next work phase starting dismisses it
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     expect(stripUp(), "strip missing for dismissal test");
     W.__cruxTimer.skip(1);
     expect(T().phase==="work" && stripUp() && active().setLog.length===0, "next work phase dismissed the strip (it should stay until Save/Skip)");
     // remembered load: save 30 kg for HANG, next strip defaults to it
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     q("#setLogStrip .sl-kg").value = "30"; fire(q("#setLogStrip .sl-kg"), "input");
     await click(q("#setLogStrip .sl-save"), 100);
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     expect(stripUp() && q("#setLogStrip .sl-kg").value==="30", "load not remembered: "+q("#setLogStrip .sl-kg").value);
     expect(q("#setLogStrip .sl-save").disabled===false, "Save disabled with a default load");
     expect(active().setLog.length===1 && active().setLog[0].rpe===null && active().setLog[0].load===30, "entry: "+JSON.stringify(active().setLog));
@@ -4041,7 +4072,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Custom program: only the Reset button keeps it; ending a session then starting a new one does not carry it over", async function(){
     await boot(workoutSave()); await startOrResume();
     loadCustom(SKIP_PROG());
-    await click("startBtn", 100); await click("resetBtn", 100);
+    await click("startBtn", 100); await resetNow(100);
     expect(T().program && T().programMeta.kind==="custom" && T().pIndex===0, "Reset button dropped the custom program");
     await click("finishSessionBtn", 300);
     expect(!T().program, "finishSession left the program loaded");
@@ -4106,7 +4137,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(q("#setLogStrip .sl-kg").value==="40", "typed load lost during work");
     await wait(1200);                                     // work 2 ends -> rest 2: replaced by the next offer
     expect(T().pIndex===3 && stripUp() && q("#setLogStrip .sl-kg").value==="", "not replaced by the next offer: "+T().pIndex);
-    await click("resetBtn", 100);
+    await resetNow(100);
     expect(!stripUp(), "Reset left the strip");
     // program ending on a rest drops an older offer
     loadCustom([{ kind:"work", label:"HANG", ms:300, tag:"" }, { kind:"rest", label:"REST", ms:300, tag:"" }]);
@@ -4164,7 +4195,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = []; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
     await boot(seed);
     var P = W.__cruxPets;
-    expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
+    expect(P.list().length===7 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===7, "expected Maggie, Pablo, a cat, two birds, the squirrel and Pluto");
     var dog = D.querySelector('[data-pet="maggie"]'), seen = [];
     function clip(){ return dog.getAttribute("data-clip"); }
     var left = dog.style.left;
@@ -4323,7 +4354,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Pets on Home: in every room the birds and the squirrel sit on a real edge, clear of the top buttons and of each other; floor pets don't pile up", async function(){
     var rooms = ["garage","homewall","local","club","dream"];
     for(var i=0; i<rooms.length; i++) for(var bare=0; bare<2; bare++){
-      var s = petSeed(rooms[i]); if(bare) s.character.decorations = []; await boot(s); await goHome(); await wait(250);
+      var s = petSeed(rooms[i]); s.settings.petsHidden = ["pluto"]; /* Pluto is optional and has his own check below */ if(bare) s.character.decorations = []; await boot(s); await goHome(); await wait(250);
       var P = W.__cruxPets, spots = P.perches(), top = q(".home-top").getBoundingClientRect(), where = rooms[i]+(bare ? " (bare)" : "");
       var birds = P.list().filter(function(p){ return p.kind==="bird"; }), floor = P.list().filter(function(p){ return p.kind!=="bird"; });
       expect(spots.length>=(bare ? 2 : 4), where+": only "+spots.length+" edges to sit on");
@@ -4334,6 +4365,17 @@ and the project rules. It runs on its own private copy of the data, never your r
       if(!bare) birds.forEach(function(p, a){ birds.slice(a+1).forEach(function(o){ expect(Math.hypot(o.x-p.x, o.y-p.y)>$("characterScene").clientWidth*0.1, where+": "+p.id+" and "+o.id+" share a spot"); }); });
       floor.forEach(function(p, a){ floor.slice(a+1).forEach(function(o){ expect(Math.abs(o.x-p.x)>$("characterScene").clientWidth*0.09, where+": "+p.id+" and "+o.id+" overlap"); }); });
     }
+  });
+  test("Pets on Home: Pluto shows when picked, is the biggest pet and stays put (idle sheet only)", async function(){
+    await boot(petSeed("garage")); await goHome(); await wait(300);
+    var P = W.__cruxPets, pl = P.list().filter(function(p){ return p.id==="pluto"; })[0], wd = function(p){ return p.el.getBoundingClientRect().width; };
+    expect(!!pl, "Pluto shows when picked");
+    P.list().forEach(function(p){ if(p.id!=="pluto") expect(wd(pl)>wd(p), "Pluto is bigger than "+p.id); });
+    expect(P.walk("pluto")===false, "with no walk sheet he does not glide");
+    var s2 = petSeed("garage"); s2.settings.petsHidden = ["cat","bird1","bird2","squirrel"]; await boot(s2); await goHome(); await wait(300);
+    var dogs = P.list().filter(function(p){ return p.kind==="dog"; });
+    expect(dogs.length===3, "three dogs out");
+    dogs.forEach(function(p, a){ dogs.slice(a+1).forEach(function(o){ expect(Math.abs(o.x-p.x)>$("characterScene").clientWidth*0.09, p.id+" and "+o.id+" overlap"); }); });
   });
   test("Pets on Home: a walk picks up speed, slows down and never jumps; the legs follow the ground; a tap stops him where he is", async function(){
     await boot(petSeed()); await goHome(); await wait(300);
@@ -5451,16 +5493,25 @@ and the project rules. It runs on its own private copy of the data, never your r
   async function bendOnWall(){ var C = W.__cruxClimb; expect(C.mount(), "he can't get on the wall"); await until(function(){ var s = C.state(), b = C.bendState(); return s && s.mode==="wall" && b && !b.act; }, 6000, "him to be on the wall"); return C; }
   function bendCovered(){ var c = D.getElementById("bendCanvas"); return !!c && c.style.display!=="none" && $("characterWander").classList.contains("bend-on"); }
 
-  test("Bending climber: he climbs the Home Wall, with the backpack and without, on holds that are on the board; another look or an outfit doesn't get him", async function(){
+  test("Bending climber: he climbs the Home Wall, with the backpack and without, on holds that are on the board", async function(){
     for(var look of ["nopack", "default"]){
       await bendBoot("homewall", look); var C = W.__cruxClimb;
       expect(C.bendOn(), look+": the bending climber is off"); await bendOnWall(); var b = C.bendState(), R = C.route(), g = C.geo(), L = C.limits();
       expect(bendCovered(), look+": his canvas is not on show"); expect(b.hi-b.lo>=3, look+": only "+(b.hi-b.lo)+" moves on this wall");
       for(var n=b.lo; n<=b.hi+1; n++){ expect(C.inside(R.poly, R.H[n])>0 && R.H[n][0]>L.xLo && R.H[n][1]>L.yLo, look+": hand hold "+n+" is off the board or the screen"); expect(C.inside(R.poly, R.F[n])>0 && R.F[n][1]<g.floorY, look+": foothold "+n+" is off the board or under the floor"); }
     }
-    await bendBoot("homewall", "slate"); expect(!W.__cruxClimb.bendOn(), "a recoloured climber has no pieces yet"); expect(W.__cruxClimb.mount(), "a recoloured climber can't climb");
-    await until(function(){ return W.__cruxClimb.state() && W.__cruxClimb.state().mode==="wall"; }, 5000, "the drawn climber on the wall"); expect(!W.__cruxClimb.bendState() && !bendCovered(), "the bending climber showed for another look");
-    await bendBoot("homewall", "nopack", function(s){ s.character.outfit = { headband:"teal-knit" }; }); expect(!W.__cruxClimb.bendOn(), "an outfit has no pieces yet");
+  });
+
+  // the share of his painted pixels near a colour's hue: [red, green, blue], judged by which channel leads
+  function bendHue(test){ var c = D.getElementById("bendCanvas"), k = D.createElement("canvas"); k.width = c.width; k.height = c.height; var x = k.getContext("2d"); x.drawImage(c, 0, 0); var p = x.getImageData(0, 0, k.width, k.height).data, n = 0, all = 0; for(var i=0;i<p.length;i+=16){ if(p[i+3]<250) continue; all++; if(test(p[i], p[i+1], p[i+2])) n++; } return n/Math.max(1, all); }
+  var bendBlue = function(r, g, b){ return b>r+35 && b>g+15; }, bendRed = function(r, g, b){ return r>120 && r>g*2.4 && r>b*2.2; }, bendGreen = function(r, g, b){ return g>r+14 && g>b+4; };
+  test("Bending climber: every climber and every outfit climbs this way, in its own colours, and a change of clothes comes along", async function(){
+    var none = {}; for(var look of ["nopack", "default", "slate", "moss", "sandstone"]){ await bendBoot("homewall", look, function(s){ s.settings.devLevel = 40; }); expect(W.__cruxClimb.bendOn(), look+" has no pieces"); await bendOnWall(); expect(bendCovered(), look+" is not on show"); none[look] = [bendHue(bendRed), bendHue(bendGreen), bendHue(bendBlue)]; }
+    expect(none.moss[1]>0.10 && none.nopack[1]<0.05, "Moss isn't green on the wall: "+none.moss+" / "+none.nopack); expect(none.slate[0]>none.nopack[0]+0.02, "Slate's shirt isn't red on the wall: "+none.slate);
+    await bendBoot("homewall", "default", function(s){ s.settings.devLevel = 40; s.character.outfit = { headband:"beanie-red", shirt:"tee-navy", shorts:"shorts-denim", chalkbag:"purple-bag", shoes:"blue" }; }); expect(W.__cruxClimb.bendOn(), "an outfit has no pieces"); await bendOnWall();
+    expect(bendHue(bendRed)>none.default[0]+0.06, "no red beanie on the wall"); expect(bendHue(bendBlue)>none.default[2]+0.06, "no blue clothes on the wall");
+    var items = W.__cruxOutfit.items, arts = {}; Object.keys(items).forEach(function(id){ var it = items[id]; arts[it.slot+"/"+(it.art||id)] = id; });
+    for(var a in arts){ await bendBoot("homewall", "default", function(s){ s.settings.devLevel = 40; s.character.outfit = {}; s.character.outfit[a.split("/")[0]] = arts[a]; }); expect(W.__cruxClimb.bendOn(), a+" has no pieces for the wall"); }
   });
 
   ["garage", "local", "club", "dream"].forEach(function(room){
@@ -5474,7 +5525,7 @@ and the project rules. It runs on its own private copy of the data, never your r
         expect(C.goTo(t.id), t.id+": he won't go");
         await until(function(){ var s = C.state(), q = C.bendState(); return s && !s.pend && !s.busy && s.idx===s.desired && q && !q.act && Math.min.apply(null, q.P.hand.map(function(p){ return Math.hypot(p[0]-t.x-t.w/2, p[1]-t.y-t.h/2); }))<1.5; }, 15000, "a hand on "+t.id);
       }
-      C.end(); await bendBoot(room, "slate"); expect(!W.__cruxClimb.mount(), "the drawn climber climbs here: that climb is for the Home Wall only");
+      C.end(); W.__cruxClimb.bend(false); expect(!W.__cruxClimb.mount(), "the drawn climber climbs here: that climb is for the Home Wall only");
     });
   });
 
@@ -5563,6 +5614,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     if(D.visibilityState==="visible"){ await until(function(){ return M.eligible(); }, 5000, "him to stand still"); expect(M.play("stretch"), "no stretch: "+M.why()); await until(function(){ return $("characterBody").classList.contains("cm-on"); }, 3000, "the stretch to show"); await wait(200); c = stageCenter();
       expect(D.elementFromPoint(c.x, c.y)===$("characterStage"), "a finger goes through him while he stretches"); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointermove", "mouse", c.x+30, c.y-30); expect(C.state() && C.state().mode==="carry" && !M.state(), "a stretching climber can't be picked up"); ptr("pointerup", "mouse", c.x+30, c.y-30); await until(function(){ return !C.state(); }, 3000, "him to land"); }
     await wait(300); W.__cruxMotion.play("tap"); await wait(120); c = stageCenter(); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointermove", "mouse", c.x+30, c.y-30); expect(C.state() && C.state().mode==="carry", "a stepping climber can't be picked up"); ptr("pointerup", "mouse", c.x+30, c.y-30); await until(function(){ return !C.state(); }, 3000, "him to land"); await wait(100); expect(!W.__cruxMotion.playing() && fileOf(stageSrc()).indexOf("idle/idle-01")>-1, "the step came back");
+  });
+
+  test("Bending climber: on a quiet Home he climbs by himself, comes down again and stands where he did; a touch makes it yours; never from a perch or with a sheet open", async function(){
+    await bendBoot("homewall", "nopack", function(s){ s.settings.pets = false; }); var C = W.__cruxClimb, P = W.__cruxPerch, before = JSON.stringify(saved()); await until(function(){ return !W.__cruxMotion.playing(); }, 4000, "him to stand still");
+    expect(C.autoGo(), "he won't climb by himself"); var top = 0; await until(function(){ var b = C.bendState(); if(b) top = Math.max(top, b.s-b.lo); return !C.state(); }, 45000, "him to climb and come down again"); expect(top>=2, "he only climbed "+top.toFixed(1)+" moves"); await wait(100);
+    expect(!bendCovered() && fileOf(stageSrc()).indexOf("idle/idle-01")>-1 && C.pending()===0 && JSON.stringify(saved())===before, "something is left over");
+    expect(C.autoGo() && C.autoState(), "not a second time"); await until(function(){ var b = C.bendState(); return C.state().mode==="wall" && b && !b.act; }, 5000, "him to be on the wall"); var c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointerup", "mouse", c.x, c.y); expect(!C.autoState(), "a touch should make it your climb"); C.end();
+    await click("settingsBtn", 200).catch(function(){}); if(D.querySelector(".modal-overlay:not([hidden])")){ expect(!C.autoGo(), "he climbed behind an open sheet"); D.dispatchEvent(new W.KeyboardEvent("keydown", { key:"Escape", bubbles:true })); }
+    P.reduced(true); try { expect(!C.autoGo(), "never with reduced motion"); } finally { P.reduced(false); }
   });
 
   test("Bending climber: the turn is round and steady: head first, hips last, and it ends exactly facing the wall and facing us", async function(){
