@@ -4176,7 +4176,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var seed = clone(TEMPLATE); seed.settings.pets = true; seed.settings.petsHidden = []; seed.settings.devLevel = 50; seed.character.decorations = ["hangboard"];
     await boot(seed);
     var P = W.__cruxPets;
-    expect(P.list().length===6 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===6, "expected Maggie, Pablo, a cat, two birds and the squirrel");
+    expect(P.list().length===7 && D.querySelectorAll("#petsLayer .pet .pet-pic").length===7, "expected Maggie, Pablo, a cat, two birds, the squirrel and Pluto");
     var dog = D.querySelector('[data-pet="maggie"]'), seen = [];
     function clip(){ return dog.getAttribute("data-clip"); }
     var left = dog.style.left;
