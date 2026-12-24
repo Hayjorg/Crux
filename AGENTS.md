@@ -677,6 +677,13 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
   Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
 
+## Pet sizes and Pluto (2026-12-24)
+Hayden: Maggie and Pablo are 5 lb, Pluto (Hayden's nephew's cane corso) is 140 lb. Maggie and Pablo `w` is 9.5 (was 14; the 44 px tap box stays); Pluto `w` 22, the biggest pet.
+- **Pluto** (`PET_DEFS`, art `pluto`, last in the list): hidden in a new save (`petsHidden` default has `"pluto"`; shown under Customize > Room > Pets out). Sheets so far: `idle` (256x240 cells), `curlup` and `asleep` (288x200, `PET_ANIM.pluto.lie`). Painted from Hayden's photos (refs and brief: project files `pluto/`, not in the repo). Blob ids empty until uploaded (rule 2).
+- **No walk, pickup or carry sheet yet** (needs the PC, from 12-30): `petWalk` and `petFetcher` skip a pet with no `walk` sheet, so he stays where he sits and never fetches; ambient sleep only if he has `curlup`. Missing clips fall back to `idle` in `petPlay`.
+- **Lying cell:** a pet may have `lie:[w,h]` in `PET_ANIM`; `petPlay` uses it for `curlup`/`asleep`, `petFloorSpot` keeps room for the wider shape at both edges. His curlup clip only breathes (no lie-down motion), so sleeping and waking go through the `petPose` dip, not a backwards play.
+- Floor pets are placed biggest first (`petsSync`), so the small dogs make room for him. Tests: "Pets on Home: Pluto ...".
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
