@@ -3922,7 +3922,7 @@
       lastLocation:"",
       settingsVersion:3,
       // devRoomLab: developer switch that reveals the Room Lab placement tool (off by default).
-      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false, autoRest:true }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
+      settings:{ theme:"system", mode:"simple", askGrade:false, askEffort:true, askReason:false, askNote:false, askClimbName:false, devRoomLab:false, welcomeSeen:false, pets:true, petBuddy:"maggie", petsHidden:["cat","bird1","bird2","squirrel","pluto"], devPreviewGyms:false, devLevel:0, devMode:false, devWallDays:0, devSeason:"", gameSound:true, appSound:true, music:false, timerVolume:70, timerVibrate:true, timerVoice:false, timerSetLog:false, autoRest:true }, // gameSound: soft Play sounds; timerVolume 0-100 (70 = the original loudness), timerVibrate, timerVoice: timer only; devWallDays, devSeason: THE WALL (removable), fake streak and season for testing
       // null = auto (always show your newest unlock, same as before); set once someone
       // actually picks something in Customize. Independent of each other on purpose.
       // decorations: ids from ACCESSORIES currently toggled on — not level-gated, applies
@@ -4086,6 +4086,8 @@
   }
   function normalizeState(parsed){
     var migrated = migrateIfNeeded(parsed);
+    // A damaged save can hold a number or text where a group of settings belongs; treat that as empty, never as a reason to fail to load.
+    ["counts","timerDefaults","settings","character"].forEach(function(k){ if(!migrated[k] || typeof migrated[k]!=="object" || Array.isArray(migrated[k])) migrated[k] = {}; });
     var base = defaultState();
     var merged = Object.assign(base, migrated, {
       counts: Object.assign(base.counts, migrated.counts||{}),
@@ -4166,7 +4168,7 @@
     function okId(v){ return typeof v==="string" && ID.test(v) ? v : (typeof v==="number" && isFinite(v) ? String(v) : uid()); }
     function num(v, dflt){ if(typeof v==="number") return isFinite(v) ? v : dflt; var n = (v===null || v===undefined || v==="") ? NaN : Number(v); return isFinite(n) ? n : dflt; }
     function media(list){
-      if(!Array.isArray(list)) return list;
+      if(!Array.isArray(list)) return [];
       return list.filter(function(p){ return p && typeof p==="object"; }).map(function(p){
         if(p.id!==undefined) p.id = okId(p.id);
         if(p.url!==undefined && typeof p.url!=="string") p.url = "";
@@ -4174,8 +4176,9 @@
         return p;
       });
     }
-    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object"; });
+    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object" && !Array.isArray(se); });
     st.sessions.forEach(function(se){
+      if(!Array.isArray(se.attempts)) se.attempts = []; // nothing readable to keep; the screens all read se.attempts directly
       se.id = okId(se.id);
       se.startedAt = num(se.startedAt, 0);
       ['location','note'].forEach(function(k){ if(se[k]!==undefined && typeof se[k]!=="string") se[k] = ""; });
@@ -8104,6 +8107,9 @@
       pablo_curlup: asset("pets/pablo-curlup.sheet.webp", "96a1ff822b9c3e4d7285477a191591ce"),
       pablo_happy: asset("pets/pablo-happy.sheet.webp", "eeb9e6eb3d2e798d59c976044ff5bf7c"),
       pablo_idle: asset("pets/pablo-idle.sheet.webp", "32091a77da3c818147fa4832f1d23a01"),
+      pluto_idle: asset("pets/pluto-idle.sheet.webp", ""), // blob ids empty until uploaded (rule 2)
+      pluto_curlup: asset("pets/pluto-curlup.sheet.webp", ""),
+      pluto_asleep: asset("pets/pluto-asleep.sheet.webp", ""),
       pablo_pet: asset("pets/pablo-pet.sheet.webp", "03096c1e5d076dbf0ab73565688ebf1a"),
       pablo_pickup: asset("pets/pablo-pickup.sheet.webp", "3f51b501b8e466351efd386a1faf4f40"),
       pablo_spin: asset("pets/pablo-spin.sheet.webp", "2a99d037c0cd7bb5721b46f936f7c03c"),
@@ -10277,13 +10283,14 @@
   // Only which pets are out is saved (`settings.petsHidden`). Each pose is a sprite sheet (8 x 6 = 48 frames) played here,
   // so a tap can start a clip from its first frame. A 200 ms tick picks what idle pets do; a rAF loop draws the frames.
   var PET_DEFS = [
-    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.13, 0.93], w:14, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
-    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.32, 0.955], w:14, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
+    { id:"maggie", kind:"dog", art:"maggie", name:"Maggie", at:[0.13, 0.93], w:9.5, taps:["happy","tilt","wave","surprise","beg","cheer"], tricks:["bow","rollover","spin","yawn","scratch","chew","tailchase","jumpjoy"] },
+    { id:"pablo", kind:"dog", art:"pablo", name:"Pablo", at:[0.32, 0.955], w:9.5, taps:["happy","tilt","wave","surprise","cheer"], tricks:["spin","rollover","bow","yawn","scratch","chew","sneeze"] },
     { id:"cat", kind:"cat", art:"cat", name:"Gym cat", at:[0.87, 0.93], w:11.5, taps:["happy","swat","groom","surprise"], tricks:["stretch","yawn","knead","pounce","loaf"] },
     { id:"bird1", kind:"bird", art:"green", name:"Green bird", spot:0, w:7, taps:["happy","bob","preen","surprise","cheer"], tricks:["flip","flap"] },
     { id:"bird2", kind:"bird", art:"blue", name:"Blue bird", spot:1, w:7, taps:["happy","bob","wave","surprise","cheer"], tricks:["flip","flap","preen","snack"] },
-    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:8.5, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] }];
-  var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]}}; // sheet cell sizes (px), from export_sheets.py
+    { id:"squirrel", kind:"bird", art:"squirrel", name:"Flying squirrel", spot:2, w:8.5, taps:["happy","sniff","wave","surprise","cheer"], tricks:["hover","acorn","yawn"] },
+    { id:"pluto", kind:"dog", art:"pluto", name:"Pluto", at:[0.68, 0.96], w:22, taps:["idle"], tricks:[] }]; // 140 lb cane corso; idle + curlup/asleep sheets so far (no walk, so he stays put)
+  var PET_ANIM = {"maggie":{"body":115,"sit":[188,181]},"pablo":{"body":113,"sit":[169,175]},"cat":{"body":118,"sit":[210,166]},"green":{"body":79,"sit":[116,114],"fly":[129,95]},"blue":{"body":73,"sit":[114,108],"fly":[129,94]},"squirrel":{"body":107,"sit":[194,157],"fly":[160,91]},"pluto":{"body":174,"sit":[256,240],"lie":[288,200]}}; // sheet cell sizes (px), from export_sheets.py
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
   // Ledges painted into each room (scene fractions, where the feet go). Decorations with a top edge to sit on come from PET_TOPS.
   var PET_LEDGES = { garage:[[0.69,0.523],[0.81,0.518],[0.62,0.585]], homewall:[[0.84,0.208],[0.73,0.722],[0.84,0.722]], local:[[0.84,0.567],[0.56,0.262]],
@@ -10306,7 +10313,8 @@
   function petPlay(p, clip, loop, then, fps){
     if(!IMG.pets[p.art+"_"+clip]) clip = then && IMG.pets[p.art+"_"+then] ? then : "idle";
     if(prefersReducedMotion && !loop && then){ clip = then; loop = true; }
-    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : size.sit, url = IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)];
+    var size = PET_ANIM[p.art], g = clip==="fly" ? size.fly : (clip==="curlup" || clip==="asleep") && size.lie ? size.lie : size.sit, // a pet may have its own cell for lying down (`lie`)
+         url = IMG.pets[p.art+"_"+(clip==="asleep" && !prefersReducedMotion ? "curlup" : clip)];
     p.clip = clip; p.loop = loop; p.then = then || null; p.fps = fps || 16; p.t0 = performance.now(); p.frame = -1; p.lap = 0; p.rev = false; p.next = null;
     p.el.setAttribute("data-clip", clip); p.url = url; p.wait = false;
     function show(){ p.pic.style.width = (g[0]/size.sit[0]*100)+"%"; p.pic.style.aspectRatio = g[0]+" / "+g[1]; p.pic.style.backgroundImage = 'url("'+url+'")'; p.frame = -1; petDraw(p, 0); }
@@ -10395,7 +10403,8 @@
       taken.push({ x0:q.goal[0]-qw/2, x1:q.goal[0]+qw/2, y0:q.goal[1]-qw, y1:q.goal[1], k:2.5 });
     });
     if(petBall && !petBall.busy && p.id!=="ball" && petBall.style.left){ var bx = parseFloat(petBall.style.left), by = parseFloat(petBall.style.top); taken.push({ x0:bx-12, x1:bx+12, y0:by-24, y1:by, k:1 }); } // not on top of the ball
-    for(var fx=0.09; fx<0.92; fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
+    var an = PET_ANIM[p.art], hw = an && an.lie ? p.w/100*an.lie[0]/an.body/2*1.05 : 0; // a pet that lies down in a wider cell keeps room for it at both edges
+    for(var fx=Math.max(0.09, hw); fx<Math.min(0.92, 1-hw+0.001); fx+=0.03) [0.885, 0.92, 0.952].forEach(function(fy){
       var x = b.x + b.w*fx, y = b.h*fy, s = petDepth(y, b)*w, cost = Math.abs(fx-want[0])*0.9 + Math.abs(fy-want[1])*1.5;
       taken.forEach(function(r){
         var ox = Math.min(x+s/2, r.x1) - Math.max(x-s/2, r.x0), oy = Math.min(y, r.y1) - Math.max(y-s*1.1, r.y0);
@@ -10445,6 +10454,7 @@
     if(p.clip==="carry" || p.clip==="pickup" || clip==="carry") start(); else petPose(p, start); // already on his feet
   }
   function petWalk(p){
+    if(!IMG.pets[p.art+"_walk"]) return false; // a pet with no walk sheet stays where he sits
     var b = petBox(), to = petFloorSpot(p, b, [0.08 + Math.random()*0.84, 0.9 + Math.random()*0.05], p.at[0]); if(!to) return false;
     p.at = to; var h = petHome(p, b); petGo(p, h[0], h[1], 46, "walk"); return true;
   }
@@ -10485,11 +10495,12 @@
   function petMidway(p){ return !prefersReducedMotion && !p.wait && p.clip!=="idle" && p.frame>4 && p.frame<43; }
   function petSleep(p){
     var go = function(){ petPlay(p, "curlup", false, "asleep"); };
-    p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; if(petMidway(p)) petPose(p, go); else go();
+    p.next = null; p.mode = "sleep"; p.after = null; p.nap = petClock + 150; if(petMidway(p) || PET_ANIM[p.art].lie) petPose(p, go); else go(); // a pet with a lying cell (Pluto) goes down through the dip: his clip only breathes, it has no lying-down
   }
   function petWake(p, then){ // then = what he does once he is up (else he sits)
     var from = p.clip==="asleep" ? 47 : p.clip==="curlup" ? p.frame : 0;
     p.mode = "react"; p.after = null; p.el.classList.remove("sleeping");
+    if(PET_ANIM[p.art].lie && !prefersReducedMotion) return petPose(p, function(){ if(then) then(); else petPlay(p, "surprise", false, "idle"); }); // his clip only breathes, so he gets up through the dip, not by playing it backwards
     if(from<5 || prefersReducedMotion){ if(then) return then(); return petPlay(p, "surprise", false, "idle"); }
     petPlay(p, "curlup", false, "idle", 26); p.rev = true; p.t0 -= (47-from)/26*1000; petDraw(p, from); p.after = then || null; // lying down, played backwards from where he is: he gets up again
   }
@@ -10557,7 +10568,7 @@
     })(t0);
   }
   function petFetcher(x){
-    var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch"; });
+    var free = petList.filter(function(p){ return p.kind!=="bird" && p.mode!=="fetch" && IMG.pets[p.art+"_walk"]; });
     free.sort(function(a, c){ return (a.mode==="sleep") - (c.mode==="sleep") || (a.fetched||0) - (c.fetched||0) || Math.abs(a.x-x) - Math.abs(c.x-x); });
     return free[0] || null;
   }
@@ -10642,7 +10653,7 @@
     var p = free[Math.floor(Math.random()*free.length)], roll = Math.random(); p.rest = petClock + 60;
     if(p.kind==="bird"){ if(roll<0.2 && petLand(p)) return; if(roll<0.45) return petLeaveClimber(p); }
     else if(roll<0.35 && petWalk(p)) return;
-    p.next = roll<0.88 ? function(){ petReact(p, p.taps.concat(p.tricks), true); } : function(){ petSleep(p); };
+    p.next = roll<0.88 || !IMG.pets[p.art+"_curlup"] ? function(){ petReact(p, p.taps.concat(p.tricks), true); } : function(){ petSleep(p); };
   }
   function petsStop(){
     clearInterval(petTimer); petTimer = 0; cancelAnimationFrame(petRaf); petRaf = 0; petQuiet = petClock + 20; petLater.forEach(clearTimeout); petLater = []; petList = []; petBall = null; petPlanned = "";
@@ -10681,7 +10692,7 @@
         p.trip = null; p.after = null; p.onClimber = false; p.pose = (p.pose || 0) + 1; p.el.classList.remove("walking","flying"); p.el.style.setProperty("--bank", "0deg"); petIdle(p);
       });
       if(petBall){ petBall.busy = petBall.hidden = false; petBall.go = (petBall.go || 0) + 1; }
-       petList.forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
+       petList.slice().sort(function(a, c){ return c.w - a.w; }).forEach(function(p){ if(p.kind!=="bird"){ p.at = petFloorSpot(p, b, PET_DEFS.filter(function(d){ return d.id===p.id; })[0].at); petHome(p, b); } }); }
     petList.forEach(function(p){ if(!p.onClimber && p.mode!=="walk" && p.mode!=="fetch" && p.mode!=="fly"){ var h = petHome(p, b); petPlace(p, h[0], h[1]); } });
     if(petBall && !petBall.busy) petBallReset();
     if(!petTimer) petTimer = setInterval(petTick, 200);
@@ -10785,7 +10796,7 @@
     else if(mood==="up" && was && rb.pet.art==="cat") rbFx(rb.pet, "wag");
     else rbFx(rb.pet, "");
   }
-  function rbIsDog(p){ return p.art==="maggie" || p.art==="pablo"; }
+  function rbIsDog(p){ return p.art==="maggie" || p.art==="pablo" || p.art==="pluto"; }
   function rbPlay2(p, clip){ if(p.clip!==clip) rbPlay(p, clip, true); } // don't restart a looping clip every tick
   function restBuddyResult(result){
     if(!rb) return;
