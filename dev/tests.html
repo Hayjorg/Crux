@@ -5563,6 +5563,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     });
   });
 
+  test("Bending climber: at the Crag he climbs the rock's own pockets and edges, and no hold is drawn on it", async function(){
+    await bendBoot("crag", "default", function(s){ s.character.decorations = ["hangbeam"]; s.settings.devLevel = 0; }); var C = W.__cruxClimb; await bendOnWall(); var b = C.bendState(), R = C.route();
+    expect(b.hi-b.lo>=3, "only "+(b.hi-b.lo)+" moves up the boulder"); expect(!D.getElementById("climbHolds") && !D.querySelector(".climb-holds img"), "a hold appeared on the rock");
+    for(var n=R.lo; n<=R.hi+1; n++){ var h = R.rung[n].h, on = R.S.filter(function(q){ return q.ref===h[2]; })[0]; expect(on && Math.hypot(on.x-h[0], on.y-h[1])<60, "hand "+n+" is on nothing"); }
+    for(var s=b.lo; s<=b.hi; s+=0.05) expect(W.CLIMB.solve(C.bendPose(R, s)).over<=1.04, "a limb is stretched at "+s.toFixed(2)); C.end();
+  });
+
   test("Bending climber: a climb is one connected movement: no jumps, holding hands and standing feet stay on their holds, limbs keep their length", async function(){
     await bendBoot("homewall"); var C = await bendOnWall(), R = C.route(), b = C.bendState(), last = null, way = null, N = 60;
     for(var i=0; i<=(b.hi-b.lo)*N; i++){
