@@ -350,7 +350,12 @@
   /* below the first screen */
   .home-more{padding-top:16px;}
   .climber-card{padding:14px 18px;margin-bottom:14px;text-align:center;}
-  .climber-card .character-name{margin-top:0;}
+  .climber-card .character-name{margin-top:0;font-size:22px;}
+  .climber-card .character-sub{font-size:12.5px;margin:0 0 10px;}
+  .climber-card .climber-xp{max-width:220px;margin:0 auto 10px;}
+  .climber-card .character-hint,.climber-card .environment-hint{font-size:12px;line-height:1.4;}
+  .climber-card .character-hint:not(:empty)::before{content:"Next: ";font-weight:700;color:var(--text);}
+  .climber-card .character-hint:empty{display:none;}
   /* The climber's habitat, not a headshot frame: room for the full jump arc plus a real room
      drawn into it (see roomSVG / garageSceneSVG in the script below) — walls, floor, and
      the climber's own earned gear placed like furniture, Animal-Crossing style, rather than one
@@ -2210,6 +2215,7 @@
       <section class="card climber-card">
         <p class="character-name" id="characterStageName">—</p>
         <p class="character-sub" id="characterSub">Level 1</p>
+        <div class="ps-mini-track climber-xp" role="progressbar" aria-label="XP toward the next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="climberXpTrack"><div class="ps-mini-fill" id="climberXpFill" style="width:0%"></div></div>
         <p class="character-hint" id="characterHint"></p>
         <p class="environment-hint" id="environmentHint"></p>
       </section>
@@ -9386,6 +9392,9 @@
     numBump("heroLevelNum", state.level);
     document.getElementById("heroLevelNum").textContent = state.level;
     document.getElementById("characterStageName").textContent = "Your climber";
+    var xpPct = Math.max(0, Math.min(100, Math.round(state.xp/xpForLevel(state.level)*100)));
+    document.getElementById("climberXpFill").style.width = xpPct+"%";
+    document.getElementById("climberXpTrack").setAttribute("aria-valuenow", String(xpPct));
     document.getElementById("characterSub").textContent = "Level "+state.level+(state.settings.devLevel>0 && state.level===state.settings.devLevel ? " (test)" : "")+" · "+mood.caption;
     var nextStage = CHARACTER_STAGES[unlockedChar.length];
     var charHint = document.getElementById("characterHint");
