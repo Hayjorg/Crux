@@ -4086,6 +4086,8 @@
   }
   function normalizeState(parsed){
     var migrated = migrateIfNeeded(parsed);
+    // A damaged save can hold a number or text where a group of settings belongs; treat that as empty, never as a reason to fail to load.
+    ["counts","timerDefaults","settings","character"].forEach(function(k){ if(!migrated[k] || typeof migrated[k]!=="object" || Array.isArray(migrated[k])) migrated[k] = {}; });
     var base = defaultState();
     var merged = Object.assign(base, migrated, {
       counts: Object.assign(base.counts, migrated.counts||{}),
@@ -4166,7 +4168,7 @@
     function okId(v){ return typeof v==="string" && ID.test(v) ? v : (typeof v==="number" && isFinite(v) ? String(v) : uid()); }
     function num(v, dflt){ if(typeof v==="number") return isFinite(v) ? v : dflt; var n = (v===null || v===undefined || v==="") ? NaN : Number(v); return isFinite(n) ? n : dflt; }
     function media(list){
-      if(!Array.isArray(list)) return list;
+      if(!Array.isArray(list)) return [];
       return list.filter(function(p){ return p && typeof p==="object"; }).map(function(p){
         if(p.id!==undefined) p.id = okId(p.id);
         if(p.url!==undefined && typeof p.url!=="string") p.url = "";
@@ -4174,8 +4176,9 @@
         return p;
       });
     }
-    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object"; });
+    st.sessions = st.sessions.filter(function(se){ return se && typeof se==="object" && !Array.isArray(se); });
     st.sessions.forEach(function(se){
+      if(!Array.isArray(se.attempts)) se.attempts = []; // nothing readable to keep; the screens all read se.attempts directly
       se.id = okId(se.id);
       se.startedAt = num(se.startedAt, 0);
       ['location','note'].forEach(function(k){ if(se[k]!==undefined && typeof se[k]!=="string") se[k] = ""; });
