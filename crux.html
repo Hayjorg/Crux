@@ -514,7 +514,7 @@
   .character-wander, .character-wander *{-webkit-tap-highlight-color:transparent;}
   .character-wander img{width:100%;height:auto;display:block;cursor:pointer;position:relative;filter:drop-shadow(0 6px 6px var(--shadow));
     -webkit-tap-highlight-color:transparent;outline:none;
-    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:manipulation;}
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:none;} /* a finger on the climber moves him, never the page */
   .character-wander img:focus, .character-wander img:active{outline:none;background:none;}
   /* The climber's eyes: a transparent layer holding only the edited eye pixels, stacked exactly on
      the sprite (same 2:3 canvas). Shown over the four breathing frames, whose eyes are
@@ -10208,16 +10208,15 @@
       if(g.state==="pressed"){
         var d = Math.hypot(g.x-g.x0, g.y-g.y0);
         if(g.climb){ if(d > (g.type==="mouse" || g.type==="pen" ? PERCH_MOUSE_PX : PERCH_TOUCH_PX)){ clearTimeout(g.timer); perchTimerCount--; perchG = null; } return; } // on the wall, moving is the climb drag: the press is no pick-up
-        if(g.type==="mouse" || g.type==="pen"){ if(d > PERCH_MOUSE_PX) perchArm(); }
-        else if(d > PERCH_TOUCH_PX){ clearTimeout(g.timer); perchTimerCount--; perchG = null; } // a swipe: a scroll, not a pick-up
+        if(d > (g.type==="mouse" || g.type==="pen" ? PERCH_MOUSE_PX : PERCH_TOUCH_PX)) perchArm(); // he comes along as soon as you move (touch-action:none on him: that never scrolls the page)
         return;
       }
       perchAim();
     });
     stage.addEventListener("pointerup", function(e){ if(perchG && e.pointerId===perchG.pointerId){ perchG.x = e.clientX; perchG.y = e.clientY; if(perchG.state!=="pressed") perchAim(); perchRelease(); } });
     stage.addEventListener("pointercancel", function(e){ if(perchG && e.pointerId===perchG.pointerId) perchAbort(); });
-    // once armed, the touch must not scroll the page (listener is non-passive so preventDefault counts)
-    stage.addEventListener("touchmove", function(e){ if(perchG && perchG.state!=="pressed" && e.cancelable) e.preventDefault(); }, { passive:false });
+    // the same for a browser that doesn't know touch-action:none (listener is non-passive so preventDefault counts)
+    stage.addEventListener("touchmove", function(e){ if(perchG && e.cancelable) e.preventDefault(); }, { passive:false });
     window.addEventListener("blur", perchAbort);
     document.addEventListener("keydown", function(e){ if(e.key==="Escape" && perchG) perchAbort(); });
     document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden"){ perchAbort(); if(perchRun) perchFinishRun(); } });
