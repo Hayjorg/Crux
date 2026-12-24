@@ -1011,6 +1011,18 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!/Focus today/.test(planText().body), "focus shown with no logged fall reasons");
   });
 
+  test("Today's plan: folds to one line after the first climb, and a tap still wins", async function(){
+    await boot(TEMPLATE); await startOrResume();
+    expect(!$("planBody").hidden, "plan should be open before any climb");
+    await click("logSend", 300);
+    expect($("planBody").hidden && /Show/.test($("planToggle").textContent), "plan didn't fold after the first climb");
+    expect(/2 On \/ 2 Off/.test($("planWhyShort").textContent), "folded line: "+$("planWhyShort").textContent);
+    await click("planToggle");
+    expect(!$("planBody").hidden, "Show didn't reopen it");
+    await click("logSend", 300);
+    expect(!$("planBody").hidden, "an explicit Show was overridden by the next climb");
+  });
+
   test("Today's plan: Hide sticks after a reload; the timer button won't change a running timer", async function(){
     await boot(planSave([{ daysAgo:3 }])); await startOrResume();
     await click("planToggle");
