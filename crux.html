@@ -12203,7 +12203,9 @@
     R.rung = best.rung; R.kind = best.kind; R.lo = best.lo; R.hi = best.hi; bendNames(R); return R;
   }
   function bendOnto(R, T){ // straight on to hold T, with one hand exactly on it, and a way on from there, up and down. -> the stance
-    var n = Math.random()<0.5 ? 0 : 1; bendBoth(R, T, n); bendTry(R, n, 1); bendTry(R, n, -1); return n;
+    var n = Math.random()<0.5 ? 0 : 1, t, best = null;
+    for(t=0; t<2 && !(best && best.moves>1); t++, n = 1-n){ bendBoth(R, T, n); bendTry(R, n, 1); bendTry(R, n, -1); if(!best || R.hi-R.lo>best.moves) best = { n:n, moves:R.hi-R.lo, rung:R.rung, kind:R.kind, lo:R.lo, hi:R.hi }; } // stuck there on one side: he turns the other way round
+    R.rung = best.rung; R.kind = best.kind; R.lo = best.lo; R.hi = best.hi; bendNames(R); return best.n;
   }
   function bendNext(R, i){ // the hold he could leap to from stance i when no hand reaches the next one: above him and not too far. null: none
     var A = R.rung[i+1].h, best = null, bd = 1e9; R.S.forEach(function(h){ var up = A[1]-h.y, d = Math.hypot(h.x-A[0], up); if(!h.foot && h.ref!==A[2] && h.ref!==R.rung[i].h[2] && up>90 && d<760 && d<bd){ bd = d; best = h; } }); return best;
