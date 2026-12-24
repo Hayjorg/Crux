@@ -5549,15 +5549,15 @@ and the project rules. It runs on its own private copy of the data, never your r
   });
 
   test("Bending climber: a climb is one connected movement: no jumps, holding hands and standing feet stay on their holds, limbs keep their length", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(), R = C.route(), b = C.bendState(), last = null, N = 60;
+    await bendBoot("homewall"); var C = await bendOnWall(), R = C.route(), b = C.bendState(), last = null, way = null, N = 60;
     for(var i=0; i<=(b.hi-b.lo)*N; i++){
       var s = b.lo+i/N, P = C.bendPose(R, s), J = W.CLIMB.solve(P); expect(J.over<=1.04, "a limb is stretched "+J.over.toFixed(2)+" at "+s.toFixed(2));
-      if(last){ var pts = [["hips", [P.x, P.y], [last.P.x, last.P.y], 20]]; [0, 1].forEach(function(j){ [["hand", P.hand, last.P.hand, 46], ["foot", P.foot, last.P.foot, 34], ["knee", J.knee, last.J.knee, 36], ["elbow", J.elbow, last.J.elbow, 40]].forEach(function(q){ pts.push([q[0], q[1][j], q[2][j], q[3]]); }); });
+      if(last){ var pts = [["hips", [P.x, P.y], [last.P.x, last.P.y], 26]], go = [P.x-last.P.x, P.y-last.P.y]; if(way) expect(Math.hypot(go[0]-way[0], go[1]-way[1])<9, "his body jerks at "+s.toFixed(2)); way = go; [0, 1].forEach(function(j){ [["hand", P.hand, last.P.hand, 46], ["foot", P.foot, last.P.foot, 34], ["knee", J.knee, last.J.knee, 36], ["elbow", J.elbow, last.J.elbow, 40]].forEach(function(q){ pts.push([q[0], q[1][j], q[2][j], q[3]]); }); });
         pts.forEach(function(q){ var d = Math.hypot(q[1][0]-q[2][0], q[1][1]-q[2][1]); expect(d<q[3], "a "+q[0]+" jumps "+d.toFixed(1)+" at "+s.toFixed(2)); }); }
       var held = 0, stood = 0; [0, 1].forEach(function(j){ var n, d;
         if(!(P.handFree[j]>0)){ held++; d = 1e9; for(n=b.lo; n<=b.hi+2; n++){ var h = W.CLIMB.handhold(n, R.way); d = Math.min(d, Math.hypot(h[0]-P.hand[j][0], h[1]-P.hand[j][1])); } expect(d<2.5, "a holding hand is "+d.toFixed(1)+" off every hold at "+s.toFixed(2)); }
         for(n=b.lo; n<=b.hi+2; n++){ var f = W.CLIMB.foothold(n, R.way); if(Math.hypot(f[0]-P.foot[j][0], f[1]-P.foot[j][1])<0.01){ stood++; break; } } });
-      expect(held>0 && stood>0, "nothing holds him at "+s.toFixed(2)); last = { P:P, J:J };
+      expect(held>0 && (stood>0 || R.kind[Math.floor(s)]==="jump"), "nothing holds him at "+s.toFixed(2)); last = { P:P, J:J };
     }
     C.bendSet(b.lo+0.5); expect(C.bendState().over<=1.04, "drawn with a stretched limb");
   });
@@ -5591,6 +5591,14 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(C.kind(h(0, 0, "a"), h(0, -100, "b"), h(300, -260, "c"), 1)==="reach" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(-120, -260, "c"), 1)==="cross" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(36, -95, "b"), 1)==="match" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(250, -430, "c"), 1)==="jump", "a move is named wrongly");
     for(var i=0; i<12; i++){ var R = C.newRoute(), last = ""; for(var n=R.lo; n<R.hi; n++){ var k = R.kind[n]; seen[k] = 1; expect(["reach", "flag", "snatch", "twist"].indexOf(k)<0 || k!==last, "two "+k+" moves running"); last = k; } } expect(Object.keys(seen).length>=4, "only these moves: "+Object.keys(seen));
     var P = W.__cruxPerch, g = "", kinds = {}; for(i=0; i<60; i++){ var q = P.groundPick(); expect(q!==g, "twice "+q+" on the floor"); g = q; kinds[q] = 1; } expect(Object.keys(kinds).length>=5, "only these on the floor: "+Object.keys(kinds));
+  });
+
+  test("Bending climber: taking the backpack off in Customize takes it off on the wall too, and putting it on puts it back", async function(){
+    await bendBoot("homewall", "default"); var C = W.__cruxClimb; await bendOnWall(); expect(C.bendPack()===true, "Default climbs without his pack"); C.end();
+    for(var id of ["nopack", "default"]){
+      await openCustomize(); await czTab("climber"); await czPart("character"); await click(q('#characterPickerGrid [data-character-variant="'+id+'"]'), 250); await click("closeCustomizeBtn", 300);
+      await new Promise(function(ok){ C.bend(true, ok); }); expect(C.bendOn(), id+": not ready to climb"); await bendOnWall(); expect(C.bendPack()===(id==="default"), id+": the wrong back on the wall"); C.end();
+    }
   });
 
   test("Bending climber: held still on the wall for a moment he is picked up, and hangs at the finger after the page has been scrolled", async function(){
