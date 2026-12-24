@@ -978,6 +978,15 @@ and the project rules. It runs on its own private copy of the data, never your r
   }
   function planText(){ return { why:$("planWhyShort").textContent, body:$("planBody").textContent }; }
 
+  test("Home: the climber card shows an XP bar that follows your XP", async function(){
+    await boot(TEMPLATE); await goHome();
+    var f = $("climberXpFill"), t0 = $("climberXpTrack");
+    expect(f && t0.getAttribute("aria-valuenow")==="0", "bar should start empty");
+    await startOrResume(); await click("logSend", 300); await goHome();
+    var w = parseFloat($("climberXpFill").style.width);
+    expect(w>0 && w<=100 && $("climberXpTrack").getAttribute("aria-valuenow")===String(Math.round(w)), "bar didn't move after a send: "+$("climberXpFill").style.width);
+  });
+
   test("Today's plan: a first session builds a base (Simple mode too)", async function(){
     await boot(TEMPLATE); await startOrResume();
     expect(visible("planCard"), "no plan card in the session");
