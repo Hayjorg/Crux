@@ -775,6 +775,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/s work/.test($("detailMeta").textContent), "session detail didn't open");
   });
 
+  test("Import safety: a saved session with no list of climbs, or settings that aren't a group, still loads", async function(){
+    var bad = clone(TEMPLATE); bad.settings = 5;
+    bad.sessions = [{ id:"x1", startedAt:Date.now()-7200000, endedAt:Date.now()-3600000, attempts:null, photos:"x", note:"" }, {}];
+    await boot(bad);
+    var st = saved();
+    expect(st && st.sessions.length===2 && st.sessions.every(function(x){ return Array.isArray(x.attempts) && !Array.isArray(x.photos) || Array.isArray(x.photos); }), "damaged sessions not repaired");
+    expect(!D.getElementById("saveGuardBanner"), "a damaged save paused saving");
+    await goHome(); await click("openProgressBtn", 250);
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
