@@ -1371,6 +1371,13 @@
   @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
   /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
   .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  /* Folded sections: the rarely used ones (heart rate, account, backup, about, start over) show only their title until tapped. */
+  .settings-section.fold > .settings-section-title{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin:0;padding:6px 0;min-height:32px;-webkit-tap-highlight-color:transparent;}
+  .settings-section.fold > .settings-section-title::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-dim);border-bottom:2px solid var(--text-dim);transform:rotate(45deg);margin-right:4px;transition:transform .18s ease;}
+  .settings-section.fold.open > .settings-section-title::after{transform:rotate(-135deg);}
+  .settings-section.fold:not(.open) > :not(.settings-section-title){display:none !important;}
+  .settings-section.fold.open > .settings-section-title{margin-bottom:6px;}
+  @media (prefers-reduced-motion:reduce){ .settings-section.fold > .settings-section-title::after{transition:none;} }
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -2082,6 +2089,21 @@
   @keyframes nudge{ 20%{ translate:-7px 0; } 40%{ translate:6px 0; } 60%{ translate:-4px 0; } 80%{ translate:2px 0; } }
   @media (prefers-reduced-motion: reduce){ .shake{ animation:none !important; } }
   /* ==== END MOTION POLISH ==== */
+
+  /* ==== POLISH 2 (motion and small Home touches) ====
+     Home menu springs open from its button; "+XP" floats off the log button; tapping a piece in the room gives it
+     a small reaction (hung things swing, holds press in, floor things squash and hop). No new art, nothing saved. */
+  @keyframes menuPop{from{opacity:0;transform:translateY(-6px) scale(.92);}to{opacity:1;transform:none;}}
+  .home-menu{transform-origin:calc(100% - 22px) 0;}
+  .home-menu:not([hidden]){animation:menuPop .2s var(--ease-spring) both;}
+  .home-menu:not([hidden]) .home-menu-item{animation:riseIn .24s var(--ease-out) both;}
+  .home-menu:not([hidden]) .home-menu-item:nth-child(2){animation-delay:.04s;}
+  .xp-float{position:fixed;z-index:60;pointer-events:none;font:800 18px/1 var(--font-display, inherit);color:var(--accent);
+    text-shadow:0 1px 0 rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.25);transform:translate(-50%,0);will-change:transform,opacity;}
+  .xp-float.fall{color:var(--text-dim, #7a6f62);font-size:15px;}
+  .xp-float.flash{font-size:22px;}
+  @media (prefers-reduced-motion: reduce){ .home-menu:not([hidden]), .home-menu:not([hidden]) .home-menu-item{animation:none !important;} .xp-float{display:none;} }
+  /* ==== END POLISH 2 ==== */
 </style>
 
 <div class="app">
@@ -2874,7 +2896,7 @@
       </div>
     </div>
 
-    <div class="settings-section">
+    <div class="settings-section" id="aboutSection">
       <p class="settings-section-title">About &amp; legal</p>
       <p class="settings-section-hint">Safety notice, privacy, and terms of use.</p>
       <button type="button" class="btn btn-ghost" id="openLegalBtn" style="width:100%;padding:10px 12px;">Safety, privacy &amp; terms</button>
@@ -4445,6 +4467,29 @@
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
   }
+  // Folded Settings sections (see .settings-section.fold). A section also opens by itself when
+  // a hidden block inside it is revealed (an import confirmation, a copy-text fallback).
+  function settingsFoldOpen(id, on){
+    var sec = document.getElementById(id); if(!sec) return;
+    sec.classList.toggle("open", !!on);
+    var t = sec.querySelector(".settings-section-title"); if(t) t.setAttribute("aria-expanded", on ? "true" : "false");
+  }
+  ["hrSection","accountSection","backupSection","aboutSection","resetSection"].forEach(function(id){
+    var sec = document.getElementById(id); if(!sec) return;
+    var t = sec.querySelector(".settings-section-title"); if(!t) return;
+    sec.classList.add("fold");
+    t.setAttribute("role","button"); t.tabIndex = 0;
+    settingsFoldOpen(id, false);
+    function flip(){ settingsFoldOpen(id, !sec.classList.contains("open")); }
+    t.addEventListener("click", flip);
+    t.addEventListener("keydown", function(e){ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); flip(); } });
+    if(window.MutationObserver) new MutationObserver(function(muts){
+      if(sec.classList.contains("open")) return;
+      for(var i=0;i<muts.length;i++){ var m = muts[i];
+        if(m.type==="attributes" && m.target!==sec && !m.target.hidden && m.target.nodeType===1){ settingsFoldOpen(id, true); return; }
+      }
+    }).observe(sec, { attributes:true, attributeFilter:["hidden"], subtree:true });
+  });
   function openSettings(){ renderSettingsModal(); renderAccount(); acctSay(""); document.getElementById("settingsOverlay").hidden = false; }
   function closeSettings(){ document.getElementById("settingsOverlay").hidden = true; }
 
@@ -6102,6 +6147,7 @@
 
     if(outcome.leveledUpTo){ pulseLevelBadge(); celebrateLevelUp(); }
     announceOutcome(outcome);
+    xpFloat(attempt.xp, result); // MOTION hook
 
     // Remember the big moments so the summary can show them after the toasts are gone.
     session.highlights = session.highlights || [];
@@ -6570,7 +6616,7 @@
     state.settings.backupAskedAt = Date.now(); saveState();
   }
   document.getElementById("endBackupBtn").addEventListener("click", function(){
-    closeEndSummary(); openSettings();
+    closeEndSummary(); openSettings(); settingsFoldOpen("backupSection", true);
     document.getElementById("backupSection").scrollIntoView({ block:"start" });
   });
   function finishSession(opts){
@@ -14488,6 +14534,52 @@
     menu.hidden = !open;
     this.setAttribute("aria-expanded", open ? "true" : "false");
     if(open) menu.querySelector("button").focus({ preventScroll:true });
+  });
+
+  // ---- POLISH 2: "+XP" off the log button, and taps on the pieces in the Home room ----
+  var lastLogBtn = null;
+  document.addEventListener("pointerdown", function(e){
+    var b = e.target.closest && e.target.closest("#logFlash,#logSend,#logFall,#logDock [data-log]");
+    lastLogBtn = b ? { el:b, at:Date.now() } : null;
+  }, true);
+  function xpFloat(xp, result){ // MOTION hook (from logAttempt)
+    if(prefersReducedMotion || !xp || !lastLogBtn || Date.now()-lastLogBtn.at>1500 || !lastLogBtn.el.isConnected) return;
+    var r = lastLogBtn.el.getBoundingClientRect(); if(!r.width) return;
+    var n = document.createElement("div"); n.className = "xp-float "+result; n.textContent = "+"+xp+" XP"; n.setAttribute("aria-hidden","true");
+    n.style.left = (r.left+r.width/2)+"px"; n.style.top = (r.top-6)+"px";
+    document.body.appendChild(n);
+    var a = n.animate([{ opacity:0, transform:"translate(-50%,6px) scale(.8)" }, { opacity:1, transform:"translate(-50%,-14px) scale(1.08)", offset:.25 },
+      { opacity:1, transform:"translate(-50%,-30px) scale(1)", offset:.65 }, { opacity:0, transform:"translate(-50%,-52px) scale(.96)" }], { duration:1100, easing:"cubic-bezier(.22,.9,.3,1)" });
+    a.onfinish = a.oncancel = function(){ n.remove(); };
+  }
+  function decorReact(el){
+    if(prefersReducedMotion || !el || el.__reacting) return;
+    var id = el.getAttribute("data-decor-id"), z = decorZone({ id:id }).in[0], anims = [], opt = { duration:620, easing:"ease-out" };
+    var mount = document.querySelector('#sceneLayers [data-mount-for="'+id+'"]');
+    if(z==="wall" || z==="beam"){ // hung: swings from its top edge and settles
+      var sw = [{ rotate:"0deg" }, { rotate:"4deg" }, { rotate:"-3deg" }, { rotate:"1.6deg" }, { rotate:"-.6deg" }, { rotate:"0deg" }];
+      var o = Object.assign({ duration:1100, easing:"ease-in-out" }, {});
+      el.style.transformOrigin = "50% 0"; anims.push(el.animate(sw, o));
+      if(mount){ mount.style.transformOrigin = "50% 0"; anims.push(mount.animate(sw.map(function(k){ return { rotate:(parseFloat(k.rotate)*.35)+"deg" }; }), o)); }
+    } else if(z==="board"){ // a hold: pressed in, springs back
+      el.style.transformOrigin = "50% 50%";
+      anims.push(el.animate([{ scale:"1" }, { scale:".88" , offset:.3 }, { scale:"1.05", offset:.65 }, { scale:"1" }], { duration:420, easing:"ease-out" }));
+    } else { // on the floor: squash, small hop, land
+      el.style.transformOrigin = "50% 100%";
+      anims.push(el.animate([{ scale:"1 1", translate:"0 0" }, { scale:"1.07 .9", translate:"0 0", offset:.2 }, { scale:".96 1.06", translate:"0 -7px", offset:.5 },
+        { scale:"1.04 .96", translate:"0 0", offset:.78 }, { scale:"1 1", translate:"0 0" }], opt));
+    }
+    el.__reacting = true; buzz(8);
+    Promise.all(anims.map(function(a){ return a.finished.catch(function(){}); })).then(function(){ el.__reacting = false; });
+  }
+  document.getElementById("characterScene").addEventListener("click", function(e){
+    if(arrangeMode || homeClimb || homePerch || e.target.closest("#characterWander, .pet, button, a")) return;
+    var els = document.querySelectorAll("#sceneLayers [data-decor-id]"), hit = null;
+    for(var i=els.length-1; i>=0; i--){ // topmost first; the middle 70% of each piece counts
+      var r = els[i].getBoundingClientRect(), px = r.width*.15, py = r.height*.15;
+      if(e.clientX>=r.left+px && e.clientX<=r.right-px && e.clientY>=r.top+py && e.clientY<=r.bottom-py){ hit = els[i]; break; }
+    }
+    if(hit) decorReact(hit);
   });
   document.getElementById("homeMenu").addEventListener("click", closeHomeMenu); // choosing an item opens its sheet
   document.getElementById("homeMenu").addEventListener("focusout", function(e){
