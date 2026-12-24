@@ -1584,7 +1584,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     if(dx || dy) el.dispatchEvent(mk("pointermove", x+dx, y+dy));
     el.dispatchEvent(mk("pointerup", x+dx, y+dy)); return lit;
   }
-  test("Rooms: the Crag offers only its own short list of add-ons, unlocks at level 32, and its pieces show nowhere else", async function(){
+  test("Rooms: the Crag offers only its own short list of add-ons, is open from the start but never picked by Auto, and its pieces show nowhere else", async function(){
     var s = clone(TEMPLATE); s.settings.devPreviewGyms = true; s.character.selectedEnvironmentId = "crag";
     await boot(s); await openCustomize();
     var ids = qa("#decoratePickerGrid [data-decor]").map(function(b){ return b.getAttribute("data-decor"); }).sort().join(",");
@@ -1593,8 +1593,10 @@ and the project rules. It runs on its own private copy of the data, never your r
     await boot(s2); await openCustomize();
     var other = qa("#decoratePickerGrid [data-decor]").map(function(b){ return b.getAttribute("data-decor"); });
     expect(!other.some(function(i){ return i==="hangbeam" || i==="cooler" || i==="campchair"; }), "a Crag piece shows in another room");
-    var s3 = clone(TEMPLATE); s3.level = 31; await boot(s3);
-    expect(!q('#environmentPickerGrid [data-pick-env="crag"]') || q('#environmentPickerGrid [data-pick-env="crag"]').classList.contains("locked") || q('#environmentPickerGrid [data-pick-env="crag"]').disabled, "the Crag is open below level 32");
+    var s3 = clone(TEMPLATE); delete s3.settings.devPreviewGyms; await boot(s3); await openCustomize();
+    var cb = q('#environmentPickerGrid [data-pick-env="crag"]');
+    expect(cb && !cb.classList.contains("locked"), "the Crag is locked on a new save");
+    expect(!/crag/.test(roomHref()), "Auto moved a new climber into the Crag: "+roomHref());
   });
   test("Rooms: every climbing hold stays on the climbing wall, and every other piece on a place that suits it, in all six rooms", async function(){
     var D2 = await zoneBoot("garage", ["holdred"]), v = D2.visible(), bad = [], spots = [[0,0],[95,5],[50,50],[5,95],[90,95]];
@@ -1638,7 +1640,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var s = clone(TEMPLATE); delete s.settings.devPreviewGyms; s.character.decorations = ["beanbag","holdred"];
     await boot(s); await openCustomize();
     var locked = pickItems().filter(function(i){ return i.classList.contains("locked"); }).map(function(i){ return i.textContent.trim(); });
-    expect(locked.length===5 && /Level 8/.test(locked[0]) && /Level 32/.test(locked[3]) && /Level 40/.test(locked[4]), "locked gyms: "+locked.join(" | "));
+    expect(locked.length===4 && /Level 8/.test(locked[0]) && /Level 40/.test(locked[3]), "locked gyms: "+locked.join(" | "));
     expect(qa("#decoratePickerGrid .picker-group").length===0, "room decorations are listed before their gym is unlocked");
     expect(!q('#sceneLayers [data-decor-id="beanbag"]') && q('#sceneLayers [data-decor-id="holdred"]'), "a locked room's decoration showed up in the scene");
     expect(saved().character.decorations.indexOf("beanbag")>-1, "a locked room's decoration was dropped from the save");

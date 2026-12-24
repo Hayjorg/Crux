@@ -8824,14 +8824,14 @@
     { id:"club",     name:"The Mountain Club", minLevel:24, artReady:true, wallColor:"#8CA0B3", floorColor:"#C4BCA8",
       bg:{ img:IMG.rooms.club.bg, floor:1055 }, thumb:IMG.rooms.club.thumb, props:[],
       fx:{ glows:[{ x:94, y:70, w:56, h:34, c:"255,150,60", c2:"255,120,40" }], motes:[62,76,86,94], moteColor:"255,170,90" } },
-    { id:"crag",     name:"The Crag",        minLevel:32, artReady:true, wallColor:"#C99A5B", floorColor:"#B26A3E",
+    { id:"dream",    name:"The Dream Gym",   minLevel:40, artReady:true, wallColor:"#3F4A45", floorColor:"#A8896B",
+      bg:{ img:IMG.rooms.dream.bg, floor:1150 }, thumb:IMG.rooms.dream.thumb, props:[],
+      fx:{ glows:[{ x:84, y:8, w:72, h:50, c:"255,246,210", c2:"255,240,200" }], motes:[16,36,58,80], moteColor:"255,250,225" } },
+    { id:"crag",     name:"The Crag",        minLevel:1, noAuto:true, artReady:true, wallColor:"#C99A5B", floorColor:"#B26A3E",
       // an outdoor room: only its own short list of add-ons (decorOnly), not every decoration; the painting's grass line is at 930 of 1536
       bg:{ img:IMG.rooms.crag.bg, floor:930 }, thumb:IMG.rooms.crag.thumb, props:[],
       decorOnly:["hangbeam","crashpad2","deskfan","cooler","campchair"],
-      fx:{ glows:[{ x:88, y:30, w:60, h:40, c:"255,190,110", c2:"255,160,80" }], motes:[40,60,78,92], moteColor:"255,215,150" } },
-    { id:"dream",    name:"The Dream Gym",   minLevel:40, artReady:true, wallColor:"#3F4A45", floorColor:"#A8896B",
-      bg:{ img:IMG.rooms.dream.bg, floor:1150 }, thumb:IMG.rooms.dream.thumb, props:[],
-      fx:{ glows:[{ x:84, y:8, w:72, h:50, c:"255,246,210", c2:"255,240,200" }], motes:[16,36,58,80], moteColor:"255,250,225" } }
+      fx:{ glows:[{ x:88, y:30, w:60, h:40, c:"255,190,110", c2:"255,160,80" }], motes:[40,60,78,92], moteColor:"255,215,150" } }
   ];
   // A room is unlocked by reaching its level, or by the Wall hold that also unlocks it (the Wall is
   // removable, so that part only counts while it exists). The Developer switch "Preview every
@@ -8853,7 +8853,7 @@
     var match = null;
     unlocked.forEach(function(e){ if(e.id===sel) match=e; });
     if(match) return match;
-    var finished = unlocked.filter(function(e){ return e.artReady; });
+    var finished = unlocked.filter(function(e){ return e.artReady && !e.noAuto; }); // noAuto: open to pick by hand, never what Auto moves you to (the Crag)
     return finished.length ? finished[finished.length-1] : unlocked[0];
   }
 
@@ -9197,7 +9197,7 @@
     // position — you might have picked an earlier gym to look at while sitting on a much
     // higher level, and the hint should still reflect what's actually still locked.
     var envHint = document.getElementById("environmentHint");
-    var nextEnv = ENVIRONMENTS[unlockedEnvironments().length];
+    var nextEnv = ENVIRONMENTS.filter(function(e){ return !roomUnlocked(e.id); })[0];
     envHint.hidden = !nextEnv;
     envHint.textContent = nextEnv ? "Level "+nextEnv.minLevel+": "+nextEnv.name+" unlocks" : "";
     envHint.dataset.level = nextEnv ? nextEnv.minLevel : ""; envHint.dataset.what = nextEnv ? nextEnv.name : "";
@@ -9328,7 +9328,7 @@
     lastUnlockedCharCount = unlockedChar.length;
 
     if(pendingLevelCard){ var lv = pendingLevelCard; pendingLevelCard = 0; celebrateLevel(lv); }
-    var unlockedEnvs = unlockedEnvironments();
+    var unlockedEnvs = unlockedEnvironments().filter(function(e){ return !e.noAuto; }); // the Crag is always open: no card, and it sits last in the list
     if(lastUnlockedEnvCount!==null && unlockedEnvs.length>lastUnlockedEnvCount){
       unlockedEnvs.slice(lastUnlockedEnvCount).forEach(celebrateRoom);
     }

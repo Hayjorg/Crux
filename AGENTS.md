@@ -788,7 +788,7 @@ The Dream Gym (40). Home Wall also unlocks at Wall hold 21.
 
 ## The Crag (2026-12-24)
 
-Sixth room, outdoors: a sandstone boulder at sunset (`crag` in `ENVIRONMENTS`, level 32, art in `assets/rooms/crag/`, blob ids empty until uploaded, rule 2).
+Sixth room, outdoors: a sandstone boulder at sunset (`crag` in `ENVIRONMENTS`, open from the start (`noAuto`: Auto never picks it), art in `assets/rooms/crag/`, blob ids empty until uploaded, rule 2).
 - **Own short add-on list:** `decorOnly` on the room limits Customize > Decorate (and what is drawn) to Rope Beam (`hangbeam`, two-hand hang, `rig` zone), Crash Pad, Desk Fan, Cooler (stand perch) and Camp Chair.
   The three new pieces carry `only:"crag"` so no other room offers them; a piece's `inRoom:{crag:{x,foot}}` sets where it starts there. Saved decorations are not touched: pieces outside the list are just hidden in the Crag.
 - **Climbing:** the boulder face is `ROOM_ZONES.crag.board`, light is `BEND_LIGHTS.crag`; the bending climber finds his own route. The painting's grass line (930) is above the climber's floor line, so the room is pinned to the top and `floor` is 76.
