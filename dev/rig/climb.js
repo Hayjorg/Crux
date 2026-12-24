@@ -41,6 +41,7 @@
     twist:   { from:0.30, to:0.68, bow:30, dip:4,  stretch:16, twist:24, out:-18,late:0,    cut:0, pace:0.92 }, // the hip in to the wall, the long arm
     cross:   { from:0.28, to:0.68, bow:12, dip:8,  stretch:8,  twist:22, out:24, late:0.04, cut:0, pace:0.86 }, // the hand passes in front of the other one
     match:   { from:0.24, to:0.56, bow:26, dip:2,  stretch:2,  twist:3,  out:0,  late:0,    cut:0, pace:0.92 }, // the second hand joins the first
+    long:    { from:0.34, to:0.76, bow:30, dip:6,  stretch:26, twist:20, out:34, late:0.05, cut:0, pace:0.84 }, // as far as his arm goes, slowly, with his feet still on
     jump:    { from:0.40, to:0.62, bow:26, dip:34, stretch:34, twist:4,  out:40, late:0.05, cut:1, pace:1.22 }  // both feet leave the wall
   };
   function rest3(a, b){ var v = a-b+8; return v<=0 ? 0 : v<16 ? v*v/32 : v-8; } // how far a limb is past its length, starting softly
@@ -70,6 +71,9 @@
     return P;
   }
   function pose(m, way){ var P = plain(m, way); return way && way.fit ? free(way.quick ? fit(P) : flow(P, way)) : P; }
+  function gaze(n, way){ // how far his head turns to see the hold the move from stance n goes for (radians, right is more)
+    var a = handhold(n+1, way), b = handhold(n+2, way), dx = b[0]-(way||ladder)(n+1)[0]*0.5-a[0]*0.5; return 0.62*dx/(Math.abs(dx)+150);
+  }
   function plain(m, way){
     var n = Math.floor(m), u = m-n, s = -side(n), T = STYLE[way && way.style && way.style(n)] || STYLE.reach;                        // s: the side of the high foot, the leg that pushes. The other foot stands on rung n
     s = side(n+1);
@@ -91,7 +95,8 @@
     var h0 = handhold(n, way), h1 = handhold(n+2, way), wide = clamp((Math.hypot(h1[0]-h0[0], h1[1]-h0[1])-330)/900, 0, 0.14), t0 = T.from-wide*0.7, t1 = T.to+wide, r = ss(t0, t1, u), bow = Math.sin(Math.PI*r);
     P.hand[hi] = [mix(h0[0], h1[0], r)+s*(T.bow+420*wide)*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(t0+0.20, t1, u)), 8+58*bow]; P.handFree[hi] = u>t0 && u<t1 ? Math.min(1, bow*1.5) : 0;
     P.handSlack[hi] = ss(t0+0.05, t0+0.11, u)*(1-ss(t1-0.12, t1-0.05, u));                     // the body goes along a little before a hold is let go or caught
-    P.headTurn = s*mix(-1, 1, ss(0.04, 0.40, u)); P.look = Math.sin(Math.PI*ss(0.05, 0.62, u)); P.effort = crouch; P.s = s; P.u = u;
+    P.peek = mix(mix(gaze(n-1, way)*0.4, gaze(n, way), ss(0, 0.26, u)), gaze(n, way)*0.4, ss(0.70, 1, u));                     // the head goes first: he looks at the next hold before the body starts, and keeps his eyes on it until the hand is there
+    P.headTurn = s*mix(-1, 1, ss(0, 0.30, u)); P.look = Math.sin(Math.PI*ss(0, 0.80, u)); P.effort = crouch; P.s = s; P.u = u;
     return P;
   }
   // From a pose to joints. Everything a drawing needs, on the page.
