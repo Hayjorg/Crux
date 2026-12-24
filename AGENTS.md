@@ -948,3 +948,17 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 - `xpFloat(xp, result)` (hook line after `announceOutcome` in `logAttempt`): "+N XP" floats up off the log button that was pressed (card or dock); skipped under reduced motion.
 - `decorReact(el)`: a tap on a piece in the Home room (hit-tested from `#characterScene`, middle 70% of each picture; not in Arrange, not while he is perched or climbing, not on him or a pet) swings hung pieces (`wall`/`beam` zones, with their mount), presses holds in, squashes and hops floor pieces. Uses the individual `rotate`/`scale`/`translate` properties so inline decoration transforms are untouched.
 - Tests: "Polish 2:". Not tried on a real phone.
+
+## Polish 3: number bump and calmer celebration card (2026-12-24)
+`numBump(id, value)` (hook in `render()` and the Home level chip) gives a changed XP / level number one small bump (`.num-bump`), not on first draw or under reduced motion. The celebration card eases up (`celEase`) and its kicker, title, tag, text and buttons rise in one after another; rays fade in. CSS block `POLISH 3`. Tests: "Polish 3:".
+
+## Living Home (2026-12-24)
+`LIVING HOME` JS block next to the Polish 2 helpers. Floor pieces (`roomPieces()`: any decoration whose zone is the floor) react when touched, always settling back (nothing is moved for good, nothing saved):
+`soft` (crash pad, beanbag, hay bale) squash, `tip` (ids with "plant") is knocked over about 22 degrees and rocks back up, everything else slides a few px and settles. `roomReact(piece, dir, power)` uses the individual
+`rotate`/`scale`/`translate` properties, has a 1.5 s cool-down per piece and does nothing under reduced motion.
+- **Pet bump run** (`roomBumpRun`, from `petAmbient`, about 1 ambient turn in 8 for a free pet): trots to the near edge of a non-soft piece and runs into it. Dog power 1, others 0.6. Not birds, not Pluto (he doesn't walk yet).
+- **Ball** (`roomBallHit`, hook in `petBallAt`): a flying or rolling ball (busy, not held, moving or in the air) that passes through a piece's middle sets it off in the ball's direction.
+- Tests: "Living Home:" (via `__cruxPets.roomPieces/roomReact/roomBumpRun`). Not tried on a real phone.
+
+**Living Home 2 (2026-12-24):** `roomBob(id, power, who)`: a bird or the squirrel landing on a piece (hook in `petFly`'s `done`, perch key minus its digit = decoration id) makes it dip under the weight, or sway if it is hung (wall / beam zones, mount too); the one sitting on it goes along (translate on the pet).
+A ball that hits a hard floor piece (the `nudge` kind, e.g. the duffel bag) is bounced back: `petBall.kick` offsets x against its direction and adds a short hop for 480 ms inside `petBallAt` (the real path is untouched). Tests: "Living Home: a bird landing ...".

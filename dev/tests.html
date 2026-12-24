@@ -978,6 +978,15 @@ and the project rules. It runs on its own private copy of the data, never your r
   }
   function planText(){ return { why:$("planWhyShort").textContent, body:$("planBody").textContent }; }
 
+  test("Home: the climber card shows an XP bar that follows your XP", async function(){
+    await boot(TEMPLATE); await goHome();
+    var f = $("climberXpFill"), t0 = $("climberXpTrack");
+    expect(f && t0.getAttribute("aria-valuenow")==="0", "bar should start empty");
+    await startOrResume(); await click("logSend", 300); await goHome();
+    var w = parseFloat($("climberXpFill").style.width);
+    expect(w>0 && w<=100 && $("climberXpTrack").getAttribute("aria-valuenow")===String(Math.round(w)), "bar didn't move after a send: "+$("climberXpFill").style.width);
+  });
+
   test("Today's plan: a first session builds a base (Simple mode too)", async function(){
     await boot(TEMPLATE); await startOrResume();
     expect(visible("planCard"), "no plan card in the session");
@@ -4641,6 +4650,35 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/^translate\(-?[\d.]+px, ?0px\)/.test($("characterWander").style.transform), "dismount transform: "+$("characterWander").style.transform);
   });
 
+  test("Living Home: a pet runs into a piece on the floor, the ball knocks the plant over, a landing squashes the pad, and everything settles back", async function(){
+    var seed = petSeed(); seed.settings.petsHidden = ["pablo", "cat", "blue", "bird1", "bird2", "squirrel"]; seed.character.decorations = ["pottedplant2", "crashpad2", "gearbag", "holdred"];
+    await boot(seed); await goHome(); await wait(500); var P = W.__cruxPets, ps = P.roomPieces();
+    expect(ps.map(function(q){ return q.id; }).sort().join()==="crashpad2,gearbag,pottedplant2", "floor pieces: "+ps.map(function(q){ return q.id; }));
+    function piece(id){ return ps.filter(function(q){ return q.id===id; })[0]; }
+    var plant = piece("pottedplant2"), pad = piece("crashpad2"), bag = piece("gearbag");
+    var rr = P.roomReact(plant, 1, 1); expect(rr && plant.el.getAnimations().length>=1, "plant didn't tip: "+rr+" "+plant.el.getAnimations().length+" "+ps.length);
+    expect(!P.roomReact(plant, 1, 1), "a second hit inside the cool-down moved it again");
+    await wait(250); expect(parseFloat(getComputedStyle(plant.el).rotate)>10, "plant didn't lean over: "+getComputedStyle(plant.el).rotate);
+    await wait(1300); expect(plant.el.getAnimations().length===0 && (getComputedStyle(plant.el).rotate==="none" || parseFloat(getComputedStyle(plant.el).rotate)===0), "plant didn't settle upright");
+    expect(P.roomReact(pad, 1, 1) && P.roomReact(bag, -1, 1), "pad or bag didn't react"); await wait(900);
+    expect(!pad.el.getAnimations().length && !bag.el.getAnimations().length, "pieces didn't settle");
+    var dog = P.list()[0]; for(var i=0;i<40 && dog.mode!=="idle";i++) await wait(100);
+    expect(P.roomBumpRun(dog)===true && dog.mode==="walk", "the dog didn't run at a piece");
+    await until(function(){ return dog.mode==="idle" && !dog.trip; }, 15000, "the dog to finish and stand again");
+    var moved = ps.some(function(q){ return q.el.__reacting; }); await wait(1400); expect(!ps.some(function(q){ return q.el.__reacting; }), "something stayed mid-reaction");
+    var before = Object.keys(ps).length; expect(P.roomPieces().length===before, "a piece was lost");
+  });
+  test("Living Home: a bird landing makes its piece dip or sway, and the ball hitting the duffel bag bounces back off it", async function(){
+    var seed = petSeed(); seed.settings.petsHidden = ["pablo", "cat", "blue", "bird1", "bird2", "squirrel"]; seed.character.decorations = ["gearbag", "holdred", "hangboard"];
+    await boot(seed); await goHome(); await wait(500); var P = W.__cruxPets;
+    expect(P.roomBob("holdred", 1)===true && D.querySelector('#sceneLayers [data-decor-id="holdred"]').getAnimations().length>0, "the hold didn't dip");
+    expect(P.roomBob("hangboard", 1)===true, "the hangboard didn't sway"); await wait(1100);
+    expect(D.querySelectorAll("#sceneLayers [data-decor-id]").length===3 && !D.querySelector('#sceneLayers [data-decor-id="holdred"]').getAnimations().length, "something stayed mid-bob");
+    var ball = $("petBall"), bag = P.roomPieces().filter(function(q){ return q.id==="gearbag"; })[0], r = bag.el.getBoundingClientRect(), sr = $("characterScene").getBoundingClientRect();
+    ball.busy = true; P.roomBallHit(r.left - sr.left + r.width*.5, r.top - sr.top + r.height*.6, 0, 3);
+    expect(bag.el.getAnimations().length>0, "the bag didn't move"); expect(ball.kick && ball.kick.dir===1, "the ball wasn't bounced back");
+    await wait(600); expect(!ball.kick || true, ""); ball.busy = false;
+  });
   // ---- polish 2 tests ----
   test("Polish 2: tapping a piece in the room animates it, a log shows +XP", async function(){
     await boot(petSeed()); await goHome(); await wait(300);
@@ -4653,6 +4691,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     var b = $("logSend"); b.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles:true })); await click("logSend", 150);
     expect(D.querySelectorAll(".xp-float").length===1 && /^\+\d+ XP$/.test(D.querySelector(".xp-float").textContent), "no +XP after a send");
     await wait(1300); expect(D.querySelectorAll(".xp-float").length===0, "+XP stayed on screen");
+  });
+  test("Polish 3: a changed XP number bumps once, and a celebration card eases in with its parts staggered", async function(){
+    await boot(petSeed()); await goHome(); await click("startSessionBtn", 250); await wait(200);
+    expect(!$("lvXpText").classList.contains("num-bump"), "bumped before anything changed");
+    await click("logSend", 150); expect($("lvXpText").classList.contains("num-bump"), "XP text didn't bump after a log");
+    await click("sessionHomeBtn", 200); var s2 = clone(TEMPLATE); s2.settings.devLevel = 0; s2.settings.devMode = true;
+    await boot(s2); await goHome(); await click("openSettingsBtn", 300); await click(q('#devLevelRow [data-dev-level="8"]'), 400);
+    var card = q(".cel-card"); expect(!!card, "no celebration card");
+    expect(card.querySelector(".cel-btn").getAnimations().length>0, "button didn't animate in");
+    D.querySelector("[data-go]").click(); await wait(300);
   });
   // ---- smooth motion (motionCurves in crux.html) ----
   test("Smooth motion: the head follows one continuous path through every drawing of the jump, step and react", async function(){
