@@ -932,3 +932,6 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 - `xpFloat(xp, result)` (hook line after `announceOutcome` in `logAttempt`): "+N XP" floats up off the log button that was pressed (card or dock); skipped under reduced motion.
 - `decorReact(el)`: a tap on a piece in the Home room (hit-tested from `#characterScene`, middle 70% of each picture; not in Arrange, not while he is perched or climbing, not on him or a pet) swings hung pieces (`wall`/`beam` zones, with their mount), presses holds in, squashes and hops floor pieces. Uses the individual `rotate`/`scale`/`translate` properties so inline decoration transforms are untouched.
 - Tests: "Polish 2:". Not tried on a real phone.
+
+## Polish 3: number bump and calmer celebration card (2026-12-24)
+`numBump(id, value)` (hook in `render()` and the Home level chip) gives a changed XP / level number one small bump (`.num-bump`), not on first draw or under reduced motion. The celebration card eases up (`celEase`) and its kicker, title, tag, text and buttons rise in one after another; rays fade in. CSS block `POLISH 3`. Tests: "Polish 3:".

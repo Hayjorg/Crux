@@ -4625,6 +4625,16 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(D.querySelectorAll(".xp-float").length===1 && /^\+\d+ XP$/.test(D.querySelector(".xp-float").textContent), "no +XP after a send");
     await wait(1300); expect(D.querySelectorAll(".xp-float").length===0, "+XP stayed on screen");
   });
+  test("Polish 3: a changed XP number bumps once, and a celebration card eases in with its parts staggered", async function(){
+    await boot(petSeed()); await goHome(); await click("startSessionBtn", 250); await wait(200);
+    expect(!$("lvXpText").classList.contains("num-bump"), "bumped before anything changed");
+    await click("logSend", 150); expect($("lvXpText").classList.contains("num-bump"), "XP text didn't bump after a log");
+    await click("sessionHomeBtn", 200); var s2 = clone(TEMPLATE); s2.settings.devLevel = 0; s2.settings.devMode = true;
+    await boot(s2); await goHome(); await click("openSettingsBtn", 300); await click(q('#devLevelRow [data-dev-level="8"]'), 400);
+    var card = q(".cel-card"); expect(!!card, "no celebration card");
+    expect(card.querySelector(".cel-btn").getAnimations().length>0, "button didn't animate in");
+    D.querySelector("[data-go]").click(); await wait(300);
+  });
   // ---- smooth motion (motionCurves in crux.html) ----
   test("Smooth motion: the head follows one continuous path through every drawing of the jump, step and react", async function(){
     await perchBoot("garage");

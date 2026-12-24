@@ -2097,6 +2097,22 @@
   .xp-float.flash{font-size:22px;}
   @media (prefers-reduced-motion: reduce){ .home-menu:not([hidden]), .home-menu:not([hidden]) .home-menu-item{animation:none !important;} .xp-float{display:none;} }
   /* ==== END POLISH 2 ==== */
+
+  /* ==== POLISH 3 (XP bump, calmer celebration card) ====
+     A changed XP or level number gives one small bump; the celebration card eases up and its parts arrive one after another
+     instead of springing. Reduced motion: none of it. */
+  @keyframes numBump{0%{transform:scale(1);}35%{transform:scale(1.16);color:var(--accent);}100%{transform:scale(1);}}
+  .num-bump{display:inline-block;animation:numBump .5s var(--ease-out);}
+  #lvBadge.num-bump, #heroLevelNum.num-bump{animation-duration:.6s;}
+  .cel-card{animation:celEase .42s var(--ease-out) both;}
+  @keyframes celEase{from{transform:translateY(40px);opacity:0;}to{transform:none;opacity:1;}}
+  .cel-card > .cel-kicker, .cel-card > h2, .cel-card > .cel-tag, .cel-card > p, .cel-card > .cel-btn, .cel-card > .cel-link{animation:riseIn .4s var(--ease-out) both;}
+  .cel-card > .cel-kicker{animation-delay:.08s;} .cel-card > h2{animation-delay:.32s;} .cel-card > .cel-tag{animation-delay:.38s;}
+  .cel-card > p{animation-delay:.44s;} .cel-card > .cel-btn{animation-delay:.52s;} .cel-card > .cel-link{animation-delay:.58s;}
+  .cel-rays{animation:celRaysIn 1.2s ease-out both, celSpin 16s linear infinite;}
+  @keyframes celRaysIn{from{opacity:0;}to{opacity:.7;}}
+  @media (prefers-reduced-motion: reduce){ .num-bump{animation:none !important;} .cel-card, .cel-card > *, .cel-rays{animation:none !important;} .cel-rays{opacity:.7;} }
+  /* ==== END POLISH 3 ==== */
 </style>
 
 <div class="app">
@@ -7597,8 +7613,17 @@
     note.addEventListener("input", debounce(function(e){ w.result.note = e.target.value.slice(0, 500); saveState(); }, 350));
   }
 
+  // POLISH 3: one small bump when a shown number changes (not on the first draw, not under reduced motion)
+  var numSeen = {};
+  function numBump(id, val, quiet){
+    var was = numSeen[id]; numSeen[id] = val;
+    if(was===undefined || was===val || prefersReducedMotion) return;
+    var el = document.getElementById(id); if(!el || (quiet && !el.offsetParent)) return;
+    el.classList.remove("num-bump"); void el.offsetWidth; el.classList.add("num-bump");
+  }
   function render(){
     var need = xpForLevel(state.level);
+    numBump("lvBadge", state.level); numBump("lvXpText", state.xp+" / "+need+" XP", true); // POLISH 3 hook
     document.getElementById("lvBadge").textContent = state.level;
     document.getElementById("lvXpText").textContent = state.xp+" / "+need+" XP";
     document.getElementById("xpCurrentLabel").textContent = "Level "+state.level;
@@ -9304,6 +9329,7 @@
     // as the avatar rather than needing a separate asset.
     var avatarImg = document.getElementById("heroAvatarImg");
     if(avatarImg.getAttribute("src")!==stage.img) avatarImg.src = stage.img;
+    numBump("heroLevelNum", state.level);
     document.getElementById("heroLevelNum").textContent = state.level;
     document.getElementById("characterStageName").textContent = "Your climber";
     document.getElementById("characterSub").textContent = "Level "+state.level+(state.settings.devLevel>0 && state.level===state.settings.devLevel ? " (test)" : "")+" · "+mood.caption;
