@@ -112,5 +112,5 @@
     });
     return J;
   }
-  window.CLIMB = { STYLE:STYLE, fit:fit, pose:pose, solve:solve, spin:spin, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, FOOT:FOOT, HAND:HAND, STAND:STAND, ABOVE:STAND+465-RUNG, track:track, D:D };
+  window.CLIMB = { STYLE:STYLE, fit:fit, settle:function(P){ return free(fit(P)); }, pose:pose, solve:solve, spin:spin, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, FOOT:FOOT, HAND:HAND, STAND:STAND, ABOVE:STAND+465-RUNG, track:track, D:D };
 })();
