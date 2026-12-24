@@ -12191,7 +12191,7 @@
     else bendFall(c);
   }
   function bendAutoStop(){ if(homeClimb) homeClimb.auto = null; }
-  function bendAutoPlan(first){ clearTimeout(bendAutoTimer); if(prefersReducedMotion) return; bendAutoTimer = setTimeout(function(){ bendAutoPlan(!bendAutoGo()); }, first ? 40000+Math.random()*30000 : 100000+Math.random()*60000); }
+  function bendAutoPlan(wait){ clearTimeout(bendAutoTimer); if(prefersReducedMotion) return; bendAutoTimer = setTimeout(function(){ if(bendAutoGo()) bendAutoPlan(120000); else bendAutoPlan(15000); }, wait*(0.8+Math.random()*0.5)); }
 
   /* ---- carried: he hangs from the finger (or the mouse) by the back of his shirt ----
      The point he is held by follows the finger on a stiff spring; under it his body swings, and his legs swing under his hips a little later and kick. Over the climbing wall he turns to face it, comes down to
@@ -15644,7 +15644,7 @@
   initAssets();
   scheduleAutoHop();
   cmAmbient(); // CLIMBER MOVES hook
-  bendAutoPlan(true); // HOME CLIMB hook: now and then he climbs by himself
+  bendAutoPlan(50000); // HOME CLIMB hook: now and then he climbs by himself
   startMascotAnimation();
   restoreTimer();
   updateWakeLock();
