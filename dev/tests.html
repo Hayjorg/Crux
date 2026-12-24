@@ -4825,19 +4825,21 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(D.documentElement.scrollWidth<=W.innerWidth, "horizontal scroll");
   });
 
-  test("Home perch: a short tap still steps; a touch that moves before 350 ms is a scroll and never arms; an armed gesture swallows the click", async function(){
+  test("Home perch: a short tap still steps; a finger that moves on him picks him up at once and never scrolls the page; an armed gesture swallows the click", async function(){
     await perchBoot("homewall");
     var P = W.__cruxPerch, c = stageCenter();
     ptr("pointerdown", "mouse", c.x, c.y); await wait(60); ptr("pointerup", "mouse", c.x, c.y); $("characterStage").click(); await wait(130);
     expect(/\/step\//.test(fileOf(stageSrc())) && P.state()===null && P.gesture()==="idle", "a short tap didn't step: "+fileOf(stageSrc()));
     await wait(900);
-    ptr("pointerdown", "touch", c.x, c.y, 5); await wait(100); ptr("pointermove", "touch", c.x, c.y+30, 5);
-    expect(P.gesture()==="idle", "a moving touch must give up the gesture: "+P.gesture());
-    await wait(450);
-    expect(P.gesture()==="idle" && !D.getElementById("perchRing") && !P.running(), "a scrolling touch armed anyway");
+    // Changed 2026-12-24 (Hayden: "when I am holding down on the character to make him climb, that I cant scroll"): moving a finger on him used to scroll.
+    expect(W.getComputedStyle($("characterStage")).touchAction==="none", "a finger on the climber can still scroll the page");
+    ptr("pointerdown", "touch", c.x, c.y, 5); await wait(40); ptr("pointermove", "touch", c.x, c.y+6, 5);
+    expect(P.gesture()==="pressed", "a trembling finger is still a tap: "+P.gesture());
     var tm = new W.Event("touchmove", { bubbles:true, cancelable:true }); $("characterStage").dispatchEvent(tm);
-    expect(!tm.defaultPrevented, "touchmove was blocked before arming (would break scrolling)");
-    ptr("pointerup", "touch", c.x, c.y+30, 5);
+    expect(tm.defaultPrevented, "the page could scroll under a finger that is on him");
+    ptr("pointermove", "touch", c.x, c.y+30, 5);
+    expect(P.gesture()==="armed" || P.gesture()==="aiming", "a finger that moves didn't pick him up: "+P.gesture());
+    ptr("pointercancel", "touch", c.x, c.y+30, 5); expect(P.gesture()==="idle", "a cancelled touch kept him"); await wait(300);
     // a touch that stays put arms, and then blocks scrolling
     ptr("pointerdown", "touch", c.x, c.y, 6); await wait(420);
     expect(P.gesture()==="armed" || P.gesture()==="aiming", "a still touch didn't arm: "+P.gesture());

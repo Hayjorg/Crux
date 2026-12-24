@@ -339,8 +339,8 @@ Press and hold the Home climber, drag to a decoration, let go: he travels there 
   else for a `hang` the floor `reach` (feet on the floor, fist at the hold, if the hand anchor lands within 3% of the scene of the hold); else `beside` (standing on the floor next to it, facing it,
   clamped to the floor range). `beside` is always valid and leaves no perch (`homePerch` stays null); `reach` is a perch with `dy` 0. A drop that is not near any target is just a tap.
   Since Home polish (below) only the holds low on the wall (`holdpurple`, `holdgray`) are `beside` at 375 px; sits and stands on floor objects take a smaller climber instead.
-- **Gesture** (pointer events on `#characterStage`, beside the click): idle, pressed, armed, aiming, travelling, perched. Armed after 350 ms hold, or 8 px of mouse movement. A touch that moves more than 10 px
-  before 350 ms is a scroll: the gesture is dropped and the page scrolls (nothing is blocked by default: `touch-action:manipulation`). Once armed, a non-passive `touchmove` calls `preventDefault`. While aiming,
+- **Gesture** (pointer events on `#characterStage`, beside the click): idle, pressed, armed, aiming, travelling, perched. Armed after 350 ms hold, or as soon as a mouse (8 px) or finger (10 px) moves.
+  A touch on the climber never scrolls the page (`touch-action:none` on `#characterStage`, 2026-12-24, owner asked; Chrome ignored the `preventDefault` that was meant to do this). While aiming,
   `#perchRing` (the Arrange dashed look) marks the nearest target within 12% of the scene width. Release over it travels; release elsewhere answers like a tap. A short tap still runs `playHop` (or dismounts);
   an armed gesture swallows the click that follows (250 ms, cleared by the next press); armed but released over nothing still plays the tap's step (or hops down off a perch); Escape / pointercancel / blur / a hidden tab abort. Off in Arrange (the climber is `pointer-events:none` there).
 - **Travel** (point-and-travel, not following the finger): the jump clip with sideways progress and a rise to the target (`PERCH_JUMP_PROG`), then by kind: hang = chalk (`cl_chalk`), reach, pull (`cl_pull`) tween
