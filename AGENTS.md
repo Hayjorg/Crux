@@ -684,7 +684,7 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 ## Timer presets (2026-12-21)
 
 Quick-start chips sit under Start/Reset (one scrolling row, no need to open Timer settings). Max Hangs and Repeaters load a whole program; the others set the free work/rest timer. Times are practitioner guidance, not firm standards, and stay editable:
-- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s during a running work phase (not rests, auto rest or a paused clock).
+- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s while a free timer is in a work phase or any loaded program is running (not a free rest, auto rest or a paused clock). Play while you rest is hidden during a program's 10 s GET READY.
 - Max Hangs: 10 s hang, 3 min rest, 5 sets ([Performance Monastery](https://theperformancemonastery.substack.com/p/max-hangs-protocol); long rest for maximal efforts: [review](https://pubmed.ncbi.nlm.nih.gov/17194236/)).
 - Repeaters: 7:3 x 6, 3 sets, 3 min between sets ([forum summary](https://www.mountainproject.com/forum/message/109394192), which says 2 to 3 min).
 - 4x4s (2026-12-23): loads a program, 4 rounds of 4:00 work / 4:00 rest (no trailing rest), so it ends itself; 4 problems back to back per round, about 4 min between sets ([Gripped](https://gripped.com/?p=46491)). The 4:00 work time is a cap, not from a source. Limit bouldering: 3 min or more between attempts. ARC: 20 min blocks (the ARC example workout).

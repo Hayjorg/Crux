@@ -759,7 +759,7 @@
   .timer-skip-row[hidden], .timer-skip-row [hidden]{display:none;}
   .timer-skip-btn{min-height:44px;min-width:44px;padding:10px 14px;font-size:13px;}
   .timer-skip-chip{min-height:44px;min-width:44px;padding:8px 16px;font-size:13px;}
-  .timer-full-btn{display:flex;margin:-10px -8px 6px auto;min-height:32px;font-size:12px;}
+  .timer-full-btn{display:flex;margin:-10px -8px 6px auto;min-height:44px;align-items:center;font-size:12px;}
   .timer-card{position:relative;}
   .timer-next{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--text-dim);margin:-8px 0 14px;font-variant-numeric:tabular-nums;}
   .timer-next[hidden]{display:none;}
@@ -5649,7 +5649,7 @@
     document.getElementById("timerFill").style.width = pct+"%";
     document.getElementById("startBtn").textContent = timer.running ? "Pause" : (timer.phase==="idle" ? "Start" : timer.phase==="done" ? "Done" : "Resume");
     document.getElementById("startBtn").disabled = timer.phase==="done";
-    document.getElementById("playRestBtn").hidden = timer.phase!=="rest"; // GAMES hook
+    document.getElementById("playRestBtn").hidden = timer.phase!=="rest" || !!(timer.program && timer.program[timer.pIndex] && timer.program[timer.pIndex].label==="GET READY"); // GAMES hook (not for the 10 s lead-in)
     restBuddySync(); // PETS hook
     setLogSync();
     dockForText();
@@ -14560,7 +14560,7 @@
   (function(){ var rb = document.getElementById("resetBtn"), armed = 0, tm = null, label = rb.textContent;
     function disarm(){ armed = 0; clearTimeout(tm); rb.textContent = label; }
     rb.addEventListener("click", function(){
-      if(timer.running && timer.phase==="work" && !autoRestOn() && !armed){ armed = 1; label = rb.textContent; rb.textContent = "Tap to reset"; tm = setTimeout(disarm, 3000); return; }
+      if(timer.running && !autoRestOn() && (timer.phase==="work" || timer.program) && !armed){ armed = 1; label = rb.textContent; rb.textContent = "Tap to reset"; tm = setTimeout(disarm, 3000); return; }
       disarm(); resetTimer({ keepCustom:true });
     }); })();
   document.getElementById("timerBackBtn").addEventListener("click", function(){ timerSkip(-1); });

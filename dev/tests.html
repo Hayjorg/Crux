@@ -53,6 +53,8 @@ and the project rules. It runs on its own private copy of the data, never your r
   function qa(sel){ return Array.prototype.slice.call(D.querySelectorAll(sel)); }
   function visible(id){ var el = D.getElementById(id); return !!el && !el.hidden && !el.closest("[hidden]"); }
   async function click(el, ms){ if(typeof el==="string") el = $(el); el.click(); await wait(ms==null ? 150 : ms); }
+  // Reset the timer the way a person must: a running work phase or program asks for a second tap.
+  async function resetNow(ms){ await click("resetBtn", 60); if(/tap/i.test($("resetBtn").textContent)) await click("resetBtn", ms==null ? 150 : ms); else await wait(ms==null ? 150 : ms); }
   function fire(el, type){ el.dispatchEvent(new W.Event(type, { bubbles:true })); }
   async function type(el, value){ el.value = value; fire(el, "input"); await wait(450); }
   async function setGym(el, value){ fire(el, "focus"); el.value = value; fire(el, "input"); await wait(450); fire(el, "change"); await wait(100); }
@@ -294,7 +296,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="REST", "rest lost on a reload");
     await log("send"); var undo = qa("#toastStack .toast-action").pop(); await click(undo, 250);
     expect($("phaseLabel").textContent==="READY", "Undo left its rest running");
-    await log("send"); await click("resetBtn"); expect($("phaseLabel").textContent==="READY", "Reset didn't clear it");
+    await log("send"); await resetNow(); expect($("phaseLabel").textContent==="READY", "Reset didn't clear it");
     await goHome(); await click("openSettingsBtn"); await click(q('.switch[data-setting="autoRest"]')); await click("closeSettingsBtn");
     await startOrResume(); await log("send");
     expect(saved().settings.autoRest===false && $("phaseLabel").textContent==="READY", "it started with the switch off");
@@ -305,7 +307,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect($("phaseLabel").textContent==="WORK", "it replaced your running timer");
     await click("resetBtn"); await click("resetBtn"); /* a running work phase needs two taps */ await click(q('#presets [data-sets="5"]')); await log("send");
     expect(/READY/.test($("phaseLabel").textContent) && $("phaseLabel").textContent!=="READY", "it replaced a loaded program: "+$("phaseLabel").textContent);
-    await click("startBtn"); await click("startBtn"); await click("resetBtn"); await click("tbClearBtn");
+    await click("startBtn"); await click("startBtn"); await resetNow(); await click("tbClearBtn");
     await log("send"); expect($("phaseLabel").textContent==="REST", "no rest on a free timer");
     await click(q('#presets [data-work="60"]'));
     expect($("phaseLabel").textContent==="READY" && saved().timerDefaults.restSec===180, "the preset didn't take over: "+$("phaseLabel").textContent);
@@ -1034,7 +1036,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var before = saved().timerDefaults.workSec;
     await click(q(".plan-use-timer"), 200);
     expect(saved().timerDefaults.workSec===before, "the plan changed the timer while it was running");
-    await click("startBtn", 150); await click("resetBtn", 150);
+    await click("startBtn", 150); await resetNow(150);
   });
 
   // ---- Workouts (Phase 0) ----
@@ -1190,7 +1192,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click("tbLoadBtn", 300);
     expect($("phaseLabel").textContent==="READY \u00b7 GET READY" && $("countdown").textContent==="00:05", "after load: "+$("phaseLabel").textContent+" "+$("countdown").textContent);
     expect($("workInput").disabled && !$("tbClearBtn").hidden, "free steppers should be disabled and Clear shown");
-    await click("startBtn", 300); await click("resetBtn", 300);
+    await click("startBtn", 300); await click("resetBtn", 100); await click("resetBtn", 300); /* a running program needs two taps */
     expect($("countdown").textContent==="00:05" && $("workInput").disabled && !$("tbClearBtn").hidden, "Reset dropped the custom program");
     await click("tbClearBtn", 300);
     expect($("phaseLabel").textContent==="READY" && !$("workInput").disabled && $("countdown").textContent==="00:45" && $("tbClearBtn").hidden, "Clear: "+$("phaseLabel").textContent);
@@ -1213,7 +1215,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var ends = T().phaseEndsAt;
     W.__cruxTimer.skip(1); W.__cruxTimer.skip(-1); W.__cruxTimer.add(15000);
     expect(T().phase==="work" && T().phaseEndsAt===ends && !T().program, "free mode changed by skip: "+T().phase);
-    await click("resetBtn", 200);
+    await resetNow(200);
     expect($("countdown").textContent==="00:45" && $("timerSkipRow").hidden, "reset in free mode");
   });
 
@@ -1299,7 +1301,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(T().phase==="done" && !T().running && $("phaseLabel").textContent==="DONE" && $("timerSkipRow").hidden, "not done: "+T().phase);
     expect(T().round===1, "round at done: "+T().round);
     expect(activeWorkout().index===idx0 && JSON.stringify(activeWorkout().steps)===st0, "custom skip advanced the workout");
-    await click("resetBtn", 200);
+    await resetNow(200);
     expect(T().phase==="idle" && T().program, "reset should keep the custom program");
     // running a custom program to natural completion must not call the runner either
     loadCustom([ph("work",700), ph("rest",600)]);
@@ -3612,7 +3614,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     loadCustom([{ kind:"rest", label:"REST", ms:4400, tag:"" }]); await click("startBtn", 50);
     S.sfx("badge", 0, 1500); await wait(1900);
     expect(badges()===1, "the badge played over the countdown");
-    await click("resetBtn", 100);
+    await resetNow(100);
   });
 
   test("Sounds: music schedules each note ahead of time and skips what a stall missed", async function(){
@@ -3671,7 +3673,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     // off (default): silent
     loadCustom(prog); await click("startBtn", 1200);
     expect(T().phase==="rest" && sp.spoken.length===0, "spoke with voice off: "+JSON.stringify(sp.spoken));
-    await click("resetBtn", 100);
+    await resetNow(100);
     // turn voice on and vibrate off through the Settings sheet
     await click("openSettingsBtn");
     q('.switch[data-setting="timerVoice"]').click(); q('.switch[data-setting="timerVibrate"]').click(); setTimerSetting("timerVolume", 40);
@@ -3851,6 +3853,13 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!W.__cruxTimer.get().running && $("resetBtn").textContent==="Reset", "second tap didn't reset");
     await click("startBtn", 100); await click("startBtn", 100); await click("resetBtn", 200);
     expect(!W.__cruxTimer.get().running && W.__cruxTimer.get().phase==="idle", "paused reset needed two taps");
+    // a loaded program is guarded in its rests too (a set rest can be 3 min of work to lose); its 10 s lead-in offers no game
+    await click(q('#presets [data-sets="3"]'), 300); await click("startBtn", 200);
+    expect($("phaseLabel").textContent.indexOf("GET READY")>=0 && $("playRestBtn").hidden, "lead-in offers Play");
+    await click("resetBtn", 100);
+    expect(W.__cruxTimer.get().running && /tap/i.test($("resetBtn").textContent), "one tap reset a running program's rest");
+    await click("resetBtn", 200);
+    expect(!W.__cruxTimer.get().running, "second tap didn't reset the program");
   });
   test("Saved timers: pinned chips come first, load the right program, obey the guards; fixed presets unchanged", async function(){
     var list = [ctEntry("t1", "Alpha", CFG_A, true), ctEntry("t2", "Beta", CFG_B, true), ctEntry("t3", "Gamma", CFG_A, false)];
@@ -3870,7 +3879,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     var before = JSON.stringify(W.__cruxTimer.get().program);
     qa("#presets .preset-pinned")[1].click(); qa("#tbSaved [data-load]")[1].click(); await wait(150);
     expect(JSON.stringify(W.__cruxTimer.get().program)===before, "program changed while running");
-    await click("resetBtn", 200);
+    await resetNow(200);
     // a fixed preset still works (after clearing the custom program)
     await click("tbClearBtn", 200);
     await click(qa("#presets .chip").find(function(c){ return /Limit Boulder/.test(c.textContent); }), 200);
@@ -3938,19 +3947,19 @@ and the project rules. It runs on its own private copy of the data, never your r
     await click(q("#setLogStrip .sl-skip"), 100);
     expect(!stripUp() && active().setLog.length===0, "Skip logged or left the strip");
     // step 2 skip from work does not offer or log
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 100);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 100);
     W.__cruxTimer.skip(1);
     expect(T().phase==="rest" && !stripUp() && active().setLog.length===0, "skip control offered/logged a set");
     // work phase 1 ends, strip up, then the next work phase starting dismisses it
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     expect(stripUp(), "strip missing for dismissal test");
     W.__cruxTimer.skip(1);
     expect(T().phase==="work" && stripUp() && active().setLog.length===0, "next work phase dismissed the strip (it should stay until Save/Skip)");
     // remembered load: save 30 kg for HANG, next strip defaults to it
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     q("#setLogStrip .sl-kg").value = "30"; fire(q("#setLogStrip .sl-kg"), "input");
     await click(q("#setLogStrip .sl-save"), 100);
-    await click("resetBtn", 100); loadCustom(SL_PROG()); await click("startBtn", 1200);
+    await resetNow(100); loadCustom(SL_PROG()); await click("startBtn", 1200);
     expect(stripUp() && q("#setLogStrip .sl-kg").value==="30", "load not remembered: "+q("#setLogStrip .sl-kg").value);
     expect(q("#setLogStrip .sl-save").disabled===false, "Save disabled with a default load");
     expect(active().setLog.length===1 && active().setLog[0].rpe===null && active().setLog[0].load===30, "entry: "+JSON.stringify(active().setLog));
@@ -4053,7 +4062,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Custom program: only the Reset button keeps it; ending a session then starting a new one does not carry it over", async function(){
     await boot(workoutSave()); await startOrResume();
     loadCustom(SKIP_PROG());
-    await click("startBtn", 100); await click("resetBtn", 100);
+    await click("startBtn", 100); await resetNow(100);
     expect(T().program && T().programMeta.kind==="custom" && T().pIndex===0, "Reset button dropped the custom program");
     await click("finishSessionBtn", 300);
     expect(!T().program, "finishSession left the program loaded");
@@ -4118,7 +4127,7 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(q("#setLogStrip .sl-kg").value==="40", "typed load lost during work");
     await wait(1200);                                     // work 2 ends -> rest 2: replaced by the next offer
     expect(T().pIndex===3 && stripUp() && q("#setLogStrip .sl-kg").value==="", "not replaced by the next offer: "+T().pIndex);
-    await click("resetBtn", 100);
+    await resetNow(100);
     expect(!stripUp(), "Reset left the strip");
     // program ending on a rest drops an older offer
     loadCustom([{ kind:"work", label:"HANG", ms:300, tag:"" }, { kind:"rest", label:"REST", ms:300, tag:"" }]);
