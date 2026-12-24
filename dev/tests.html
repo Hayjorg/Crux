@@ -5552,6 +5552,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     await wait(300); W.__cruxMotion.play("tap"); await wait(120); c = stageCenter(); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointermove", "mouse", c.x+30, c.y-30); expect(C.state() && C.state().mode==="carry", "a stepping climber can't be picked up"); ptr("pointerup", "mouse", c.x+30, c.y-30); await until(function(){ return !C.state(); }, 3000, "him to land"); await wait(100); expect(!W.__cruxMotion.playing() && fileOf(stageSrc()).indexOf("idle/idle-01")>-1, "the step came back");
   });
 
+  test("Bending climber: on a quiet Home he climbs by himself, comes down again and stands where he did; a touch makes it yours; never from a perch or with a sheet open", async function(){
+    await bendBoot("homewall", "nopack", function(s){ s.settings.pets = false; }); var C = W.__cruxClimb, P = W.__cruxPerch, before = JSON.stringify(saved()); await until(function(){ return !W.__cruxMotion.playing(); }, 4000, "him to stand still");
+    expect(C.autoGo(), "he won't climb by himself"); var top = 0; await until(function(){ var b = C.bendState(); if(b) top = Math.max(top, b.s-b.lo); return !C.state(); }, 45000, "him to climb and come down again"); expect(top>=2, "he only climbed "+top.toFixed(1)+" moves"); await wait(100);
+    expect(!bendCovered() && fileOf(stageSrc()).indexOf("idle/idle-01")>-1 && C.pending()===0 && JSON.stringify(saved())===before, "something is left over");
+    expect(C.autoGo() && C.autoState(), "not a second time"); await until(function(){ var b = C.bendState(); return C.state().mode==="wall" && b && !b.act; }, 5000, "him to be on the wall"); var c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointerup", "mouse", c.x, c.y); expect(!C.autoState(), "a touch should make it your climb"); C.end();
+    await click("settingsBtn", 200).catch(function(){}); if(D.querySelector(".modal-overlay:not([hidden])")){ expect(!C.autoGo(), "he climbed behind an open sheet"); D.dispatchEvent(new W.KeyboardEvent("keydown", { key:"Escape", bubbles:true })); }
+    P.reduced(true); try { expect(!C.autoGo(), "never with reduced motion"); } finally { P.reduced(false); }
+  });
+
   test("Bending climber: the turn is round and steady: head first, hips last, and it ends exactly facing the wall and facing us", async function(){
     await bendBoot("homewall"); var C = W.__cruxClimb, last = null, D2 = 180/Math.PI;
     for(var i=0; i<=60; i++){ var y = C.bendTurn(160, 360, 0, 1, i/60), h = (y.h*D2)||(i ? 360 : 0), c = (y.c*D2)||(i ? 360 : 0), p = (y.p*D2)||(i ? 360 : 0); expect(h>=c-0.01 && c>=p-0.01, "out of order at "+i); if(last) [[h, last[0]], [c, last[1]], [p, last[2]]].forEach(function(q){ expect(q[0]-q[1]>=-0.01 && q[0]-q[1]<9, "the turn jumps "+(q[0]-q[1]).toFixed(1)+" at "+i); }); last = [h, c, p]; }

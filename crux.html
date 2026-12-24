@@ -12036,12 +12036,14 @@
       c.idx = climbClamp(Math.round(b.s), R.lo, R.hi);
       var grabbed = Math.floor(b.s+0.38); if(grabbed!==b.grab){ if(grabbed>b.grab) sfx("grab", grabbed); b.grab = grabbed; }
       var still = b.s===b.want && !c.dragging; c.busy = !still;
+      if(still && c.auto && !c.pend && (c.auto.wait -= dt)<=0) bendAutoNext(c); if(homeClimb!==c || b.act) return bendAgain(c);
       if(still && b.onward && !c.pend && (b.onward.wait -= dt)<=0){ var on = b.onward.to; bendGo(c, on); }
       if(still && c.idx===c.desired){ if(c.goal && !c.pend) c.goal = null; if(c.pend) climbRunPending(c); if(homeClimb!==c) return; }
       if(!b.act) bendPaint(c, bendBreath(c, bendPose(c.R, b.s), dt), c.R, 1, dt);
     }
-    if(homeClimb===c && !b.raf) b.raf = requestAnimationFrame(bendTick);
+    bendAgain(c);
   }
+  function bendAgain(c){ if(homeClimb===c && !c.b.raf) c.b.raf = requestAnimationFrame(bendTick); }
   function bendStart(c){ if(prefersReducedMotion){ bendStill(c); return; } if(!c.b.raf){ c.b.t = performance.now(); c.b.raf = requestAnimationFrame(bendTick); } }
   function bendStop(c){ if(c.b && c.b.raf){ cancelAnimationFrame(c.b.raf); c.b.raf = 0; } }
   function bendStill(c){ var b = c.b; b.act = null; b.s = b.want = c.idx; b.v = b.fast = b.pause = 0; c.busy = false; bendShow(true); bendPaint(c, bendPose(c.R, c.idx), c.R, 1, 0); }
@@ -12054,7 +12056,7 @@
     var b = c.b; b.want = climbClamp(want, c.R.lo, c.R.hi); b.fast = fast || 0; b.onward = null; c.desired = Math.round(b.want); if(prefersReducedMotion){ c.idx = c.desired; bendStill(c); }
   }
   function bendGoTo(c, t){
-    var T = [t.x+t.w/2, t.y+t.h/2], b = c.b, s; if(c.mode==="fall") return false;
+    var T = [t.x+t.w/2, t.y+t.h/2], b = c.b, s; bendAutoStop(); if(c.mode==="fall") return false;
     if(c.mode!=="wall" || b.act || b.want!==b.s || c.dragging){ // the move he is in lands first
       if(c.pend!==t.id) b.tries = null; c.pend = t.id; c.goal = { id:t.id, idx:null }; c.drag = null; c.dragging = false; if(c.mode==="wall" && !b.act) bendGo(c, b.v<0 ? Math.floor(b.s) : Math.ceil(b.s)); if(prefersReducedMotion) climbRunPending(c); return true;
     }
@@ -12153,6 +12155,19 @@
     var y = r.kind==="sit" ? PERCH_SEAT : 945/1536; return bendFall(c, { hip:[g.left0+g.boxW/2+r.dx, g.top0+g.boxH/2+(r.dy||0)+(y-0.5)*g.boxH*s], k:g.boxW/640*s, done:function(){ perchTo(id); } });
   }
 
+  /* ---- by himself: when Home has been quiet for a while he goes for a climb: on, up, a rest, down again, and a hop to the floor. Any touch makes it an ordinary climb that stays where you leave it ---- */
+  var bendAutoTimer = 0;
+  function bendAutoCan(){ return bendOn() && !prefersReducedMotion && !homeClimb && !homePerch && !perchRun && !perchG && !arrangeMode && !motionPlaying && !cm && !document.getElementById("view-home").hidden && document.visibilityState==="visible" && !document.querySelector(".modal-overlay:not([hidden])") && !petsBusy() && !petList.some(function(p){ return p.onClimber; }); }
+  function bendAutoGo(){ if(!bendAutoCan() || !climbMount()) return false; homeClimb.auto = { step:0, wait:0.5 }; return true; }
+  function bendAutoNext(c){
+    var a = c.auto, R = c.R; a.step++;
+    if(a.step===1){ a.wait = 5+Math.random()*4; bendGo(c, Math.min(R.hi, c.idx+(Math.random()<0.6 ? 9 : 2))); }
+    else if(a.step===2){ a.wait = 0.4; bendGo(c, R.lo); }
+    else bendFall(c);
+  }
+  function bendAutoStop(){ if(homeClimb) homeClimb.auto = null; }
+  function bendAutoPlan(first){ clearTimeout(bendAutoTimer); if(prefersReducedMotion) return; bendAutoTimer = setTimeout(function(){ bendAutoPlan(!bendAutoGo()); }, first ? 40000+Math.random()*30000 : 100000+Math.random()*60000); }
+
   /* ---- carried: he hangs from the finger (or the mouse) by the back of his shirt ----
      The point he is held by follows the finger on a stiff spring; under it his body swings, and his legs swing under his hips a little later and kick. Over the climbing wall he turns to face it, comes down to
      climbing size and reaches for the holds. bendDrop: on the wall he takes the nearest holds and climbs on by himself, on another target he goes there, anywhere else he drops to the floor. */
@@ -12236,7 +12251,7 @@
 
   /* ---- the finger ---- */
   function bendDown(c, e){
-    var b = c.b; if(c.mode!=="wall" || b.act) return false; if(e.pointerType==="mouse" && e.button!==0) return false;
+    var b = c.b; bendAutoStop(); if(c.mode!=="wall" || b.act) return false; if(e.pointerType==="mouse" && e.button!==0) return false;
     if(c.drag){ var cap = false; try{ cap = document.getElementById("characterStage").hasPointerCapture(c.drag.id); }catch(err){} if(c.drag.id===e.pointerId && cap) return false; }
     var xy = climbXY(e); c.samples = [{ t:e.timeStamp, y:xy[1] }]; c.goal = null; c.pend = null; b.tries = null; bendGo(c, Math.round(b.s)); c.drag = { x0:xy[0], y0:xy[1], s0:b.s, idx0:c.idx, id:e.pointerId, moved:false }; c.dragging = true;
     try{ document.getElementById("characterStage").setPointerCapture(e.pointerId); }catch(err){} e.preventDefault(); return true;
@@ -12250,7 +12265,7 @@
   /* ==== END BEND CLIMBER ==== */
   climbPreload(function(){}); // warm the frames at start (mid frames only when they can be drawn)
   if(window.__cruxTest) window.__cruxClimb = { // dev/tests.html only
-    bend:function(on, cb){ bendUse = !!on; if(on) bendLoad(cb || function(){}); else if(homeClimb && homeClimb.b) climbEnd(); }, bendOn:bendOn, bendPose:bendPose, bendTurn:bendTurn, bendState:function(){ var c = homeClimb, b = c && c.b; if(!b) return null; function sc(q, f){ return q.map(function(h, i){ return bendAt(b.M, h[0], h[1]).concat(f[i]); }); }
+    bend:function(on, cb){ bendUse = !!on; if(on) bendLoad(cb || function(){}); else if(homeClimb && homeClimb.b) climbEnd(); }, bendOn:bendOn, bendPose:bendPose, bendTurn:bendTurn, autoGo:bendAutoGo, autoState:function(){ return homeClimb && homeClimb.auto; }, bendState:function(){ var c = homeClimb, b = c && c.b; if(!b) return null; function sc(q, f){ return q.map(function(h, i){ return bendAt(b.M, h[0], h[1]).concat(f[i]); }); }
       return { s:b.s, want:b.want, act:!!b.act, carry:b.carry && { w:b.carry.w, a:b.carry.a, legs:b.carry.l, k:b.carry.k, p:b.carry.p.slice() }, onward:b.onward && b.onward.to, over:b.over, running:!!b.raf, lo:c.R.lo, hi:c.R.hi, P:b.P && { hip:bendAt(b.M, b.P.x, b.P.y), hand:sc(b.P.hand, b.P.handFree), foot:sc(b.P.foot, b.P.footFree), k:b.M.k } }; },
     bendSet:function(v){ var c = homeClimb, b = c.b; bendStop(c); b.s = b.want = v; b.v = 0; b.act = null; c.idx = c.desired = Math.round(v); bendShow(true); bendPaint(c, bendPose(c.R, v), c.R, 1, 0); }, bendGo:function(v){ var c = homeClimb; if(c && c.b) bendGo(c, v); },
     mount:climbMount, fall:climbFall, goTo:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbGoTo(t); }, tap:climbTap, wallTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbWallTarget(t); }, nearest:function(id){ var c = homeClimb, t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return c && t ? climbNearest(c, t) : -1; }, jumpTarget:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbJumpTarget(t); }, act:function(id){ var t = perchTargets(selectedEnvironment().id, perchSceneBox()).filter(function(x){ return x.id===id; })[0]; return !!t && climbAct(t); }, smooth:perchSmoother, mountMs:CLIMB_MOUNT_MS, fallMs:CLIMB_FALL_MIN_MS, end:function(){ climbEnd(); }, finish:climbFinishNow, relayout:function(){ climbRelayout(selectedEnvironment()); }, chalk:function(){ if(homeClimb && homeClimb.mode==="wall") climbShowChalk(homeClimb); },
@@ -15604,6 +15619,7 @@
   initAssets();
   scheduleAutoHop();
   cmAmbient(); // CLIMBER MOVES hook
+  bendAutoPlan(true); // HOME CLIMB hook: now and then he climbs by himself
   startMascotAnimation();
   restoreTimer();
   updateWakeLock();
