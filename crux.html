@@ -14398,7 +14398,7 @@
     } else if(piece.kind==="soft"){
       a = el.animate([{ scale:"1 1" }, { scale:(1+.09*power)+" "+(1-.14*power), offset:.22 }, { scale:(1-.03*power)+" "+(1+.04*power), offset:.55 }, { scale:"1 1" }], { duration:640, easing:"ease-out" });
     } else {
-      var d = 7*power; a = el.animate([{ translate:"0 0", rotate:"0deg" }, { translate:(dir*d)+"px 0", rotate:(dir*3*power)+"deg", offset:.25 }, { translate:(-dir*d*.25)+"px 0", rotate:(-dir)+"deg", offset:.55 }, { translate:(dir*d*.08)+"px 0", rotate:"0deg", offset:.8 }, { translate:"0 0", rotate:"0deg" }], { duration:720, easing:"ease-out" });
+      var d = 11*power; a = el.animate([{ translate:"0 0", rotate:"0deg" }, { translate:(dir*d)+"px 0", rotate:(dir*4.5*power)+"deg", offset:.25 }, { translate:(-dir*d*.25)+"px 0", rotate:(-dir)+"deg", offset:.55 }, { translate:(dir*d*.08)+"px 0", rotate:"0deg", offset:.8 }, { translate:"0 0", rotate:"0deg" }], { duration:720, easing:"ease-out" });
     }
     el.__reacting = true; a.finished.then(function(){ el.__reacting = false; }, function(){ el.__reacting = false; });
     buzz(6); return true;
@@ -14409,20 +14409,22 @@
     var q = list[Math.floor(Math.random()*list.length)], r = q.el.getBoundingClientRect(); if(r.width<4) return false;
     var dir = p.x < (r.left + r.width/2 - sr.left) ? 1 : -1, x = (dir>0 ? r.left : r.right) - sr.left + dir*r.width*0.12, y = r.bottom - sr.top + 5;
     if(x < b.x + 10 || x > b.x + b.w - 10 || y > b.h*0.975) return false;
-    var power = p.kind==="dog" ? 1 : .6;
-    petGo(p, x, y, 135, "walk", function(){
-      roomReact(q, dir, power);
-      petPose(p, function(){ petIdle(p); });
-    });
+    var power = p.kind==="dog" ? 1 : .6, fired = false, iv = 0, waits = 0;
+    function hit(){ if(fired) return; fired = true; clearInterval(iv); if(roomReact(q, dir, power) && !prefersReducedMotion) p.el.animate([{ translate:"0 0" }, { translate:(-dir*8)+"px -5px", offset:.3 }, { translate:"0 0" }], { duration:420, easing:"ease-out" }); } // he bounces off it
+    petGo(p, x, y, 135, "walk", function(){ hit(); petPose(p, function(){ petIdle(p); }); });
+    iv = setInterval(function(){ var m = p.trip; if(!m){ if(++waits>60) clearInterval(iv); return; } if(m.x1!==x){ clearInterval(iv); return; } if((performance.now() - m.t0)/m.ms >= 0.84) hit(); }, 30); // the piece gives as he arrives, not after he has stopped
     return true;
   }
   function roomBallHit(x, y, up, vx){ // the ball flying or rolling into a piece of the room
     if(prefersReducedMotion || !petBall || !petBall.busy || petBall.classList.contains("held") || (Math.abs(vx)<0.8 && !(up>2))) return;
-    var sr = document.getElementById("characterScene").getBoundingClientRect(), cy = y - (up||0);
+    var sr = document.getElementById("characterScene").getBoundingClientRect(), cy = y - (up||0), landed = (petBall.lastUp||0) > 5 && (up||0) <= 3;
     roomPieces().forEach(function(q){
       var r = q.el.getBoundingClientRect(), l = r.left - sr.left + r.width*.12, rr = r.right - sr.left - r.width*.12, t = r.top - sr.top + r.height*.1, bt = r.bottom - sr.top;
-      if(x>l && x<rr && cy>t && cy<bt) roomReact(q, vx<0 ? -1 : 1, q.kind==="tip" ? 1 : .9);
+      if(!(x>l && x<rr && cy>t && cy<bt)) return;
+      if(q.kind==="soft" && !(landed && cy>t + (bt-t)*0.25)) return; // a mat gives only where the ball comes down on it
+      roomReact(q, vx<0 ? -1 : 1, q.kind==="tip" ? 1 : .9);
     });
+    petBall.lastUp = up || 0;
   }
   // ---- POLISH 2: "+XP" off the log button, and taps on the pieces in the Home room ----
   var lastLogBtn = null;
