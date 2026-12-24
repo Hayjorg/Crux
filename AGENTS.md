@@ -677,6 +677,9 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
   Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
 
+## Pet sizes (2026-12-24)
+Hayden: Maggie and Pablo are 5 lb, Pluto (a cane corso, planned) is 140 lb. Maggie and Pablo `w` is now 9.5 (was 14; the 44 px tap box stays), so Pluto can be big (`w` about 22, set when his art lands). Brief and photo crops: project files `pluto/`.
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
