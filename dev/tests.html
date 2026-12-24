@@ -4323,7 +4323,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Pets on Home: in every room the birds and the squirrel sit on a real edge, clear of the top buttons and of each other; floor pets don't pile up", async function(){
     var rooms = ["garage","homewall","local","club","dream"];
     for(var i=0; i<rooms.length; i++) for(var bare=0; bare<2; bare++){
-      var s = petSeed(rooms[i]); if(bare) s.character.decorations = []; await boot(s); await goHome(); await wait(250);
+      var s = petSeed(rooms[i]); s.settings.petsHidden = ["pluto"]; /* Pluto is optional and has his own check below */ if(bare) s.character.decorations = []; await boot(s); await goHome(); await wait(250);
       var P = W.__cruxPets, spots = P.perches(), top = q(".home-top").getBoundingClientRect(), where = rooms[i]+(bare ? " (bare)" : "");
       var birds = P.list().filter(function(p){ return p.kind==="bird"; }), floor = P.list().filter(function(p){ return p.kind!=="bird"; });
       expect(spots.length>=(bare ? 2 : 4), where+": only "+spots.length+" edges to sit on");
@@ -4334,6 +4334,17 @@ and the project rules. It runs on its own private copy of the data, never your r
       if(!bare) birds.forEach(function(p, a){ birds.slice(a+1).forEach(function(o){ expect(Math.hypot(o.x-p.x, o.y-p.y)>$("characterScene").clientWidth*0.1, where+": "+p.id+" and "+o.id+" share a spot"); }); });
       floor.forEach(function(p, a){ floor.slice(a+1).forEach(function(o){ expect(Math.abs(o.x-p.x)>$("characterScene").clientWidth*0.09, where+": "+p.id+" and "+o.id+" overlap"); }); });
     }
+  });
+  test("Pets on Home: Pluto shows when picked, is the biggest pet and stays put (idle sheet only)", async function(){
+    await boot(petSeed("garage")); await goHome(); await wait(300);
+    var P = W.__cruxPets, pl = P.list().filter(function(p){ return p.id==="pluto"; })[0], wd = function(p){ return p.el.getBoundingClientRect().width; };
+    expect(!!pl, "Pluto shows when picked");
+    P.list().forEach(function(p){ if(p.id!=="pluto") expect(wd(pl)>wd(p), "Pluto is bigger than "+p.id); });
+    expect(P.walk("pluto")===false, "with no walk sheet he does not glide");
+    var s2 = petSeed("garage"); s2.settings.petsHidden = ["cat","bird1","bird2","squirrel"]; await boot(s2); await goHome(); await wait(300);
+    var dogs = P.list().filter(function(p){ return p.kind==="dog"; });
+    expect(dogs.length===3, "three dogs out");
+    dogs.forEach(function(p, a){ dogs.slice(a+1).forEach(function(o){ expect(Math.abs(o.x-p.x)>$("characterScene").clientWidth*0.09, p.id+" and "+o.id+" overlap"); }); });
   });
   test("Pets on Home: a walk picks up speed, slows down and never jumps; the legs follow the ground; a tap stops him where he is", async function(){
     await boot(petSeed()); await goHome(); await wait(300);
