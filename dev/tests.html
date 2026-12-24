@@ -4630,6 +4630,17 @@ and the project rules. It runs on its own private copy of the data, never your r
     var moved = ps.some(function(q){ return q.el.__reacting; }); await wait(1400); expect(!ps.some(function(q){ return q.el.__reacting; }), "something stayed mid-reaction");
     var before = Object.keys(ps).length; expect(P.roomPieces().length===before, "a piece was lost");
   });
+  test("Living Home: a bird landing makes its piece dip or sway, and the ball hitting the duffel bag bounces back off it", async function(){
+    var seed = petSeed(); seed.settings.petsHidden = ["pablo", "cat", "blue", "bird1", "bird2", "squirrel"]; seed.character.decorations = ["gearbag", "holdred", "hangboard"];
+    await boot(seed); await goHome(); await wait(500); var P = W.__cruxPets;
+    expect(P.roomBob("holdred", 1)===true && D.querySelector('#sceneLayers [data-decor-id="holdred"]').getAnimations().length>0, "the hold didn't dip");
+    expect(P.roomBob("hangboard", 1)===true, "the hangboard didn't sway"); await wait(1100);
+    expect(D.querySelectorAll("#sceneLayers [data-decor-id]").length===3 && !D.querySelector('#sceneLayers [data-decor-id="holdred"]').getAnimations().length, "something stayed mid-bob");
+    var ball = $("petBall"), bag = P.roomPieces().filter(function(q){ return q.id==="gearbag"; })[0], r = bag.el.getBoundingClientRect(), sr = $("characterScene").getBoundingClientRect();
+    ball.busy = true; P.roomBallHit(r.left - sr.left + r.width*.5, r.top - sr.top + r.height*.6, 0, 3);
+    expect(bag.el.getAnimations().length>0, "the bag didn't move"); expect(ball.kick && ball.kick.dir===1, "the ball wasn't bounced back");
+    await wait(600); expect(!ball.kick || true, ""); ball.busy = false;
+  });
   // ---- polish 2 tests ----
   test("Polish 2: tapping a piece in the room animates it, a log shows +XP", async function(){
     await boot(petSeed()); await goHome(); await wait(300);

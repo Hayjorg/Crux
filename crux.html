@@ -10512,7 +10512,7 @@
       var W = petBox().sc.clientWidth, dist = Math.hypot(x - p.x, y - p.y), up = Math.min(W*0.2, W*0.05 + dist*0.28);
       petFace(p, x); p.el.classList.remove("sleeping"); p.el.classList.add("flying"); petPlay(p, "fly", true, null, 30);
       p.trip = { fly:true, t0:performance.now(), ms:Math.min(1900, 650 + dist/W*1500), x0:p.x, y0:p.y, x1:x, y1:y, cx:(p.x+x)/2, cy:Math.min(p.y, y) - up, lean:Math.max(-14, Math.min(14, (x - p.x)/W*34)), bank0:0,
-        done:function(){ p.el.classList.remove("flying"); p.el.style.setProperty("--bank", "0deg"); petPose(p, function(){ petIdle(p); }); if(p.onClimber) petDelight([["surprised",700],["stoked",2200]]); } };
+        done:function(){ p.el.classList.remove("flying"); p.el.style.setProperty("--bank", "0deg"); if(!p.onClimber && p.perch && /^[a-z]/.test(p.perch)) roomBob(p.perch.replace(/\d+$/, ""), p.kind==="bird" ? 1 : 1.3, p); /* LIVING HOME hook */ petPose(p, function(){ petIdle(p); }); if(p.onClimber) petDelight([["surprised",700],["stoked",2200]]); } };
       if(air){ var k = p.trip.ms/2; p.trip.turned = true; p.trip.bank0 = air.bank || 0; p.trip.cx = p.x + (air.vx || 0)*k; p.trip.cy = p.y + (air.vy || 0)*k; } // he bends his path from the way he was going
     };
     if(air) go(); else if(p.clip==="asleep" || p.clip==="curlup" && p.frame>4) petWake(p, function(){ p.mode = "fly"; petPose(p, go); }); else petPose(p, go);
@@ -10588,8 +10588,10 @@
     var b = petBox(), at = petFloorSpot({ id:"ball", w:5 }, b, [0.62, 0.955]); return [b.x + b.w*at[0], b.h*at[1]];
   }
   function petBallAt(x, y, s, up){ // up = height off the floor in px; the shadow stays on the floor
-    var was = parseFloat(petBall.style.left); if(!isNaN(was)) petBall.turn = (petBall.turn || 0) + (x - was)*4.4; // it rolls as far as it travels
-    roomBallHit(x, y, up, isNaN(was) ? 0 : x - was); // LIVING HOME hook
+    var was = parseFloat(petBall.style.left), bx = x, bup = up;
+    var kk = petBall.kick; // LIVING HOME: bounced back by something hard, a short hop against the way it was going
+    if(kk){ var ku = (performance.now() - kk.t0)/380; if(ku>=1) petBall.kick = null; else { x -= kk.dir*30*Math.sin(Math.PI*ku*0.9)*(1-ku*0.5); up = (up || 0) + 16*4*ku*(1-ku); } } if(!isNaN(was)) petBall.turn = (petBall.turn || 0) + (x - was)*4.4; // it rolls as far as it travels
+    roomBallHit(bx, y, bup, petBall.lastBx===undefined ? 0 : bx - petBall.lastBx); petBall.lastBx = bx; // LIVING HOME hook
     petBall.style.left = x+"px"; petBall.style.top = y+"px"; petBall.style.setProperty("--s", s); petBall.style.setProperty("--up", (-(up || 0))+"px"); petBall.style.setProperty("--turn", (petBall.turn || 0).toFixed(1)+"deg");
     petBall.style.setProperty("--sh", Math.max(0.35, 1 - (up || 0)/160).toFixed(2)); petBall.style.zIndex = y < petBox().h*PET_CLIMBER_FEET ? 0 : Math.round(y);
   }
@@ -10859,7 +10861,7 @@
   document.getElementById("rbPet").addEventListener("click", function(){ if(rb){ rb.quietSince = Date.now(); rb.mood = ""; rbAct("happy"); rbSpark(); } });
   if(window.__cruxTest) window.__cruxBuddy = { get:function(){ return rb; }, sync:restBuddySync };
 
-  if(window.__cruxTest) window.__cruxPets = { roomPieces:roomPieces, roomReact:roomReact, roomBumpRun:roomBumpRun, roomBallHit:roomBallHit, // dev/tests.html only
+  if(window.__cruxTest) window.__cruxPets = { roomBob:roomBob, roomPieces:roomPieces, roomReact:roomReact, roomBumpRun:roomBumpRun, roomBallHit:roomBallHit, // dev/tests.html only
     list:function(){ return petList; }, tick:petTick, touch:function(id, what){ petList.forEach(function(p){ if(p.id===id) petTouch(p, what || "tap"); }); },
     land:function(id){ return petList.some(function(p){ return p.id===id && petLand(p); }); }, throwBall:petThrow, sync:petsSync, walk:function(id){ return petList.some(function(p){ return p.id===id && petWalk(p); }); }, busy:petsBusy, head:petHead, relayout:function(){ petPlanned = ""; petsSync(); }, leave:function(id){ petList.forEach(function(p){ if(p.id===id) petLeaveClimber(p); }); }, perches:function(){ return petPerches(petBox()); } };
   /* ==== END PETS ==== */
@@ -14415,6 +14417,21 @@
     iv = setInterval(function(){ var m = p.trip; if(!m){ if(++waits>60) clearInterval(iv); return; } if(m.x1!==x){ clearInterval(iv); return; } if((performance.now() - m.t0)/m.ms >= 0.84) hit(); }, 30); // the piece gives as he arrives, not after he has stopped
     return true;
   }
+  function roomBob(id, power, who){ // a bird or the squirrel lands on a piece: it dips under the weight and springs back (hung things sway); the one sitting on it goes with it
+    var el = document.querySelector('#sceneLayers [data-decor-id="'+id+'"]'); if(!el || prefersReducedMotion || el.__reacting) return false;
+    var z = decorZone({ id:id }).in[0], mount = document.querySelector('#sceneLayers [data-mount-for="'+id+'"]'), anims = [];
+    el.__reacting = true;
+    if(z==="wall" || z==="beam"){
+      var ang = [0, 3.4*power, -2.4*power, 1*power, 0], opt = { duration:1000, easing:"ease-in-out" }; el.style.transformOrigin = "50% 0";
+      anims.push(el.animate(ang.map(function(a){ return { rotate:a+"deg" }; }), opt)); if(mount){ mount.style.transformOrigin = "50% 0"; anims.push(mount.animate(ang.map(function(a){ return { rotate:a+"deg" }; }), opt)); }
+      if(who){ var r = el.getBoundingClientRect(), sr = document.getElementById("characterScene").getBoundingClientRect(), dy = Math.max(0, who.y - (r.top - sr.top)); // the bird rides along the swing
+        anims.push(who.el.animate(ang.map(function(a){ return { translate:(-dy*Math.sin(a*Math.PI/180)).toFixed(2)+"px 0" }; }), opt)); }
+    } else { el.style.transformOrigin = "50% 100%"; var dip = 5*power;
+      anims.push(el.animate([{ translate:"0 0", scale:"1 1" }, { translate:"0 "+dip+"px", scale:"1 "+(1-.05*power), offset:.28 }, { translate:"0 "+(-dip*.3)+"px", scale:"1 "+(1+.02*power), offset:.6 }, { translate:"0 0", scale:"1 1" }], { duration:600, easing:"ease-out" }));
+      if(who) anims.push(who.el.animate([{ translate:"0 0" }, { translate:"0 "+dip+"px", offset:.28 }, { translate:"0 "+(-dip*.3)+"px", offset:.6 }, { translate:"0 0" }], { duration:600, easing:"ease-out" })); }
+    Promise.all(anims.map(function(a){ return a.finished.catch(function(){}); })).then(function(){ el.__reacting = false; });
+    return true;
+  }
   function roomBallHit(x, y, up, vx){ // the ball flying or rolling into a piece of the room
     if(prefersReducedMotion || !petBall || !petBall.busy || petBall.classList.contains("held") || (Math.abs(vx)<0.8 && !(up>2))) return;
     var sr = document.getElementById("characterScene").getBoundingClientRect(), cy = y - (up||0), landed = (petBall.lastUp||0) > 5 && (up||0) <= 3;
@@ -14422,7 +14439,7 @@
       var r = q.el.getBoundingClientRect(), l = r.left - sr.left + r.width*.12, rr = r.right - sr.left - r.width*.12, t = r.top - sr.top + r.height*.1, bt = r.bottom - sr.top;
       if(!(x>l && x<rr && cy>t && cy<bt)) return;
       if(q.kind==="soft" && !(landed && cy>t + (bt-t)*0.25)) return; // a mat gives only where the ball comes down on it
-      roomReact(q, vx<0 ? -1 : 1, q.kind==="tip" ? 1 : .9);
+      if(roomReact(q, vx<0 ? -1 : 1, q.kind==="tip" ? 1 : .9) && q.kind==="nudge" && Math.abs(vx)>=0.8) petBall.kick = { t0:performance.now(), dir:vx<0 ? -1 : 1 };
     });
     petBall.lastUp = up || 0;
   }
