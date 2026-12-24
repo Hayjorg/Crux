@@ -35,7 +35,9 @@
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     var tex = {}, fb = gl.createFramebuffer(), silT = gl.createTexture(), sw = W>>2, sh = H>>2;
     function setup(t, min){ [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q){ gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); }); }
-    Object.keys(img).forEach(function(n){ gl.bindTexture(gl.TEXTURE_2D, tex[n] = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img[n]); gl.generateMipmap(gl.TEXTURE_2D); setup(0, gl.LINEAR_MIPMAP_LINEAR); });
+    function paint(img){ Object.keys(img).forEach(function(n){ gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[n] = tex[n] || gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img[n]); gl.generateMipmap(gl.TEXTURE_2D); setup(0, gl.LINEAR_MIPMAP_LINEAR); }); }
+    var hat = null; this.dress = function(img, h){ paint(img); hat = h || null; if(hat){ paint(hat.img); ["hat", "fhat", "hatside"].forEach(function(n){ info.parts[n] = hat.parts[n]; }); info.edge.hat = hat.edge.hat; info.edge.fhat = hat.edge.fhat; } }; // other clothes, another climber: same pieces, new paint
+    paint(img);
     function sized(){ W = canvas.width; H = canvas.height; sw = Math.max(1, W>>2); sh = Math.max(1, H>>2); gl.bindTexture(gl.TEXTURE_2D, silT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setup(0, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silT, 0); }
     sized();
     var map, alpha = 1;
@@ -71,11 +73,11 @@
       return function(x, y){ var u = clamp((x-320)/half/0.97, -1, 1), a = o+Math.asin(u)+more*ss(0.86, 1, u)-e[1], c = Math.cos(a), s = c>0 ? Math.sin(a) : Math.sin(a)<0 ? -1 : 1, q = Math.min(1, 1.6*Math.abs(Math.sin(t))); return [320+half*mix(e[0], low[0], ss(566, 604, y))*s, y, 1-0.30*q*Math.pow(Math.abs(s), 5), c<=0]; };
     }
     function rim(n, y){ var e = info.edge[n], v = clamp((y-e[0])/(e[1]-e[0]), 0, 1)*40, i = Math.min(39, Math.floor(v)), a = e[2][i], b = e[2][i+1]; return [mix(a[0], b[0], v-i), mix(a[1], b[1], v-i), v/40]; }
-    function skull(t, name){ // the same for the head, whose two paintings have outlines of their own
-      var f = facing(t), B = info.edge.head, F = info.edge.fhead, more = skirt(t), side = name==="skin" ? (t<PI ? 80*D : 264*D) : 0;
+    function skull(t, name){ // the same for the head, whose two paintings have outlines of their own, and for a hat, which goes round it the same way
+      var hatted = /hat/.test(name), bk = hatted ? "hat" : "head", fr = hatted ? "fhat" : "fhead", f = facing(t), B = info.edge[bk], F = info.edge[fr], more = skirt(t), side = name==="skin" || name==="hatside" ? (t<PI ? 80*D : 264*D) : 0;
       return function(x, y){
-        var v, a, u; if(side){ v = clamp((y-B[0])/(B[1]-B[0]), 0, 1); a = side+(t<PI ? 1 : -1)*(x/150*2-1)*50*D; } else { var r = rim(name, y); v = r[2]; u = clamp((x-(r[0]+r[1])/2)/Math.max(1, (r[1]-r[0])/2*0.965), -1, 1); a = Math.asin(u); if(name==="fhead") a += FRONT+more*ss(0.90, 1, u); }
-        var yb = mix(B[0], B[1], v), yf = mix(F[0], F[1], v), b = rim("head", yb), g = rim("fhead", yf), l = mix(b[0], g[0], f), h = mix(b[1], g[1], f), c = Math.cos(a-t), s = c>0 ? Math.sin(a-t) : Math.sin(a-t)<0 ? -1 : 1, over = name==="skin" ? 0 : y-(name==="head" ? yb : yf);
+        var v, a, u; if(side){ v = clamp((y-B[0])/(B[1]-B[0]), 0, 1); a = side+(t<PI ? 1 : -1)*(x/150*2-1)*50*D; } else { var r = rim(name, y); v = r[2]; u = clamp((x-(r[0]+r[1])/2)/Math.max(1, (r[1]-r[0])/2*0.965), -1, 1); a = Math.asin(u); if(name===fr) a += FRONT+more*ss(0.90, 1, u); }
+        var yb = mix(B[0], B[1], v), yf = mix(F[0], F[1], v), b = rim(bk, yb), g = rim(fr, yf), l = mix(b[0], g[0], f), h = mix(b[1], g[1], f), c = Math.cos(a-t), s = c>0 ? Math.sin(a-t) : Math.sin(a-t)<0 ? -1 : 1, over = side ? 0 : y-(name===bk ? yb : yf);
         return [(l+h)/2+(h-l)/2*s, mix(yb, yf, f)+over, 1-0.26*Math.min(1, 1.6*Math.abs(Math.sin(t)))*Math.pow(Math.abs(s), 5), c<=0];
       };
     }
@@ -126,9 +128,9 @@
       if(bagNear) bag(); if(turned) sides.forEach(function(sd, i){ if(J.az[i]>=near2) arm(sd, i); });
       var hc = rot([P.cx, P.cy-17], CH, P.chestTilt*D), roll = (P.headTurn*3.5+P.chestTilt*0.35)*D, dy = clamp((S.hy-P.y)*0.35, -6, 6);
       function face(x, y){ var u = (x-320)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
-      if(!turned) part("head", face); else {
+      if(!turned){ part("head", face); if(hat) part("hat", face); } else {
         var on = function(name, al){ var w = skull(tH, name); part(name, function(x, y){ var q = w(x, y), r = face(q[0], q[1]); return [r[0], r[1], q[2], q[3]]; }, 5, al); };
-        if(tH<158*D || tH>182*D) on("head"); if(tH>20*D && tH<338*D) on("fhead"); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on("skin", plain);
+        [["head", "fhead", "skin"], ["hat", "fhat", "hatside"]].forEach(function(n){ if(n[0]==="hat" && !hat) return; if(tH<158*D || tH>182*D) on(n[0]); if(tH>20*D && tH<338*D) on(n[1]); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on(n[2], plain); });
       }
       return J;
     }

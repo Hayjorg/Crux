@@ -659,7 +659,13 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 - **One source:** the movement is `dev/rig/climb.js`, the drawing and the cloth `dev/rig/climb-draw.js`. `python3 dev/rig/into-app.py` copies both, and the table of pieces, between the `CLIMB-RIG` marks (`--check` compares). Never edit
   them inside `crux.html`. The dev page is `dev/climb-rework.html`. The painting guides in `dev/keyposes/` are made from climb.js: remake them if its numbers change.
 - **Pieces:** `dev/rig/cut_back.py`, then `dev/rig/cut_climb.py`, cut them into `assets/mascot/climber/bend/back.webp` and write the table. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
-- **Looks:** `bendLook()` = Default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames, which climb on the Home Wall only. `BEND_LIVE = false` switches it off for everyone.
+- **Looks and clothes (2026-12-24):** every climber and every outfit. `dev/rig/cut_looks.py` (run after `cut_climb.py`, before `into-app.py`) makes `look-<variant>.webp` (that climber's own paintings through the same cuts; the shirt and shorts
+  his pack hides are the default's cloth in his colours), `wear-<art>.webp` (greys for shirt and shorts, dyed shoes and bag; tinted in the app like the floor layers) and `hat-<art>.webp` (back, front, side; table `BEND_HATS`). All sheets but the hats
+  share the layout of `back.webp`. `bendLook()` says what he wears, `bendDress()` paints it; only what is worn is downloaded. A new outfit **art** or climber needs a sheet here, else he climbs in drawn frames (Home Wall only), as in a browser
+  without WebGL2. A slot the floor climber never shows (`outfitSkip:{slot:true}`) isn't shown on the wall either. No blob ids yet (rule 2). `BEND_LIVE = false` switches it all off.
+- **By himself** (`bendAutoGo`, about a minute after opening, then every 2 to 3 minutes; when he is busy it asks again 15 s later): on a quiet Home he goes up, rests, climbs down and hops off. Any touch makes it your climb (`c.auto = null`). Never with reduced motion, a sheet open, a pet busy or on him.
+- **A new room:** give it a `ROOM_ZONES` entry whose first `board` polygon (percent of the scene, convex) is the climbing wall, and a `BEND_LIGHTS` entry (`dir` towards the light, `key` its colour, `pow`, `amb`, `shadow`). He finds his own route, so no
+  holds need placing. In the painting: the wall on the LEFT (he turns left to face it), at least 60 px of it on screen near its foot at 375 px, tall enough for a few moves, and no big painted holds in its middle. Add the room to the per-room "Bending climber:" test.
 - **The body** is solved in three dimensions (knees turn out over the foot, limbs keep one length) and drawn flat. In a move: hips over the high foot, that leg pushes, the hand goes as he comes up, the free foot follows last.
   A pose is a function of `s` (2.35 = a third of the way into the move that leaves stance 2), so a finger can stop or reverse a move.
 - **Route:** `bendRoute` puts one straight ladder up the middle of the board's visible part, starting where both feet fit. A tapped hold is worked in by `bendPlan`: rungs he isn't using move until a hand ends exactly on it; a hold level with
@@ -677,6 +683,13 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
   Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
 
+## Pet sizes and Pluto (2026-12-24)
+Hayden: Maggie and Pablo are 5 lb, Pluto (Hayden's nephew's cane corso) is 140 lb. Maggie and Pablo `w` is 9.5 (was 14; the 44 px tap box stays); Pluto `w` 22, the biggest pet.
+- **Pluto** (`PET_DEFS`, art `pluto`, last in the list): hidden in a new save (`petsHidden` default has `"pluto"`; shown under Customize > Room > Pets out). Sheets so far: `idle` (256x240 cells), `curlup` and `asleep` (288x200, `PET_ANIM.pluto.lie`). Painted from Hayden's photos (refs and brief: project files `pluto/`, not in the repo). Blob ids empty until uploaded (rule 2).
+- **No walk, pickup or carry sheet yet** (needs the PC, from 12-30): `petWalk` and `petFetcher` skip a pet with no `walk` sheet, so he stays where he sits and never fetches; ambient sleep only if he has `curlup`. Missing clips fall back to `idle` in `petPlay`.
+- **Lying cell:** a pet may have `lie:[w,h]` in `PET_ANIM`; `petPlay` uses it for `curlup`/`asleep`, `petFloorSpot` keeps room for the wider shape at both edges. His curlup clip only breathes (no lie-down motion), so sleeping and waking go through the `petPose` dip, not a backwards play.
+- Floor pets are placed biggest first (`petsSync`), so the small dogs make room for him. Tests: "Pets on Home: Pluto ...".
+
 ## Pet rest buddy (2026-12-21)
 
 `settings.petBuddy` (default "maggie", "" = none; picker under Pets out in Customize) puts one pet on the timer card while `settings.pets` is on. It naps in a rest, a parrot counts the last 10 s, and it reacts to Flash / Send / Fall, pause, and a tap. `restBuddySync()` (from `renderTimer`) sets the mood; small CSS `data-fx` moves add the rest (ranked list from Gemini). New painted pet poses can replace those later. Tests: "Rest buddy:".
@@ -684,7 +697,7 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 ## Timer presets (2026-12-21)
 
 Quick-start chips sit under Start/Reset (one scrolling row, no need to open Timer settings). Max Hangs and Repeaters load a whole program; the others set the free work/rest timer. Times are practitioner guidance, not firm standards, and stay editable:
-- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s during a running work phase (not rests, auto rest or a paused clock).
+- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s while a free timer is in a work phase or any loaded program is running (not a free rest, auto rest or a paused clock). Play while you rest is hidden during a program's 10 s GET READY.
 - Max Hangs: 10 s hang, 3 min rest, 5 sets ([Performance Monastery](https://theperformancemonastery.substack.com/p/max-hangs-protocol); long rest for maximal efforts: [review](https://pubmed.ncbi.nlm.nih.gov/17194236/)).
 - Repeaters: 7:3 x 6, 3 sets, 3 min between sets ([forum summary](https://www.mountainproject.com/forum/message/109394192), which says 2 to 3 min).
 - 4x4s (2026-12-23): loads a program, 4 rounds of 4:00 work / 4:00 rest (no trailing rest), so it ends itself; 4 problems back to back per round, about 4 min between sets ([Gripped](https://gripped.com/?p=46491)). The 4:00 work time is a cap, not from a source. Limit bouldering: 3 min or more between attempts. ARC: 20 min blocks (the ARC example workout).
