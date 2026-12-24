@@ -773,6 +773,14 @@ The Dream Gym (40). Home Wall also unlocks at Wall hold 21.
 - **A room's painting rules** (floor line, empty middle, calm bottom-right corner) are in
   `docs/art/ROOMS-BRIEF.md`.
 
+## The Crag (2026-12-24)
+
+Sixth room, outdoors: a sandstone boulder at sunset (`crag` in `ENVIRONMENTS`, level 32, art in `assets/rooms/crag/`, blob ids empty until uploaded, rule 2).
+- **Own short add-on list:** `decorOnly` on the room limits Customize > Decorate (and what is drawn) to Rope Beam (`hangbeam`, two-hand hang, `rig` zone), Crash Pad, Desk Fan, Cooler (stand perch) and Camp Chair.
+  The three new pieces carry `only:"crag"` so no other room offers them; a piece's `inRoom:{crag:{x,foot}}` sets where it starts there. Saved decorations are not touched: pieces outside the list are just hidden in the Crag.
+- **Climbing:** the boulder face is `ROOM_ZONES.crag.board`, light is `BEND_LIGHTS.crag`; the bending climber finds his own route. The painting's grass line (930) is above the climber's floor line, so the room is pinned to the top and `floor` is 76.
+- Tests: "Rooms:" (the Crag test).
+
 ## Art briefs for ChatGPT
 
 - **`docs/art/WALL-ART-BRIEF.md`** is round 1 and **`WALL-ART-BRIEF-2.md`** is round 2: both done and
