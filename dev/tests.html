@@ -1011,6 +1011,20 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!/Focus today/.test(planText().body), "focus shown with no logged fall reasons");
   });
 
+  test("Settings: rarely used sections are folded until tapped", async function(){
+    await boot(TEMPLATE);
+    await goHome(); await click("openSettingsBtn", 200);
+    ["backupSection","aboutSection","resetSection"].forEach(function(id){
+      var sec = $(id);
+      expect(sec.classList.contains("fold") && !sec.classList.contains("open"), id+" should start folded");
+      expect(sec.querySelector("button").offsetParent===null, id+" buttons should be hidden while folded");
+    });
+    await click(q("#backupSection .settings-section-title"), 100);
+    expect($("backupSection").classList.contains("open") && $("exportBackupBtn").offsetParent!==null, "tapping the title didn't open Backup");
+    await click(q("#backupSection .settings-section-title"), 100);
+    expect(!$("backupSection").classList.contains("open"), "second tap didn't fold it");
+  });
+
   test("Today's plan: Hide sticks after a reload; the timer button won't change a running timer", async function(){
     await boot(planSave([{ daysAgo:3 }])); await startOrResume();
     await click("planToggle");

@@ -1369,6 +1369,13 @@
   @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
   /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
   .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  /* Folded sections: the rarely used ones (heart rate, account, backup, about, start over) show only their title until tapped. */
+  .settings-section.fold > .settings-section-title{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin:0;padding:6px 0;min-height:32px;-webkit-tap-highlight-color:transparent;}
+  .settings-section.fold > .settings-section-title::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-dim);border-bottom:2px solid var(--text-dim);transform:rotate(45deg);margin-right:4px;transition:transform .18s ease;}
+  .settings-section.fold.open > .settings-section-title::after{transform:rotate(-135deg);}
+  .settings-section.fold:not(.open) > :not(.settings-section-title){display:none !important;}
+  .settings-section.fold.open > .settings-section-title{margin-bottom:6px;}
+  @media (prefers-reduced-motion:reduce){ .settings-section.fold > .settings-section-title::after{transition:none;} }
   .settings-section-title{font-size:11.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);margin:0 0 4px;}
   .settings-section-hint{font-size:12px;color:var(--text-dim);margin:0 0 12px;line-height:1.4;}
   .theme-row{display:flex;gap:8px;}
@@ -2872,7 +2879,7 @@
       </div>
     </div>
 
-    <div class="settings-section">
+    <div class="settings-section" id="aboutSection">
       <p class="settings-section-title">About &amp; legal</p>
       <p class="settings-section-hint">Safety notice, privacy, and terms of use.</p>
       <button type="button" class="btn btn-ghost" id="openLegalBtn" style="width:100%;padding:10px 12px;">Safety, privacy &amp; terms</button>
@@ -4440,6 +4447,29 @@
       ? "Only Effort starts on — tap Flash, Send, or Fall and you're done. Turn on only what you actually want to track; you'll be asked right after logging."
       : "Switch to Advanced to choose exactly what gets asked after each climb — grade, effort, notes, and more.";
   }
+  // Folded Settings sections (see .settings-section.fold). A section also opens by itself when
+  // a hidden block inside it is revealed (an import confirmation, a copy-text fallback).
+  function settingsFoldOpen(id, on){
+    var sec = document.getElementById(id); if(!sec) return;
+    sec.classList.toggle("open", !!on);
+    var t = sec.querySelector(".settings-section-title"); if(t) t.setAttribute("aria-expanded", on ? "true" : "false");
+  }
+  ["hrSection","accountSection","backupSection","aboutSection","resetSection"].forEach(function(id){
+    var sec = document.getElementById(id); if(!sec) return;
+    var t = sec.querySelector(".settings-section-title"); if(!t) return;
+    sec.classList.add("fold");
+    t.setAttribute("role","button"); t.tabIndex = 0;
+    settingsFoldOpen(id, false);
+    function flip(){ settingsFoldOpen(id, !sec.classList.contains("open")); }
+    t.addEventListener("click", flip);
+    t.addEventListener("keydown", function(e){ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); flip(); } });
+    if(window.MutationObserver) new MutationObserver(function(muts){
+      if(sec.classList.contains("open")) return;
+      for(var i=0;i<muts.length;i++){ var m = muts[i];
+        if(m.type==="attributes" && m.target!==sec && !m.target.hidden && m.target.nodeType===1){ settingsFoldOpen(id, true); return; }
+      }
+    }).observe(sec, { attributes:true, attributeFilter:["hidden"], subtree:true });
+  });
   function openSettings(){ renderSettingsModal(); renderAccount(); acctSay(""); document.getElementById("settingsOverlay").hidden = false; }
   function closeSettings(){ document.getElementById("settingsOverlay").hidden = true; }
 
@@ -6565,7 +6595,7 @@
     state.settings.backupAskedAt = Date.now(); saveState();
   }
   document.getElementById("endBackupBtn").addEventListener("click", function(){
-    closeEndSummary(); openSettings();
+    closeEndSummary(); openSettings(); settingsFoldOpen("backupSection", true);
     document.getElementById("backupSection").scrollIntoView({ block:"start" });
   });
   function finishSession(opts){
