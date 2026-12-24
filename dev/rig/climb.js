@@ -20,8 +20,9 @@
   function side(n){ return ((n%2)+2)%2 ? -1 : 1; }                      // the side of rung n's foothold
   // way(n) -> [x, y] puts rung n somewhere else than the plain ladder (the app does that so a hand ends on a hold you tapped); left out, it is the plain ladder.
   function ladder(n){ return [0, -n*RUNG]; }
-  function foothold(n, way){ var r = (way||ladder)(n); return [r[0]+side(n)*FOOT, r[1]]; }                 // where the ankle is when that foot stands
-  function handhold(n, way){ var r = (way||ladder)(n); return [r[0]-side(n)*HAND, r[1]+RUNG-STAND-465]; }
+  // A rung may also carry f and h: its own foothold and handhold, anywhere near (the app's walls, where the holds sit as they sit).
+  function foothold(n, way){ var r = (way||ladder)(n); return r.f ? [r.f[0], r.f[1]] : [r[0]+side(n)*FOOT, r[1]]; }                 // where the ankle is when that foot stands
+  function handhold(n, way){ var r = (way||ladder)(n); return r.h ? [r.h[0], r.h[1]] : [r[0]-side(n)*HAND, r[1]+RUNG-STAND-465]; }
   // In one move: over the foot first, then that leg pushes, the hand goes as he comes up, and the free foot follows last.
   var OVER = track([[0, 0], [0.06, -0.05], [0.40, 0.92], [0.56, 1.06], [0.80, 1], [1, 1]]);
   var UP = track([[0, 0], [0.12, -0.05], [0.24, 0.16], [0.50, 0.99], [0.60, 1.035], [0.80, 1], [1, 1]]);
@@ -32,35 +33,58 @@
     var along = (A*A+l*l-B*B)/(2*l), off = Math.sqrt(Math.max(0, A*A-along*along)), dot = pole[0]*d[0]+pole[1]*d[1]+pole[2]*d[2], q = pole.map(function(v, i){ return v-dot*d[i]; }), n = Math.hypot(q[0], q[1], q[2])||1e-6, st = L/l;
     return { j:[0, 1, 2].map(function(i){ return a[i]+d[i]*along*st+q[i]/n*off; }), over:L/(A+B) };
   }
+  // How a move is made (way.style(n): the move that leaves stance n). from, to: when the hand travels; bow: how wide it swings; dip, stretch: how far he sinks before it and tops out after; twist: the chest; out: how far the trailing leg swings out; late: the foot lands later; cut: both feet come off and swing back on.
+  var STYLE = {
+    reach:   { from:0.30, to:0.67, bow:52, dip:6,  stretch:10, twist:9,  out:0,  late:0,    cut:0, pace:1 },
+    flag:    { from:0.32, to:0.68, bow:44, dip:8,  stretch:12, twist:15, out:62, late:0.05, cut:0, pace:0.94 }, // the free leg goes out straight to the side and keeps the balance
+    snatch:  { from:0.40, to:0.66, bow:34, dip:22, stretch:20, twist:7,  out:18, late:0.02, cut:0, pace:1.18 }, // sinks, then goes for it
+    twist:   { from:0.30, to:0.68, bow:30, dip:4,  stretch:16, twist:24, out:-18,late:0,    cut:0, pace:0.92 }, // the hip in to the wall, the long arm
+    cross:   { from:0.28, to:0.68, bow:12, dip:8,  stretch:8,  twist:22, out:24, late:0.04, cut:0, pace:0.86 }, // the hand passes in front of the other one
+    match:   { from:0.24, to:0.56, bow:26, dip:2,  stretch:2,  twist:3,  out:0,  late:0,    cut:0, pace:0.92 }, // the second hand joins the first
+    jump:    { from:0.40, to:0.62, bow:26, dip:34, stretch:34, twist:4,  out:40, late:0.05, cut:1, pace:1.22 }  // both feet leave the wall
+  };
+  function rest3(a, b){ var v = a-b+8; return v<=0 ? 0 : v<16 ? v*v/32 : v-8; } // how far a limb is past its length, starting softly
+  function fit(P){ // holds that sit anywhere: hips and chest go where every arm and leg that is on a hold can reach it
+    for(var q=0; q<7; q++){
+      var J = solve(P), dx = 0, dy = 0;
+      [0, 1].forEach(function(i){
+        var a = J.shoulder[i], w = J.wrist[i], ax = w[0]-a[0], ay = w[1]-a[1], d = Math.hypot(ax, ay, P.hand[i][2]+6-46)||1, e = rest3(d, 219)*(1-0.6*P.handFree[i]); dx += ax/d*e; dy += ay/d*e;
+        var h = J.hip[i], f = J.want[i], lx = f[0]-h[0], ly = f[1]-h[1], l = Math.hypot(lx, ly)||1, g = rest3(l, J.most[i]*0.985)*(1-P.footFree[i]); dx += lx/l*g; dy += ly/l*g;
+      });
+      P.x += dx*0.6; P.y += dy*0.6; P.cx += dx*0.75; P.cy += dy*0.62;
+    }
+    return P;
+  }
   function pose(m, way){
-    var n = Math.floor(m), u = m-n, s = -side(n);                        // s: the side of the high foot, the leg that pushes. The other foot stands on rung n
+    var n = Math.floor(m), u = m-n, s = -side(n), T = STYLE[way && way.style && way.style(n)] || STYLE.reach;                        // s: the side of the high foot, the leg that pushes. The other foot stands on rung n
     s = side(n+1);
     var up = UP(u), over = OVER(u), r0 = (way||ladder)(n), r1 = (way||ladder)(n+1), bx = mix(r0[0], r1[0], over), x = bx+s*mix(-50, 50, over), y = r0[1]-STAND-(r0[1]-r1[1])*up, crouch = 1-Math.abs(2*clamp(up, 0, 1)-1);
     var P = { x:x, y:y, z:mix(52, 74, Math.sin(Math.PI*clamp(up, 0, 1))), foot:[], hand:[], footFree:[0, 0], handFree:[0, 0], m:m };
-    var hipTilt = -s*9*mix(1, -1, ss(0.12, 0.92, u))+s*4*Math.sin(Math.PI*ss(0.30, 0.72, u)), chest = s*mix(5, -5, ss(0.20, 0.74, u))+s*4*Math.sin(Math.PI*ss(0.02, 0.38, u))-s*9*Math.sin(Math.PI*ss(0.36, 0.84, u));   // degrees
+    var hipTilt = -s*9*mix(1, -1, ss(0.12, 0.92, u))+s*4*Math.sin(Math.PI*ss(0.30, 0.72, u)), chest = s*mix(5, -5, ss(0.20, 0.74, u))+s*4*Math.sin(Math.PI*ss(0.02, 0.38, u))-s*T.twist*Math.sin(Math.PI*ss(0.36, 0.84, u));   // degrees
     P.hipTilt = hipTilt; P.chestTilt = chest;
-    P.cx = bx+(x-bx)*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+6*Math.sin(Math.PI*ss(0.02, 0.42, u))-10*Math.sin(Math.PI*ss(0.38, 0.80, u));
+    P.cx = bx+(x-bx)*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+6*Math.sin(Math.PI*ss(0.02, 0.42, u))-10*Math.sin(Math.PI*ss(0.38, 0.80, u)); var more = (T.dip-6)*Math.sin(Math.PI*ss(0.04, 0.46, u))-(T.stretch-10)*Math.sin(Math.PI*ss(0.38, 0.86, u)); P.y += more*0.8; P.cy += more; y += more*0.8;
     var hi = s>0 ? 1 : 0, lo = 1-hi, i;
     // feet: the pushing foot never moves
     P.foot[hi] = foothold(n+1, way).concat(24);
-    var f0 = foothold(n, way), f1 = foothold(n+2, way), b = ss(0.10, 0.90, u), air = Math.sin(Math.PI*clamp((u-0.10)/0.80, 0, 1)), off = ss(0.08, 0.20, u), on = ss(0.76, 0.90, u);
-    var free = [mix(f0[0], f1[0], b)-s*(LANE(u)-FOOT), y+DROP(u)+(f1[1]-r1[1]+STAND-42)*ss(0.45, 0.9, u)];        // hung from the hips on the way, on its hold at both ends
-    P.foot[lo] = [mix(mix(f0[0], free[0], off), f1[0], on), mix(mix(f0[1], free[1], off), f1[1], on), 24+40*Math.max(0, air)]; P.footFree[lo] = u>0.10 && u<0.90 ? ss(0.10, 0.30, u)*(1-ss(0.76, 0.90, u)) : 0;
+    var f0 = foothold(n, way), f1 = foothold(n+2, way), b = ss(0.10, 0.90, u), air = Math.sin(Math.PI*clamp((u-0.10)/0.80, 0, 1)), off = ss(0.08, 0.20, u), on = ss(0.76+T.late, 0.90+T.late, u);
+    var free = [mix(f0[0], f1[0], b)-s*(LANE(u)-FOOT+T.out*Math.sin(Math.PI*ss(0.14, 0.84, u))), y+DROP(u)-Math.abs(T.out)*0.35*Math.sin(Math.PI*ss(0.14, 0.84, u))+(f1[1]-r1[1]+STAND-42)*ss(0.45, 0.9, u)];        // hung from the hips on the way, on its hold at both ends
+    P.foot[lo] = [mix(mix(f0[0], free[0], off), f1[0], on), mix(mix(f0[1], free[1], off), f1[1], on), 24+40*Math.max(0, air)]; P.footFree[lo] = u>0.10 && u<0.90+T.late ? ss(0.10, 0.30, u)*(1-ss(0.76+T.late, 0.90+T.late, u)) : 0;
+    if(T.cut){ var cut = Math.sin(Math.PI*ss(0.44, 0.92, u)); P.foot[hi][0] += s*30*cut; P.foot[hi][1] += 46*cut; P.foot[hi][2] += 34*cut; P.footFree[hi] = Math.min(1, cut*1.4); }
     // hands: one holds, the low one lets go as he comes up and reaches past
     P.hand[lo] = handhold(n+1, way).concat(8);
-    var h0 = handhold(n, way), h1 = handhold(n+2, way), r = ss(0.30, 0.67, u), bow = Math.sin(Math.PI*r);
-    P.hand[hi] = [mix(h0[0], h1[0], r)+s*52*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(0.50, 0.67, u)), 8+58*bow]; P.handFree[hi] = u>0.30 && u<0.67 ? Math.min(1, bow*1.5) : 0;
+    var h0 = handhold(n, way), h1 = handhold(n+2, way), r = ss(T.from, T.to, u), bow = Math.sin(Math.PI*r);
+    P.hand[hi] = [mix(h0[0], h1[0], r)+s*T.bow*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(T.from+0.20, T.to, u)), 8+58*bow]; P.handFree[hi] = u>T.from && u<T.to ? Math.min(1, bow*1.5) : 0;
     P.headTurn = s*mix(-1, 1, ss(0.04, 0.40, u)); P.look = Math.sin(Math.PI*ss(0.05, 0.62, u)); P.effort = crouch; P.s = s; P.u = u;
-    return P;
+    return way && way.fit ? fit(P) : P;
   }
   // From a pose to joints. Everything a drawing needs, on the page.
   // Turned about his own upright axis: P.yh, P.yc, P.yp (head, chest, hips; radians). 0 = his back to us, PI = facing us, growing = his face comes round by the right of the picture. Hands and feet are always given as seen.
   function spin(a, d, t){ var c = Math.cos(t), s = Math.sin(t); return [a*c-d*s, a*s+d*c]; }            // a: to his right, d: out of his back -> across the picture, towards us
   function solve(P){
-    var J = { hip:[], knee:[], ankle:[], shoulder:[], elbow:[], wrist:[], hand:[], toe:[], az:[], lz:[], over:0 }, C = [P.cx, P.cy], H = [P.x, P.y];
+    var J = { hip:[], knee:[], ankle:[], shoulder:[], elbow:[], wrist:[], hand:[], toe:[], az:[], lz:[], want:[], most:[], over:0 }, C = [P.cx, P.cy], H = [P.x, P.y];
     [-1, 1].forEach(function(sd, i){
       var yp = P.yp||0, yc = P.yc||0, hp = rot([P.x+sd*41, P.y-4], H, P.hipTilt*D), hq = spin(hp[0]-P.x, 0, yp), hz = P.z+hq[1], sp = sd*Math.cos(yp), sc = sd*Math.cos(yc), f0 = P.foot[i], rise = clamp((f0[1]-hp[1])/205, 0, 1), stand = sd*mix(-6, 16, rise)*D, air = P.footFree[i]; hp = [P.x+hq[0], hp[1]];
-      var ball = [f0[0]+sd*60, f0[1]+34], an = rot(f0, ball, stand*(1-air)), ft = [an[0], an[1], f0[2]], z = hz-f0[2], reach = Math.hypot(an[0]-hp[0], an[1]-hp[1]), most = Math.sqrt(Math.pow((THIGH+SHIN)*0.975, 2)-z*z), from = most*0.93;
+      var ball = [f0[0]+sd*60, f0[1]+34], an = rot(f0, ball, stand*(1-air)), ft = [an[0], an[1], f0[2]], z = hz-f0[2], reach = Math.hypot(an[0]-hp[0], an[1]-hp[1]), most = Math.sqrt(Math.pow((THIGH+SHIN)*0.975, 2)-z*z), from = most*0.93; J.want.push(an); J.most.push(most);
       if(reach>from){ var near = from+(most-from)*(1-Math.exp((from-reach)/(most-from))); ft[0] = hp[0]+(an[0]-hp[0])*near/reach; ft[1] = hp[1]+(an[1]-hp[1])*near/reach; }      // a leg nears straight slowly and never snaps
       J.toe.push(yp ? stand*(1-air)+sp*(16+30*air)*D*air : stand+sd*30*D*air);      // a standing shoe turns on its toe; one in the air hangs
       var pq = spin(sd*(yp ? 1-0.75*(1-(P.out==null ? 1 : P.out)) : 1), yp ? mix(-0.9, 0.38, P.out==null ? 1 : P.out) : 0.38, yp), pole = [pq[0], mix(-0.55, 0.05, rise), pq[1]], k = limb3([hp[0], hp[1], hz], ft, THIGH, SHIN, pole); J.hip.push(hp); J.knee.push(k.j); J.ankle.push(ft); J.over = Math.max(J.over, k.over);
@@ -70,5 +94,5 @@
     });
     return J;
   }
-  window.CLIMB = { pose:pose, solve:solve, spin:spin, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, FOOT:FOOT, HAND:HAND, STAND:STAND, ABOVE:STAND+465-RUNG, track:track, D:D };
+  window.CLIMB = { STYLE:STYLE, fit:fit, pose:pose, solve:solve, spin:spin, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, FOOT:FOOT, HAND:HAND, STAND:STAND, ABOVE:STAND+465-RUNG, track:track, D:D };
 })();
