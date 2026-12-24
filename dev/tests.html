@@ -5659,7 +5659,7 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Bending climber: what kind of move it is follows from where the holds are, and the same kind of reach never comes twice running", async function(){
     await bendBoot("garage"); var C = await bendOnWall(), seen = {}, h = function(x, y, r){ return { x:x, y:y, ref:r }; };
     expect(C.kind(h(0, 0, "a"), h(0, -100, "b"), h(300, -260, "c"), 1)==="reach" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(-120, -260, "c"), 1)==="cross" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(36, -95, "b"), 1)==="match" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(250, -430, "c"), 1)==="jump", "a move is named wrongly");
-    for(var i=0; i<12; i++){ var R = C.newRoute(), last = ""; for(var n=R.lo; n<R.hi; n++){ var k = R.kind[n]; seen[k] = 1; expect(["reach", "flag", "snatch", "twist"].indexOf(k)<0 || k!==last, "two "+k+" moves running"); last = k; } } expect(Object.keys(seen).length>=4, "only these moves: "+Object.keys(seen));
+    for(var i=0; i<40; i++){ var R = C.newRoute(), last = ""; for(var n=R.lo; n<R.hi; n++){ var k = R.kind[n]; seen[k] = 1; expect(["reach", "flag", "snatch", "twist"].indexOf(k)<0 || k!==last, "two "+k+" moves running"); last = k; } } expect(Object.keys(seen).length>=4, "only these moves: "+Object.keys(seen));
     var P = W.__cruxPerch, g = "", kinds = {}; for(i=0; i<60; i++){ var q = P.groundPick(); expect(q!==g, "twice "+q+" on the floor"); g = q; kinds[q] = 1; } expect(Object.keys(kinds).length>=5, "only these on the floor: "+Object.keys(kinds));
   });
 
