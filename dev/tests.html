@@ -4612,6 +4612,19 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/^translate\(-?[\d.]+px, ?0px\)/.test($("characterWander").style.transform), "dismount transform: "+$("characterWander").style.transform);
   });
 
+  // ---- polish 2 tests ----
+  test("Polish 2: tapping a piece in the room animates it, a log shows +XP", async function(){
+    await boot(petSeed()); await goHome(); await wait(300);
+    var el = D.querySelector('#sceneLayers [data-decor-id="holdred"]'), r = el.getBoundingClientRect();
+    var ev = new W.MouseEvent("click", { bubbles:true, clientX:r.left+r.width/2, clientY:r.top+r.height/2 });
+    el.ownerDocument.getElementById("characterScene").dispatchEvent(ev);
+    expect(el.getAnimations().length>0, "tapping a hold gave no reaction");
+    await wait(600); expect(el.getAnimations().length===0, "the reaction didn't finish");
+    await click("startSessionBtn", 250);
+    var b = $("logSend"); b.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles:true })); await click("logSend", 150);
+    expect(D.querySelectorAll(".xp-float").length===1 && /^\+\d+ XP$/.test(D.querySelector(".xp-float").textContent), "no +XP after a send");
+    await wait(1300); expect(D.querySelectorAll(".xp-float").length===0, "+XP stayed on screen");
+  });
   // ---- smooth motion (motionCurves in crux.html) ----
   test("Smooth motion: the head follows one continuous path through every drawing of the jump, step and react", async function(){
     await perchBoot("garage");

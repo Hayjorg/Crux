@@ -924,3 +924,11 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
   - `gemini.cmd --skip-trust -p "Review @shots/home-375.png for layout bugs at 375 px"` to include a file (the
     `@path` form attaches a file from the current folder).
   - Keep prompts short, and send only the files the question needs.
+
+## Polish 2: motion and small Home touches (2026-12-24)
+
+`POLISH 2` CSS block after MOTION POLISH, and a JS block next to the Home menu handlers. Nothing saved, no art.
+- Home menu springs open from its button (items rise in).
+- `xpFloat(xp, result)` (hook line after `announceOutcome` in `logAttempt`): "+N XP" floats up off the log button that was pressed (card or dock); skipped under reduced motion.
+- `decorReact(el)`: a tap on a piece in the Home room (hit-tested from `#characterScene`, middle 70% of each picture; not in Arrange, not while he is perched or climbing, not on him or a pet) swings hung pieces (`wall`/`beam` zones, with their mount), presses holds in, squashes and hops floor pieces. Uses the individual `rotate`/`scale`/`translate` properties so inline decoration transforms are untouched.
+- Tests: "Polish 2:". Not tried on a real phone.
