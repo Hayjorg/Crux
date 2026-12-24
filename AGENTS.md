@@ -945,4 +945,4 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 - Tests: "Living Home:" (via `__cruxPets.roomPieces/roomReact/roomBumpRun`). Not tried on a real phone.
 
 **Living Home 2 (2026-12-24):** `roomBob(id, power, who)`: a bird or the squirrel landing on a piece (hook in `petFly`'s `done`, perch key minus its digit = decoration id) makes it dip under the weight, or sway if it is hung (wall / beam zones, mount too); the one sitting on it goes along (translate on the pet).
-A ball that hits a hard floor piece (the `nudge` kind, e.g. the duffel bag) is bounced back: `petBall.kick` offsets x against its direction and adds a short hop for 380 ms inside `petBallAt` (the real path is untouched). Tests: "Living Home: a bird landing ...".
+A ball that hits a hard floor piece (the `nudge` kind, e.g. the duffel bag) is bounced back: `petBall.kick` offsets x against its direction and adds a short hop for 480 ms inside `petBallAt` (the real path is untouched). Tests: "Living Home: a bird landing ...".

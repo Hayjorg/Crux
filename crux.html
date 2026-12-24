@@ -10590,7 +10590,7 @@
   function petBallAt(x, y, s, up){ // up = height off the floor in px; the shadow stays on the floor
     var was = parseFloat(petBall.style.left), bx = x, bup = up;
     var kk = petBall.kick; // LIVING HOME: bounced back by something hard, a short hop against the way it was going
-    if(kk){ var ku = (performance.now() - kk.t0)/380; if(ku>=1) petBall.kick = null; else { x -= kk.dir*30*Math.sin(Math.PI*ku*0.9)*(1-ku*0.5); up = (up || 0) + 16*4*ku*(1-ku); } } if(!isNaN(was)) petBall.turn = (petBall.turn || 0) + (x - was)*4.4; // it rolls as far as it travels
+    if(kk){ var ku = (performance.now() - kk.t0)/480; if(ku>=1) petBall.kick = null; else { x -= kk.dir*58*Math.sin(Math.PI*ku*0.9)*(1-ku*0.4); up = (up || 0) + 30*4*ku*(1-ku); } } if(!isNaN(was)) petBall.turn = (petBall.turn || 0) + (x - was)*4.4; // it rolls as far as it travels
     roomBallHit(bx, y, bup, petBall.lastBx===undefined ? 0 : bx - petBall.lastBx); petBall.lastBx = bx; // LIVING HOME hook
     petBall.style.left = x+"px"; petBall.style.top = y+"px"; petBall.style.setProperty("--s", s); petBall.style.setProperty("--up", (-(up || 0))+"px"); petBall.style.setProperty("--turn", (petBall.turn || 0).toFixed(1)+"deg");
     petBall.style.setProperty("--sh", Math.max(0.35, 1 - (up || 0)/160).toFixed(2)); petBall.style.zIndex = y < petBox().h*PET_CLIMBER_FEET ? 0 : Math.round(y);
