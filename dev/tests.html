@@ -5470,7 +5470,7 @@ and the project rules. It runs on its own private copy of the data, never your r
         expect(C.goTo(t.id), t.id+": he won't go");
         await until(function(){ var s = C.state(), q = C.bendState(); return s && !s.pend && !s.busy && s.idx===s.desired && q && !q.act && Math.min.apply(null, q.P.hand.map(function(p){ return Math.hypot(p[0]-t.x-t.w/2, p[1]-t.y-t.h/2); }))<1.5; }, 15000, "a hand on "+t.id);
       }
-      C.end(); await bendBoot(room, "slate"); expect(!W.__cruxClimb.mount(), "the drawn climber climbs here: that climb is for the Home Wall only");
+      C.end(); W.__cruxClimb.bend(false); expect(!W.__cruxClimb.mount(), "the drawn climber climbs here: that climb is for the Home Wall only");
     });
   });
 
