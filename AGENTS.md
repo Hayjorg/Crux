@@ -339,8 +339,8 @@ Press and hold the Home climber, drag to a decoration, let go: he travels there 
   else for a `hang` the floor `reach` (feet on the floor, fist at the hold, if the hand anchor lands within 3% of the scene of the hold); else `beside` (standing on the floor next to it, facing it,
   clamped to the floor range). `beside` is always valid and leaves no perch (`homePerch` stays null); `reach` is a perch with `dy` 0. A drop that is not near any target is just a tap.
   Since Home polish (below) only the holds low on the wall (`holdpurple`, `holdgray`) are `beside` at 375 px; sits and stands on floor objects take a smaller climber instead.
-- **Gesture** (pointer events on `#characterStage`, beside the click): idle, pressed, armed, aiming, travelling, perched. Armed after 350 ms hold, or 8 px of mouse movement. A touch that moves more than 10 px
-  before 350 ms is a scroll: the gesture is dropped and the page scrolls (nothing is blocked by default: `touch-action:manipulation`). Once armed, a non-passive `touchmove` calls `preventDefault`. While aiming,
+- **Gesture** (pointer events on `#characterStage`, beside the click): idle, pressed, armed, aiming, travelling, perched. Armed after 350 ms hold, or as soon as a mouse (8 px) or finger (10 px) moves.
+  A touch on the climber never scrolls the page (`touch-action:none` on `#characterStage`, 2026-12-24, owner asked; Chrome ignored the `preventDefault` that was meant to do this). While aiming,
   `#perchRing` (the Arrange dashed look) marks the nearest target within 12% of the scene width. Release over it travels; release elsewhere answers like a tap. A short tap still runs `playHop` (or dismounts);
   an armed gesture swallows the click that follows (250 ms, cleared by the next press); armed but released over nothing still plays the tap's step (or hops down off a perch); Escape / pointercancel / blur / a hidden tab abort. Off in Arrange (the climber is `pointer-events:none` there).
 - **Travel** (point-and-travel, not following the finger): the jump clip with sideways progress and a rise to the target (`PERCH_JUMP_PROG`), then by kind: hang = chalk (`cl_chalk`), reach, pull (`cl_pull`) tween
@@ -398,6 +398,7 @@ Fixes to the existing Home Wall room (no new screen), after trying Home climb on
 
 After Hayden tried Home polish on a phone: the climber was huge on the floor then shrank too fast, sat on top of the beanbag, and the two-hand hang never showed (his climber wears an outfit, which took the one-fist fallback). All in the `HOME PERCH` / `HOME CLIMB` blocks.
 - **Floor climber 18% smaller:** `.character-wander` is `width:49%` (was 60%; JS `WANDER_W = 0.49`, `WANDER_LIFT`). `margin-bottom:2.06%` (a % of the scene WIDTH: `0.125 x 1.5 x 0.11`) keeps his feet on the same floor line at every aspect, so nothing placed on the floor moved. `perchTargets`, `perchCheck` and `climbGeo` use the constants. The box is still `~193 px` wide at 375, the sprite a fine tap target. Other screens (avatar, Wall, share card, Arrange thumbnails) draw the sprite their own way and are unchanged.
+- **Smaller again (2026-12-24, Hayden: "the change in size is too much"):** the floor box is now **42%** (`WANDER_W = 0.42`, `margin-bottom:3.375%`) and every `PERCH_SCALE*` number was multiplied by 0.49/0.42, so perched and climbing sizes in px did not change. The 49% numbers below are history.
 - **Scales re-tuned** (`PERCH_SCALE*` are now fractions of the 49% box; each is the old number x about 1.27, so the perched pixel size grew about 4% while the floor size shrank 18%: the step down is 1 -> 0.56 (beanbag, hangboard), 0.58 two-hand hangboard, kind defaults hang 0.46 / sit 0.51 / stand 0.43). `CLIMB_REL` is unchanged (0.075 px per frame unit), now a bit under half the floor climber (was a third).
 - **Gradual size change** (nothing shrinks "at the end" any more):
   - sit / stand: the jump arc's size follows the clock of the whole clip (smoothstep), re-applied every display frame by an rAF loop in `arc()` (the clip itself changes frames in 40-120 ms steps; timers back it up in a hidden tab). The loop is `run.raf`, so `perchClearRun` and the timer count still cover it.
@@ -650,26 +651,44 @@ Joins between moments, no new art, nothing extra happening by itself.
 - **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
 - **Tests:** "Small touches:". Not verified on a real phone.
 
-## Bending climber (Home Wall climb, approved 2026-12-24)
+## Bending climber (the climb in every room, approved 2026-12-24)
 
-On the Home Wall the climber is painted pieces that bend, not a set of drawings. Hayden approved the plain climb ("much better!") after rejecting PR 89's version (knees pressed together, odd legs). **Home Wall only**:
-the other rooms, extra moves (leaps, shake-outs) and other looks wait for their own approved clip. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
+On the wall the climber is painted pieces that bend, not a set of drawings. Hayden approved the plain climb ("much better!") after rejecting PR 89's version (knees pressed together, odd legs). **Every room**:
+the Home Wall uses its `climbBoard`, the others their `ROOM_ZONES` board, each with its own light (`BEND_LIGHTS`). Extra moves (leaps, shake-outs) and other looks wait for their own approved clip. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
 Judge any change by stills beside the painted `climb-reach-left/right` and real climbers. `dev/motion-check.py` passed the rejected climb, so it proves nothing about looks.
 - **One source:** the movement is `dev/rig/climb.js`, the drawing and the cloth `dev/rig/climb-draw.js`. `python3 dev/rig/into-app.py` copies both, and the table of pieces, between the `CLIMB-RIG` marks (`--check` compares). Never edit
   them inside `crux.html`. The dev page is `dev/climb-rework.html`. The painting guides in `dev/keyposes/` are made from climb.js: remake them if its numbers change.
 - **Pieces:** `dev/rig/cut_back.py`, then `dev/rig/cut_climb.py`, cut them into `assets/mascot/climber/bend/back.webp` and write the table. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
-- **Looks:** `bendLook()` = Default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames. `BEND_LIVE = false` switches it off for everyone.
+- **Looks and clothes (2026-12-24):** every climber and every outfit. `dev/rig/cut_looks.py` (run after `cut_climb.py`, before `into-app.py`) makes `look-<variant>.webp` (that climber's own paintings through the same cuts; the shirt and shorts
+  his pack hides are the default's cloth in his colours), `wear-<art>.webp` (greys for shirt and shorts, dyed shoes and bag; tinted in the app like the floor layers) and `hat-<art>.webp` (back, front, side; table `BEND_HATS`). All sheets but the hats
+  share the layout of `back.webp`. `bendLook()` says what he wears, `bendDress()` paints it; only what is worn is downloaded. A new outfit **art** or climber needs a sheet here, else he climbs in drawn frames (Home Wall only), as in a browser
+  without WebGL2. A slot the floor climber never shows (`outfitSkip:{slot:true}`) isn't shown on the wall either. No blob ids yet (rule 2). `BEND_LIVE = false` switches it all off.
+- **By himself** (`bendAutoGo`, about a minute after opening, then every 2 to 3 minutes; when he is busy it asks again 15 s later): on a quiet Home he goes up, rests, climbs down and hops off. Any touch makes it your climb (`c.auto = null`). Never with reduced motion, a sheet open, a pet busy or on him.
+- **A new room:** give it a `ROOM_ZONES` entry whose first `board` polygon (percent of the scene, convex) is the climbing wall, and a `BEND_LIGHTS` entry (`dir` towards the light, `key` its colour, `pow`, `amb`, `shadow`). He finds his own route, so no
+  holds need placing. In the painting: the wall on the LEFT (he turns left to face it), at least 60 px of it on screen near its foot at 375 px, tall enough for a few moves, and no big painted holds in its middle. Add the room to the per-room "Bending climber:" test.
 - **The body** is solved in three dimensions (knees turn out over the foot, limbs keep one length) and drawn flat. In a move: hips over the high foot, that leg pushes, the hand goes as he comes up, the free foot follows last.
   A pose is a function of `s` (2.35 = a third of the way into the move that leaves stance 2), so a finger can stop or reverse a move.
 - **Route:** `bendRoute` puts one straight ladder up the middle of the board's visible part, starting where both feet fit. A tapped hold is worked in by `bendPlan`: rungs he isn't using move until a hand ends exactly on it; a hold level with
   his hands makes him climb a move or two away first (`c.pend`). A route hold isn't drawn where one of your own holds already is. A hold too low for his feet takes the old floor route.
 - **Pace:** `BEND_PACE` 0.87 moves a second with a short beat between them, as in the approved clip. Resting is only breathing.
-- **On and off** (`bendMount`, `bendFall`, `bendAcross` to and from a hang): `bendTo` blends two poses with each hand and foot on its own clock, and an arm never stretches: a hold too far away is reached for. On the floor side he turns in the
-  air: the front drawing narrows, the back view widens. Never cross-fade them.
+- **On and off** (`bendMount`, `bendFall`, `bendAcross` to and from a hang): `bendTo` blends two poses with each hand and foot on its own clock, and an arm never stretches: a hold too far away is reached for.
+- **The turn** between facing us and facing the wall is real, not a flat flip: `P.yh / yc / yp` say how far head, chest and hips are turned (0 or 360 = his back, 160 = the front drawings' angle), head first and hips last
+  (`bendTurn`). climb-draw.js lays the back and front paintings on round shapes (`wrap`, `skull`) and hides what faces away. The front pieces come from `dev/rig/cut_front.py` (run by `cut_climb.py`). Never cross-fade front and back.
+- **Carried by the finger** (`bendCarry` ... `bendCatch`, mode `"carry"`; 2026-12-24, Hayden's idea): picked up on the floor, off a perch, by a long press on the wall or by pulling him sideways off it (`bendPluck`), he hangs from the
+  finger by the back of his shirt. Body and legs are two damped pendulums driven by the finger; the point is `BEND_FINGER_UP` px above a fingertip. Over the wall he turns to it and shrinks to climbing size. Let go on the wall
+  he takes the nearest holds (or the hold he is dropped on, exactly) and after a breath climbs up to 3 moves on by himself (`b.onward`); on another target he goes there (`bendLeave`, `bendSettle`); anywhere else he drops to
+  the floor. Escape, a lost window, a resize and leaving Home end it. Reduced motion, other looks and outfits keep the ring gesture.
 - **Loop:** one `requestAnimationFrame` loop, only while he is on the wall. Reduced motion places poses with no loop. Nothing is saved.
 - **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). Not verified on a real phone.
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
   Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
+
+## Pet sizes and Pluto (2026-12-24)
+Hayden: Maggie and Pablo are 5 lb, Pluto (Hayden's nephew's cane corso) is 140 lb. Maggie and Pablo `w` is 9.5 (was 14; the 44 px tap box stays); Pluto `w` 22, the biggest pet.
+- **Pluto** (`PET_DEFS`, art `pluto`, last in the list): hidden in a new save (`petsHidden` default has `"pluto"`; shown under Customize > Room > Pets out). Sheets so far: `idle` (256x240 cells), `curlup` and `asleep` (288x200, `PET_ANIM.pluto.lie`). Painted from Hayden's photos (refs and brief: project files `pluto/`, not in the repo). Blob ids empty until uploaded (rule 2).
+- **No walk, pickup or carry sheet yet** (needs the PC, from 12-30): `petWalk` and `petFetcher` skip a pet with no `walk` sheet, so he stays where he sits and never fetches; ambient sleep only if he has `curlup`. Missing clips fall back to `idle` in `petPlay`.
+- **Lying cell:** a pet may have `lie:[w,h]` in `PET_ANIM`; `petPlay` uses it for `curlup`/`asleep`, `petFloorSpot` keeps room for the wider shape at both edges. His curlup clip only breathes (no lie-down motion), so sleeping and waking go through the `petPose` dip, not a backwards play.
+- Floor pets are placed biggest first (`petsSync`), so the small dogs make room for him. Tests: "Pets on Home: Pluto ...".
 
 ## Pet rest buddy (2026-12-21)
 
@@ -678,7 +697,7 @@ Judge any change by stills beside the painted `climb-reach-left/right` and real 
 ## Timer presets (2026-12-21)
 
 Quick-start chips sit under Start/Reset (one scrolling row, no need to open Timer settings). Max Hangs and Repeaters load a whole program; the others set the free work/rest timer. Times are practitioner guidance, not firm standards, and stay editable:
-- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s during a running work phase (not rests, auto rest or a paused clock).
+- Reset (2026-12-23): Start/Pause is the big button; Reset needs a second tap within 3 s while a free timer is in a work phase or any loaded program is running (not a free rest, auto rest or a paused clock). Play while you rest is hidden during a program's 10 s GET READY.
 - Max Hangs: 10 s hang, 3 min rest, 5 sets ([Performance Monastery](https://theperformancemonastery.substack.com/p/max-hangs-protocol); long rest for maximal efforts: [review](https://pubmed.ncbi.nlm.nih.gov/17194236/)).
 - Repeaters: 7:3 x 6, 3 sets, 3 min between sets ([forum summary](https://www.mountainproject.com/forum/message/109394192), which says 2 to 3 min).
 - 4x4s (2026-12-23): loads a program, 4 rounds of 4:00 work / 4:00 rest (no trailing rest), so it ends itself; 4 problems back to back per round, about 4 min between sets ([Gripped](https://gripped.com/?p=46491)). The 4:00 work time is a cap, not from a source. Limit bouldering: 3 min or more between attempts. ARC: 20 min blocks (the ARC example workout).
