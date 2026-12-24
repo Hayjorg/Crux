@@ -8360,6 +8360,13 @@
         lantern: asset("rooms/club/lantern.png", "ce83039ccb36decce52a1fb60478d5d2"),
         map: asset("rooms/club/map.png", "fcb81d7244e5deaf53df62ac7b4a6ab3")
       },
+      crag: { // the outdoor crag: a sandstone boulder at sunset; blob ids empty until Claude uploads them (rule 2)
+        bg: asset("rooms/crag/background.jpg", ""),
+        thumb: asset("rooms/crag/thumb.jpg", ""),
+        hangBeam: asset("rooms/crag/hang-beam.png", ""),
+        cooler: asset("rooms/crag/cooler.png", ""),
+        campChair: asset("rooms/crag/camp-chair.png", "")
+      },
       dream: {
         bg: asset("rooms/dream/background.jpg", "8844ff66767d7a6318b766335a05ec9f"),
         thumb: asset("rooms/dream/thumb.jpg", "4079d9f235e6138fd3b62d4a422c0360"),
@@ -8865,7 +8872,12 @@
       fx:{ glows:[{ x:94, y:70, w:56, h:34, c:"255,150,60", c2:"255,120,40" }], motes:[62,76,86,94], moteColor:"255,170,90" } },
     { id:"dream",    name:"The Dream Gym",   minLevel:40, artReady:true, wallColor:"#3F4A45", floorColor:"#A8896B",
       bg:{ img:IMG.rooms.dream.bg, floor:1150 }, thumb:IMG.rooms.dream.thumb, props:[],
-      fx:{ glows:[{ x:84, y:8, w:72, h:50, c:"255,246,210", c2:"255,240,200" }], motes:[16,36,58,80], moteColor:"255,250,225" } }
+      fx:{ glows:[{ x:84, y:8, w:72, h:50, c:"255,246,210", c2:"255,240,200" }], motes:[16,36,58,80], moteColor:"255,250,225" } },
+    { id:"crag",     name:"The Crag",        minLevel:1, noAuto:true, artReady:true, wallColor:"#C99A5B", floorColor:"#B26A3E",
+      // an outdoor room: only its own short list of add-ons (decorOnly), not every decoration; the painting's grass line is at 930 of 1536
+      bg:{ img:IMG.rooms.crag.bg, floor:930 }, thumb:IMG.rooms.crag.thumb, props:[],
+      decorOnly:["hangbeam","crashpad2","deskfan","cooler","campchair"],
+      fx:{ glows:[{ x:88, y:30, w:60, h:40, c:"255,190,110", c2:"255,160,80" }], motes:[40,60,78,92], moteColor:"255,215,150" } }
   ];
   // A room is unlocked by reaching its level, or by the Wall hold that also unlocks it (the Wall is
   // removable, so that part only counts while it exists). The Developer switch "Preview every
@@ -8887,7 +8899,7 @@
     var match = null;
     unlocked.forEach(function(e){ if(e.id===sel) match=e; });
     if(match) return match;
-    var finished = unlocked.filter(function(e){ return e.artReady; });
+    var finished = unlocked.filter(function(e){ return e.artReady && !e.noAuto; }); // noAuto: open to pick by hand, never what Auto moves you to (the Crag)
     return finished.length ? finished[finished.length-1] : unlocked[0];
   }
 
@@ -8900,7 +8912,7 @@
   // perch:"hang"|"sit"|"stand" marks a decoration the Home climber can be put on (see HOME PERCH below); rows without it are not targets.
   var ACCESSORIES = [
     { id:"haybail", perch:"sit",     name:"Hay Bale",     img:IMG.decor.hayBale,     ar:1, x:4,  y:81, w:24 },
-    { id:"crashpad2", perch:"sit",   name:"Crash Pad",    img:IMG.decor.crashPad,    ar:1, x:34, y:78, w:26 },
+    { id:"crashpad2", perch:"sit",   name:"Crash Pad",    img:IMG.decor.crashPad,    ar:1, x:34, y:78, w:26, inRoom:{ crag:{ x:14, foot:100 } } },
     { id:"chalkbag", perch:"stand",    name:"Chalk Bag",    img:IMG.decor.chalkBag,    ar:1, x:58, y:74, w:16 },
     { id:"pottedplant2",name:"Potted Plant", img:IMG.gear.pottedPlant,  ar:1, x:6,  y:64, w:16 },
     { id:"jug", perch:"hang",         name:"Jug Hold",     img:IMG.decor.jugHold,     ar:1, x:30, y:8, w:18 },
@@ -8928,7 +8940,7 @@
     // (percent down the scene) so floor pieces stand on the floor line. Arrange moves any of them.
     { from:"homewall", id:"stepstool", perch:"sit",  name:"Step Stool",    img:IMG.rooms.homewall.stepStool,   ar:0.903, w:15, x:6,  foot:96 },
     { from:"homewall", id:"toolbox", perch:"sit",    name:"Toolbox",       img:IMG.rooms.homewall.toolbox,     ar:0.913, w:16, x:23, foot:98 },
-    { from:"homewall", id:"deskfan",    name:"Desk Fan",      img:IMG.rooms.homewall.deskFan,     ar:1.285, w:14, x:4,  foot:84 },
+    { from:"homewall", id:"deskfan",    name:"Desk Fan",      img:IMG.rooms.homewall.deskFan,     ar:1.285, w:14, x:4,  foot:84, inRoom:{ crag:{ x:68, foot:86 } } },
     { from:"homewall", id:"campusrungs", perch:"hang",name:"Campus Rungs",  img:IMG.rooms.homewall.campusRungs, ar:1.203, w:12, x:56, y:30 },
     { from:"homewall", id:"beanbag", perch:"sit",    name:"Beanbag",       img:IMG.rooms.homewall.beanbag,     ar:0.866, w:20, x:40, foot:99 },
     { from:"local", id:"chalkbucket", perch:"stand",   name:"Chalk Bucket",  img:IMG.rooms.local.chalkBucket,    ar:0.869, w:16, x:8,  foot:97 },
@@ -8941,15 +8953,24 @@
     { from:"club", id:"boots", perch:"stand",          name:"Mountain Boots",img:IMG.rooms.club.boots,           ar:0.759, w:15, x:26, foot:98 },
     { from:"club", id:"lantern", perch:"stand",        name:"Lantern",       img:IMG.rooms.club.lantern,         ar:1.608, w:9,  x:64, foot:84 },
     { from:"club", id:"clubmap",        name:"Old Map",       img:IMG.rooms.club.map,             ar:0.869, w:14, x:66, y:14 },
+    { only:"crag", id:"hangbeam", perch:"hang", name:"Rope Beam", img:IMG.rooms.crag.hangBeam, ar:0.867, x:62, y:16, w:22 },
+    { only:"crag", id:"cooler", perch:"stand", name:"Cooler", img:IMG.rooms.crag.cooler, ar:1.077, w:13, x:54, foot:98 },
+    { only:"crag", id:"campchair", name:"Camp Chair", img:IMG.rooms.crag.campChair, ar:1.265, w:14, x:74, foot:97 },
     { from:"dream", id:"monstera",      name:"Monstera",      img:IMG.rooms.dream.monstera,       ar:0.994, w:17, x:6,  foot:84 },
     { from:"dream", id:"rings", perch:"hang",         name:"Gym Rings",     img:IMG.rooms.dream.rings,          ar:1.255, w:11, x:56, y:12 },
     { from:"dream", id:"trophy", perch:"stand",        name:"Trophy",        img:IMG.rooms.dream.trophy,         ar:1.409, w:9,  x:30, foot:98 },
     { from:"dream", id:"foamroller",    name:"Foam Roller",   img:IMG.rooms.dream.foamRoller,     ar:0.581, w:18, x:8,  foot:97 },
     { from:"dream", id:"smoothie", perch:"stand",      name:"Smoothie",      img:IMG.rooms.dream.smoothie,       ar:1.711, w:7,  x:44, foot:99 }
   ]);
-  var ROOM_NAMES = { homewall:"Home Wall", local:"The Local", club:"The Mountain Club", dream:"The Dream Gym" };
+  var ROOM_NAMES = { crag:"The Crag", homewall:"Home Wall", local:"The Local", club:"The Mountain Club", dream:"The Dream Gym" };
   // an accessory that belongs to a room only shows once that room is unlocked
-  function accessoryAvailable(a){ return !a.from || roomUnlocked(a.from); }
+  // A room with `decorOnly` (the outdoor Crag) offers just that short list, and its own pieces (`only`) show nowhere else.
+  function accessoryAvailable(a){
+    var env = selectedEnvironment();
+    if(env && env.decorOnly) return env.decorOnly.indexOf(a.id)>-1;
+    if(a.only) return false;
+    return !a.from || roomUnlocked(a.from);
+  }
   // ---- where each piece may go (see "Decoration zones" in AGENTS.md) ----
   // Four kinds of place per room, as convex polygons in percent of the scene (x across, y down), read off the paintings:
   // board = the climbing wall, wall = the back wall, beam = beams / headers / door frames, rig = open air where the hangboard may hang from its own posts, floor = the floor (its top edge is the floor line).
@@ -8964,12 +8985,14 @@
       wall:[[[34,66],[66,66],[66,38],[45,38]]], beam:[[[52,26],[92,23],[92,32],[49,35]]], rig:[[[60,8],[92,8],[92,36],[49,36]]], floor:75.5 },
     club:    { board:[[[4,71],[25,69],[36,48],[52,9],[50,0],[12,0]]], lean:[0.10,0.34], tilt:0.18,
       wall:[[[31,73],[43,73],[43,39],[41,39]], [[51,20],[90,11],[90,27],[49,35]]], beam:[[[51,24],[88,16],[88,24],[49,33]]], floor:80 },
+    crag:    { board:[[[0,80],[37,80],[47,62],[58,40],[66,26],[61,14],[45,0],[0,0]]], lean:[0.0,0.5], tilt:0.1,
+      wall:[], beam:[], rig:[[[56,10],[94,10],[94,44],[56,44]]], floor:76 },
     dream:   { board:[[[0,79],[24,79],[41,41],[57,9],[53,0],[0,0]]], lean:[0.10,0.37], tilt:0.12,
       wall:[[[36,74],[46,74],[46,48],[44,48]], [[46,75],[92,75],[92,65],[46,65]]], beam:[[[48,36],[92,24],[92,32],[47,45]]], rig:[[[58,8],[92,8],[92,40],[47,40]]], floor:80.5 }
   };
   // Which places suit each piece. Anything not listed stands on the floor. `at` is the part of the piece that has to be there:
   // its middle, or "top" for things that hang from straps.
-  var DECOR_ZONE = { hangboard:{ in:["wall","beam","rig"], keep:0.46 }, campusrungs:{ in:["wall","beam"] }, rings:{ in:["beam"], at:"top" },
+  var DECOR_ZONE = { hangbeam:{ in:["rig"], keep:0.46 }, hangboard:{ in:["wall","beam","rig"], keep:0.46 }, campusrungs:{ in:["wall","beam"] }, rings:{ in:["beam"], at:"top" },
     artprint:{ in:["wall"] }, clubmap:{ in:["wall"] }, iceaxes:{ in:["wall"] }, wallshelf:{ in:["wall"] } };
   ["jug","slottedhold","foothold","holdred","holdblue","holdyellowtri","holdgreentri","holdpurple","holdgray","holdvolume","holdsand","holdwood"].forEach(function(id){ DECOR_ZONE[id] = { in:["board"] }; });
   function decorZone(a){ return DECOR_ZONE[a.id] || { in:["floor"], at:"foot" }; }
@@ -9030,7 +9053,8 @@
   function decorPosition(a, envId){
     var byEnv = state.character.decorPositionsByEnv || {};
     var o = byEnv[envId] && byEnv[envId][a.id];
-    var x = o ? o.x : a.x, y = o ? o.y : (a.foot!=null ? a.foot - a.w*a.ar/1.25 : a.y); // scene is 4:5, so a height of h% of the width is h/1.25 % of the scene
+    var pre = a.inRoom && a.inRoom[envId] || a, // `inRoom`: where the piece starts in a particular room (the Crag)
+        x = o ? o.x : pre.x, y = o ? o.y : (pre.foot!=null ? pre.foot - a.w*a.ar/1.25 : pre.y); // scene is 4:5, so a height of h% of the width is h/1.25 % of the scene
     // Then onto the nearest place that suits the piece: an old layout with a hold on the floor shows it on the climbing wall
     // (the saved spot itself isn't touched until the piece is dragged).
     var v = sceneVisible(), p = decorSnap(a, envId, Math.max(v.x, Math.min(100-v.x-a.w, x)), Math.max(v.y, Math.min(96, y)), v);
@@ -9219,7 +9243,7 @@
     // position — you might have picked an earlier gym to look at while sitting on a much
     // higher level, and the hint should still reflect what's actually still locked.
     var envHint = document.getElementById("environmentHint");
-    var nextEnv = ENVIRONMENTS[unlockedEnvironments().length];
+    var nextEnv = ENVIRONMENTS.filter(function(e){ return !roomUnlocked(e.id); })[0];
     envHint.hidden = !nextEnv;
     envHint.textContent = nextEnv ? "Level "+nextEnv.minLevel+": "+nextEnv.name+" unlocks" : "";
     envHint.dataset.level = nextEnv ? nextEnv.minLevel : ""; envHint.dataset.what = nextEnv ? nextEnv.name : "";
@@ -9350,7 +9374,7 @@
     lastUnlockedCharCount = unlockedChar.length;
 
     if(pendingLevelCard){ var lv = pendingLevelCard; pendingLevelCard = 0; celebrateLevel(lv); }
-    var unlockedEnvs = unlockedEnvironments();
+    var unlockedEnvs = unlockedEnvironments().filter(function(e){ return !e.noAuto; }); // the Crag is always open: no card, and it sits last in the list
     if(lastUnlockedEnvCount!==null && unlockedEnvs.length>lastUnlockedEnvCount){
       unlockedEnvs.slice(lastUnlockedEnvCount).forEach(celebrateRoom);
     }
@@ -9677,13 +9701,13 @@
   // Fractions of the 42% floor box (2026-12-24: the numbers for the old 49% box x 0.49/0.42, so the perched sizes in px stay as they were and only the floor climber shrank).
   var PERCH_SCALE_KIND = { hang:0.54, sit:0.60, stand:0.50 };
   var PERCH_SCALE = { hangboard:0.65, campusrungs:0.60, rings:0.65, iceaxes:0.60, beanbag:0.65, haybail:0.65, crashpad2:0.65, bench:0.62, volumestack:0.60, wallshelf:0.56,
-    stepstool:0.54, toolbox:0.50, chalkbag:0.44, climbshoes:0.39, gearbag:0.50, chalkbucket:0.48, taperoll:0.39, rucksack:0.50, boots:0.42, lantern:0.44, trophy:0.42, smoothie:0.35 };
-  var PERCH_SCALE_TWO = { hangboard:0.68, campusrungs:0.62, rings:0.65, iceaxes:0.62 }; // the same targets when they take the two-hand hang (fist gap about half the board)
+    stepstool:0.54, toolbox:0.50, chalkbag:0.44, climbshoes:0.39, gearbag:0.50, chalkbucket:0.48, taperoll:0.39, rucksack:0.50, boots:0.42, lantern:0.44, trophy:0.42, smoothie:0.35, cooler:0.46 };
+  var PERCH_SCALE_TWO = { hangbeam:0.66, hangboard:0.68, campusrungs:0.62, rings:0.65, iceaxes:0.62 }; // the same targets when they take the two-hand hang (fist gap about half the board)
   function perchScale(id, kind){
     if(kind==="hang" && PERCH_TWOHAND[id] && perchTwoOn() && PERCH_SCALE_TWO[id]!=null) return PERCH_SCALE_TWO[id];
     var v = PERCH_SCALE[id]; return v!=null ? v : (PERCH_SCALE_KIND[kind]!=null ? PERCH_SCALE_KIND[kind] : 1); }
   // Where on a hang target's picture (fraction of its height) the fist grips; holds are drawn centred (0.5), a hangboard is gripped on its top edge.
-  var PERCH_HANG_Y = { hangboard:0.22 };
+  var PERCH_HANG_Y = { hangboard:0.22, hangbeam:0.59 };
   // The hangboard: the climber should hang from the bar with BOTH hands and the feet off the ground. No existing frame does that (every
   // climb frame is a one-fist reach seen from behind), so the hangboard uses the nearest acceptable frame (the one-fist reach) while this
   // is true. When the two-hand frame exists: add it to IMG.wall, measure its hands (see docs/art/HANGBOARD-HANG-BRIEF-NOTES.md), set this false.
@@ -9691,7 +9715,7 @@
   // Targets that take the two-hand hang (both fists on the grip row, PERCH_HANG_Y). Every climber colour and every outfit item follows this frame
   // (recolours, tee, shorts, shoes, chalk bag, knit headband and headlamp are built for it by dev/hang-two-layers.py); the painted beanie uses its idle hat moved onto the
   // back-view head (BEANIE_SKIP is empty). Only a missing picture (or HANGBOARD_FALLBACK) brings the one-fist reach back.
-  var PERCH_TWOHAND = { hangboard:true, campusrungs:true, rings:true, iceaxes:false };
+  var PERCH_TWOHAND = { hangbeam:true, hangboard:true, campusrungs:true, rings:true, iceaxes:false };
   function perchTwoOn(){
     var w = IMG.wall; return !(HANGBOARD_FALLBACK || typeof w!=="object" || !w || !w.cl_hang_two);
   }
@@ -9704,7 +9728,7 @@
   // (beanbag: hips below the rim, legs over the front), a hard one only a hair so he does not float. Default for an id not listed: 0.01.
   var PERCH_SEAT_SINK = { beanbag:0.09, haybail:0.05, crashpad2:0.035 };
   var PERCH_SURFACE = { haybail:0.289, crashpad2:0.121, wallshelf:0.136, stepstool:0.073, toolbox:0.051, beanbag:0.173, bench:0.081, volumestack:0.284,
-    chalkbag:0.346, climbshoes:0.269, gearbag:0.204, chalkbucket:0.108, taperoll:0.046, rucksack:0.106, boots:0.115, lantern:0.138, trophy:0.138, smoothie:0.225 };
+    chalkbag:0.346, climbshoes:0.269, gearbag:0.204, chalkbucket:0.108, taperoll:0.046, rucksack:0.106, boots:0.115, lantern:0.138, trophy:0.138, smoothie:0.225, cooler:0.038 };
   // the two gear holds gearSVG draws at level 8 (viewBox 200x240): x, y, w, h
   var PERCH_GEAR_HOLDS = [ { id:"gearHoldA", box:[47, 94, 16, 12] }, { id:"gearHoldB", box:[27.5, 143, 15, 14.3] } ];
   function perchWallArt(){ // every frame the perch draws (a partly removed climb / sit set means no hang / sit)
@@ -10355,7 +10379,7 @@
   var petList = [], petTimer = 0, petClock = 0, petRaf = 0, petBall = null, petLater = [];
   // Ledges painted into each room (scene fractions, where the feet go). Decorations with a top edge to sit on come from PET_TOPS.
   var PET_LEDGES = { garage:[[0.69,0.523],[0.81,0.518],[0.62,0.585]], homewall:[[0.84,0.208],[0.73,0.722],[0.84,0.722]], local:[[0.84,0.567],[0.56,0.262]],
-    club:[[0.87,0.487],[0.73,0.685],[0.80,0.685]], dream:[[0.66,0.352],[0.80,0.305],[0.72,0.645],[0.86,0.637]] };
+    club:[[0.87,0.487],[0.73,0.685],[0.80,0.685]], crag:[[0.80,0.72],[0.90,0.72]], dream:[[0.66,0.352],[0.80,0.305],[0.72,0.645],[0.86,0.637]] };
   var PET_TOPS = { hangboard:[[0.2,0.1],[0.8,0.1]], artprint:[[0.5,0.13]], clubmap:[[0.5,0.06]], campusrungs:[[0.5,0.05]] }; // [across, down] as fractions of the picture
   ["jug","slottedhold","foothold","holdred","holdblue","holdyellowtri","holdgreentri","holdpurple","holdgray","holdvolume","holdsand","holdwood"].forEach(function(id){ PET_TOPS[id] = [[0.5,0.14]]; });
   var PET_MATS = ["crashpad2"]; // floor pieces a pet may lie on
@@ -12019,6 +12043,7 @@
   var BEND_LIGHTS = {
     local:{ dir:[0.80, -0.60], key:[1, 0.88, 0.66], pow:0.26, amb:[0.95, 0.95, 0.95], shadow:0.5 },
     club:{ dir:[0.90, -0.43], key:[1, 0.72, 0.38], pow:0.36, amb:[0.96, 0.87, 0.77], shadow:0.6 },
+    crag:{ dir:[0.82, -0.40], key:[1, 0.78, 0.45], pow:0.34, amb:[1, 0.92, 0.84], shadow:0.5 },
     dream:{ dir:[0.62, -0.78], key:[1, 0.95, 0.84], pow:0.24, amb:[1, 0.99, 0.97], shadow:0.36 }
   };
   var RIG = window.CLIMB, bMix = RIG.mix, bSs = RIG.ss;
