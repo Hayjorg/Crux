@@ -15389,16 +15389,27 @@
     if(!upd.pending || upd.dismissed) return;
     if(updAppBusy()) updHideBanner(); else updShowBanner();
   }
+  function updCachedSig(){ // signature of the page copy the service worker holds, or null when there is none to read
+    var e = updEnv(), cs = e.caches!==undefined ? e.caches : (window.caches || null);
+    if(!cs || !cs.match) return Promise.resolve(null);
+    return Promise.resolve().then(function(){ return cs.match(new URL("index.html", document.baseURI).href); })
+      .then(function(res){ return res && res.ok ? updSignature(res.clone()) : null; }).catch(function(){ return null; });
+  }
   function updCheck(force){
     if(!updEnabled()) return Promise.resolve("off");
     var now = updNow();
     if(!force && upd.last && now-upd.last < UPD_MIN_MS) return Promise.resolve("throttled");
     upd.last = now;
     return updLive().then(function(sig){
-      if(upd.base===null){ upd.base = sig; return "base"; }
+      if(upd.base!==null) return sig;
+      // First check: the copy this page was loaded from is the one the service worker saved (the page is network-first, offline it
+      // is served from there). Its signature is the baseline, so a page that was opened offline still notices a later deploy.
+      return updCachedSig().then(function(c){ upd.base = c || sig; return upd.base===sig ? "base" : sig; });
+    }).then(function(sig){
+      if(sig==="base") return "base";
       if(sig!==upd.base){ upd.pending = true; updRefreshBanner(); return "new"; }
       return "same";
-    }).catch(function(){ return "offline"; });
+    }).catch(function(){ upd.last = 0; return "offline"; }); // a check that could not reach the network does not use up the 5 minutes
   }
   function updLoadVersion(){
     var el = document.getElementById("appVersionText");
