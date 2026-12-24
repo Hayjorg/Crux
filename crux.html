@@ -3038,12 +3038,12 @@
       <p class="settings-section-hint" id="trendsHint">—</p>
       <div id="trendsContent"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" id="pyramidSection">
       <p class="settings-section-title">Grade Pyramid</p>
       <p class="settings-section-hint" id="pyramidHint">—</p>
       <div id="pyramidContent"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" id="projectsSection">
       <p class="settings-section-title">Projects</p>
       <p class="settings-section-hint" id="projectsHint">Climbs you've named come up here with their attempt history, one per climb and gym or crag.</p>
       <div id="projectsList"></div>
@@ -4745,6 +4745,8 @@
     var routeRows = computeGradePyramid("route");
     var hint = document.getElementById("pyramidHint");
     var content = document.getElementById("pyramidContent");
+    // Simple mode with nothing to show: skip the section instead of explaining an Advanced setting.
+    document.getElementById("pyramidSection").hidden = !boulderRows.length && !routeRows.length && state.settings.mode!=="advanced";
     if(!boulderRows.length && !routeRows.length){
       hint.textContent = "Log a felt grade on your sends and flashes to build this — turn on Felt Grade in Settings.";
       content.innerHTML = "";
@@ -4870,6 +4872,7 @@
     var projects = computeProjects();
     var wrap = document.getElementById("projectsList");
     var advanced = state.settings.mode==="advanced";
+    document.getElementById("projectsSection").hidden = !projects.length && !advanced;
     // How to start naming climbs is only worth saying while there are none, and it depends on the mode.
     var hint = document.getElementById("projectsHint");
     if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+

@@ -787,6 +787,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     await goHome(); await click("openProgressBtn", 250);
   });
 
+  test("Progress: Simple mode with nothing to show hides Grade Pyramid and Projects; Advanced keeps them", async function(){
+    await boot(TEMPLATE);
+    await setMode("simple"); await goHome(); await click("openProgressBtn", 250);
+    expect($("pyramidSection").hidden && $("projectsSection").hidden, "empty Simple Progress still shows the Advanced-only sections");
+    await click("closeProgressBtn", 100);
+    await setMode("advanced"); await goHome(); await click("openProgressBtn", 250);
+    expect(!$("pyramidSection").hidden && !$("projectsSection").hidden, "Advanced should show both sections");
+  });
+
   test("A file that isn't a backup is rejected; Cancel changes nothing", async function(){
     await boot(oldFormatSave()); await click("openSettingsBtn"); await click("closeSettingsBtn");
     var before = STORE[KEY];
