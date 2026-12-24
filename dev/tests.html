@@ -5615,6 +5615,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     var P = W.__cruxPerch, g = "", kinds = {}; for(i=0; i<60; i++){ var q = P.groundPick(); expect(q!==g, "twice "+q+" on the floor"); g = q; kinds[q] = 1; } expect(Object.keys(kinds).length>=5, "only these on the floor: "+Object.keys(kinds));
   });
 
+  test("Bending climber: caught in the middle of a fall, or just as he lands, he comes along with the finger, with no jump", async function(){
+    for(var late of [260, 0]){ // 0: the moment his landing is drawn
+      await bendBoot("garage"); var C = await bendOnWall(); C.fall(); if(late) await wait(late); else await until(function(){ return C.state() && !$("characterWander").classList.contains("bend-on"); }, 4000, "him to land");
+      var b = C.bendState(), r = $("characterScene").getBoundingClientRect(), at = late ? { x:r.left+b.P.hip[0], y:r.top+b.P.hip[1]-20 } : stageCenter(), h0 = b.P.hip; expect(C.state().mode==="fall", "he isn't falling any more");
+      ptr("pointerdown", "mouse", at.x, at.y); ptr("pointermove", "mouse", at.x+14, at.y); expect(C.state() && C.state().mode==="carry" && bendCovered(), late+": the grab was missed"); var h1 = C.bendState().P.hip; if(late) expect(Math.hypot(h1[0]-h0[0], h1[1]-h0[1])<30, "he jumped to the finger");
+      await wait(500); ptr("pointerup", "mouse", at.x+14, at.y); await until(function(){ return !C.state() || C.state().mode==="wall"; }, 4000, "him to come down"); C.end();
+    }
+  });
+
   test("Bending climber: taking the backpack off in Customize takes it off on the wall too, and putting it on puts it back", async function(){
     await bendBoot("homewall", "default"); var C = W.__cruxClimb; await bendOnWall(); expect(C.bendPack()===true, "Default climbs without his pack"); C.end();
     for(var id of ["nopack", "default"]){
