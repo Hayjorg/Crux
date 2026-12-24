@@ -935,3 +935,11 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 
 ## Polish 3: number bump and calmer celebration card (2026-12-24)
 `numBump(id, value)` (hook in `render()` and the Home level chip) gives a changed XP / level number one small bump (`.num-bump`), not on first draw or under reduced motion. The celebration card eases up (`celEase`) and its kicker, title, tag, text and buttons rise in one after another; rays fade in. CSS block `POLISH 3`. Tests: "Polish 3:".
+
+## Living Home (2026-12-24)
+`LIVING HOME` JS block next to the Polish 2 helpers. Floor pieces (`roomPieces()`: any decoration whose zone is the floor) react when touched, always settling back (nothing is moved for good, nothing saved):
+`soft` (crash pad, beanbag, hay bale) squash, `tip` (ids with "plant") is knocked over about 22 degrees and rocks back up, everything else slides a few px and settles. `roomReact(piece, dir, power)` uses the individual
+`rotate`/`scale`/`translate` properties, has a 1.5 s cool-down per piece and does nothing under reduced motion.
+- **Pet bump run** (`roomBumpRun`, from `petAmbient`, about 1 ambient turn in 8 for a free pet): trots to the near edge of a non-soft piece and runs into it. Dog power 1, others 0.6. Not birds, not Pluto (he doesn't walk yet).
+- **Ball** (`roomBallHit`, hook in `petBallAt`): a flying or rolling ball (busy, not held, moving or in the air) that passes through a piece's middle sets it off in the ball's direction.
+- Tests: "Living Home:" (via `__cruxPets.roomPieces/roomReact/roomBumpRun`). Not tried on a real phone.

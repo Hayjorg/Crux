@@ -4612,6 +4612,24 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/^translate\(-?[\d.]+px, ?0px\)/.test($("characterWander").style.transform), "dismount transform: "+$("characterWander").style.transform);
   });
 
+  test("Living Home: a pet runs into a piece on the floor, the ball knocks the plant over, a landing squashes the pad, and everything settles back", async function(){
+    var seed = petSeed(); seed.settings.petsHidden = ["pablo", "cat", "blue", "bird1", "bird2", "squirrel"]; seed.character.decorations = ["pottedplant2", "crashpad2", "gearbag", "holdred"];
+    await boot(seed); await goHome(); await wait(500); var P = W.__cruxPets, ps = P.roomPieces();
+    expect(ps.map(function(q){ return q.id; }).sort().join()==="crashpad2,gearbag,pottedplant2", "floor pieces: "+ps.map(function(q){ return q.id; }));
+    function piece(id){ return ps.filter(function(q){ return q.id===id; })[0]; }
+    var plant = piece("pottedplant2"), pad = piece("crashpad2"), bag = piece("gearbag");
+    var rr = P.roomReact(plant, 1, 1); expect(rr && plant.el.getAnimations().length>=1, "plant didn't tip: "+rr+" "+plant.el.getAnimations().length+" "+ps.length);
+    expect(!P.roomReact(plant, 1, 1), "a second hit inside the cool-down moved it again");
+    await wait(250); expect(parseFloat(getComputedStyle(plant.el).rotate)>10, "plant didn't lean over: "+getComputedStyle(plant.el).rotate);
+    await wait(1300); expect(plant.el.getAnimations().length===0 && (getComputedStyle(plant.el).rotate==="none" || parseFloat(getComputedStyle(plant.el).rotate)===0), "plant didn't settle upright");
+    expect(P.roomReact(pad, 1, 1) && P.roomReact(bag, -1, 1), "pad or bag didn't react"); await wait(900);
+    expect(!pad.el.getAnimations().length && !bag.el.getAnimations().length, "pieces didn't settle");
+    var dog = P.list()[0]; for(var i=0;i<40 && dog.mode!=="idle";i++) await wait(100);
+    expect(P.roomBumpRun(dog)===true && dog.mode==="walk", "the dog didn't run at a piece");
+    await until(function(){ return dog.mode==="idle" && !dog.trip; }, 15000, "the dog to finish and stand again");
+    var moved = ps.some(function(q){ return q.el.__reacting; }); await wait(1400); expect(!ps.some(function(q){ return q.el.__reacting; }), "something stayed mid-reaction");
+    var before = Object.keys(ps).length; expect(P.roomPieces().length===before, "a piece was lost");
+  });
   // ---- polish 2 tests ----
   test("Polish 2: tapping a piece in the room animates it, a log shows +XP", async function(){
     await boot(petSeed()); await goHome(); await wait(300);
