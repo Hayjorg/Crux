@@ -56,6 +56,7 @@ t[..., 3] = 255*leg*np.where(yy < top, 1, t[..., 3]/255)
 r = ((xx-370.5)/46.5)**2+((yy-654)/12.5)**2; b = np.zeros_like(t); b[..., :3] = t[640, 360, :3]*0.30; b[..., 3] = 255*np.clip((1-r)*7, 0, 1)*(yy > 640); save("cuff", b)      # the far inside of the cuff, behind the leg
 edge = np.clip((44-np.abs(xx-366))/12, 0, 1); t[..., :3] *= np.where(yy < 632, 0.62+0.38*edge, 1)[..., None]                 # the tube turns away at its sides
 save("short", t)
+if os.path.isdir(os.path.join(HERE, "painted")): import cut_painted; cut_painted.paint(parts)      # new cloth, painted for these pieces (cut_looks.py, cutting another climber, goes without)
 import cut_front; cut_front.cut(parts); edge = parts.pop("edge")          # the front of him, for the turn
 json.dump({"parts": parts, "edge": edge, "half": info["half"]}, open(os.path.join(OUT, "parts.json"), "w")); print(parts)
 

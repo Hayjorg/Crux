@@ -25,6 +25,8 @@
   // In one move: over the foot first, then that leg pushes, the hand goes as he comes up, and the free foot follows last.
   var OVER = track([[0, 0], [0.06, -0.05], [0.40, 0.92], [0.56, 1.06], [0.80, 1], [1, 1]]);
   var UP = track([[0, 0], [0.12, -0.05], [0.24, 0.16], [0.50, 0.99], [0.60, 1.035], [0.80, 1], [1, 1]]);
+  // The free foot: how far below the hips it is, and how far out from the middle of the wall. It stays in its own lane: the leg trails long while the other one pushes, then the knee comes up and out and the foot steps high.
+  var DROP = track([[0, 202], [0.12, 201], [0.30, 184], [0.46, 160], [0.62, 112], [0.80, 32], [0.90, 42], [1, 42]]), LANE = track([[0, 104], [0.12, 103], [0.44, 74], [0.64, 104], [0.78, 122], [0.90, 104], [1, 104]]);
   function limb3(a, b, A, B, pole){ // the joint between a and b in space, turned towards pole
     var d = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], L = Math.hypot(d[0], d[1], d[2])||1e-6, l = Math.min(L, (A+B)*0.997); d = d.map(function(v){ return v/L; });
     var along = (A*A+l*l-B*B)/(2*l), off = Math.sqrt(Math.max(0, A*A-along*along)), dot = pole[0]*d[0]+pole[1]*d[1]+pole[2]*d[2], q = pole.map(function(v, i){ return v-dot*d[i]; }), n = Math.hypot(q[0], q[1], q[2])||1e-6, st = L/l;
@@ -35,19 +37,19 @@
     s = side(n+1);
     var up = UP(u), over = OVER(u), r0 = (way||ladder)(n), r1 = (way||ladder)(n+1), bx = mix(r0[0], r1[0], over), x = bx+s*mix(-50, 50, over), y = r0[1]-STAND-(r0[1]-r1[1])*up, crouch = 1-Math.abs(2*clamp(up, 0, 1)-1);
     var P = { x:x, y:y, z:mix(52, 74, Math.sin(Math.PI*clamp(up, 0, 1))), foot:[], hand:[], footFree:[0, 0], handFree:[0, 0], m:m };
-    var hipTilt = -s*9*mix(1, -1, ss(0.12, 0.92, u)), chest = s*mix(5, -5, ss(0.10, 0.66, u)) - s*5*Math.sin(Math.PI*ss(0.24, 0.80, u));   // degrees
+    var hipTilt = -s*9*mix(1, -1, ss(0.12, 0.92, u))+s*4*Math.sin(Math.PI*ss(0.30, 0.72, u)), chest = s*mix(5, -5, ss(0.20, 0.74, u))+s*4*Math.sin(Math.PI*ss(0.02, 0.38, u))-s*9*Math.sin(Math.PI*ss(0.36, 0.84, u));   // degrees
     P.hipTilt = hipTilt; P.chestTilt = chest;
-    P.cx = bx+(x-bx)*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+3*Math.sin(Math.PI*ss(0.02, 0.42, u))-4*Math.sin(Math.PI*ss(0.35, 0.8, u));
+    P.cx = bx+(x-bx)*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+6*Math.sin(Math.PI*ss(0.02, 0.42, u))-10*Math.sin(Math.PI*ss(0.38, 0.80, u));
     var hi = s>0 ? 1 : 0, lo = 1-hi, i;
     // feet: the pushing foot never moves
     P.foot[hi] = foothold(n+1, way).concat(24);
-    var f0 = foothold(n, way), f1 = foothold(n+2, way), a = ss(0.13, 0.40, u), b = ss(0.50, 0.90, u), hang = [x-s*(58+16*b), y+mix(182, 120, b)];
-    var fx = mix(mix(f0[0], hang[0], a), f1[0], b), fy = mix(mix(f0[1], hang[1], a), f1[1], b), air = Math.sin(Math.PI*clamp((u-0.13)/0.77, 0, 1));
-    P.foot[lo] = [fx-s*26*Math.sin(Math.PI*b), fy-10*Math.sin(Math.PI*ss(0.6, 0.93, u)), 24+34*Math.max(0, air)]; P.footFree[lo] = u>0.13 && u<0.90 ? ss(0.13, 0.30, u)*(1-ss(0.74, 0.90, u)) : 0;
+    var f0 = foothold(n, way), f1 = foothold(n+2, way), b = ss(0.10, 0.90, u), air = Math.sin(Math.PI*clamp((u-0.10)/0.80, 0, 1)), off = ss(0.08, 0.20, u), on = ss(0.76, 0.90, u);
+    var free = [mix(f0[0], f1[0], b)-s*(LANE(u)-FOOT), y+DROP(u)+(f1[1]-r1[1]+STAND-42)*ss(0.45, 0.9, u)];        // hung from the hips on the way, on its hold at both ends
+    P.foot[lo] = [mix(mix(f0[0], free[0], off), f1[0], on), mix(mix(f0[1], free[1], off), f1[1], on), 24+40*Math.max(0, air)]; P.footFree[lo] = u>0.10 && u<0.90 ? ss(0.10, 0.30, u)*(1-ss(0.76, 0.90, u)) : 0;
     // hands: one holds, the low one lets go as he comes up and reaches past
     P.hand[lo] = handhold(n+1, way).concat(8);
-    var h0 = handhold(n, way), h1 = handhold(n+2, way), r = ss(0.27, 0.63, u), bow = Math.sin(Math.PI*r);
-    P.hand[hi] = [mix(h0[0], h1[0], r)+s*34*bow, mix(h0[1], h1[1], r)+20*Math.sin(Math.PI*ss(0.24, 0.40, u))-12*Math.sin(Math.PI*ss(0.5, 0.66, u)), 8+58*bow]; P.handFree[hi] = u>0.27 && u<0.63 ? Math.min(1, bow*1.5) : 0;
+    var h0 = handhold(n, way), h1 = handhold(n+2, way), r = ss(0.30, 0.67, u), bow = Math.sin(Math.PI*r);
+    P.hand[hi] = [mix(h0[0], h1[0], r)+s*52*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(0.50, 0.67, u)), 8+58*bow]; P.handFree[hi] = u>0.30 && u<0.67 ? Math.min(1, bow*1.5) : 0;
     P.headTurn = s*mix(-1, 1, ss(0.04, 0.40, u)); P.look = Math.sin(Math.PI*ss(0.05, 0.62, u)); P.effort = crouch; P.s = s; P.u = u;
     return P;
   }
