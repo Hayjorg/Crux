@@ -7000,12 +7000,19 @@
       focus: focusReason && reasons[focusReason]>=2 ? { reason:focusReason, text:PLAN_FOCUS[focusReason] } : null
     };
   }
+  // The plan is open until the first climb is logged; after that it folds to one line so the
+  // timer and log buttons are on screen. An explicit Hide / Show tap always wins.
+  function planIsOpen(session){
+    if(typeof session.planHidden==="boolean") return !session.planHidden;
+    return !(session.attempts && session.attempts.length);
+  }
   function renderPlan(session){
     var card = document.getElementById("planCard");
     card.hidden = !session || !!session.workout; // a workout you're running replaces the plan
     if(card.hidden) return;
-    var p = planFor(session), open = !session.planHidden;
-    document.getElementById("planWhyShort").textContent = p.why;
+    var p = planFor(session), open = planIsOpen(session);
+    // Open it shows why; folded it shows the main block, so the line is still useful.
+    document.getElementById("planWhyShort").textContent = open ? p.why : p.steps.filter(function(x){ return x.main; }).map(function(x){ return x.title; })[0] || p.why;
     var toggle = document.getElementById("planToggle");
     toggle.textContent = open ? "Hide" : "Show";
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -14475,7 +14482,7 @@
   document.getElementById("planToggle").addEventListener("click", function(){
     var s = getActiveSession();
     if(!s) return;
-    s.planHidden = !s.planHidden;
+    s.planHidden = planIsOpen(s);
     saveState(); renderPlan(s);
   });
   document.getElementById("logFlash").addEventListener("click", function(){ logAttempt("flash"); });
