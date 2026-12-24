@@ -56,11 +56,12 @@ t[..., 3] = 255*leg*np.where(yy < top, 1, t[..., 3]/255)
 r = ((xx-370.5)/46.5)**2+((yy-654)/12.5)**2; b = np.zeros_like(t); b[..., :3] = t[640, 360, :3]*0.30; b[..., 3] = 255*np.clip((1-r)*7, 0, 1)*(yy > 640); save("cuff", b)      # the far inside of the cuff, behind the leg
 edge = np.clip((44-np.abs(xx-366))/12, 0, 1); t[..., :3] *= np.where(yy < 632, 0.62+0.38*edge, 1)[..., None]                 # the tube turns away at its sides
 save("short", t)
-json.dump({"parts": parts, "half": info["half"]}, open(os.path.join(OUT, "parts.json"), "w")); print(parts)
+import cut_front; cut_front.cut(parts); edge = parts.pop("edge")          # the front of him, for the turn
+json.dump({"parts": parts, "edge": edge, "half": info["half"]}, open(os.path.join(OUT, "parts.json"), "w")); print(parts)
 
 # one picture for the app, and the table that goes with it (BEND_INFO in crux.html): piece: [x, y on the sheet, its size there, x, y on the painting, w, h]
 from PIL import Image as I
-pics = {k: I.open(os.path.join(OUT, k+".png")).convert("RGBA") for k in parts}; pics["sleeveR"] = pics["sleeveL"]; order = sorted(k for k in pics if k != "sleeveR"); order.sort(key=lambda k: -pics[k].height); AW, G = 760, 6; x = y = G; row = 0; at = {}
+pics = {k: I.open(os.path.join(OUT, k+".png")).convert("RGBA") for k in parts}; pics["sleeveR"] = pics["sleeveL"]; order = sorted(k for k in pics if k != "sleeveR"); order.sort(key=lambda k: -pics[k].height); AW, G = 1000, 6; x = y = G; row = 0; at = {}
 for k in order:
     w, h = pics[k].size
     if x+w+G > AW: x, y, row = G, y+row+G, 0
@@ -68,5 +69,5 @@ for k in order:
 sheet = I.new("RGBA", (AW, y+row+G)); at["sleeveR"] = at["sleeveL"]
 for k in order: sheet.paste(pics[k], at[k])
 sheet.save(os.path.join(HERE, "../../assets/mascot/climber/bend/back.webp"), quality=93, method=6, exact=True)
-table = {"sheet": {k: [*at[k], *pics[k].size] for k in sorted(parts)}, "parts": {k: parts[k] for k in sorted(parts)}, "half": {k: info["half"][k] for k in ("armR", "legR")}}
+table = {"sheet": {k: [*at[k], *pics[k].size] for k in sorted(parts)}, "parts": {k: parts[k] for k in sorted(parts)}, "edge": edge, "half": {k: info["half"][k] for k in ("armR", "legR")}}
 open(os.path.join(OUT, "app.json"), "w").write(json.dumps(table, separators=(",", ":"))); print(sheet.size)

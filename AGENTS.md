@@ -398,6 +398,7 @@ Fixes to the existing Home Wall room (no new screen), after trying Home climb on
 
 After Hayden tried Home polish on a phone: the climber was huge on the floor then shrank too fast, sat on top of the beanbag, and the two-hand hang never showed (his climber wears an outfit, which took the one-fist fallback). All in the `HOME PERCH` / `HOME CLIMB` blocks.
 - **Floor climber 18% smaller:** `.character-wander` is `width:49%` (was 60%; JS `WANDER_W = 0.49`, `WANDER_LIFT`). `margin-bottom:2.06%` (a % of the scene WIDTH: `0.125 x 1.5 x 0.11`) keeps his feet on the same floor line at every aspect, so nothing placed on the floor moved. `perchTargets`, `perchCheck` and `climbGeo` use the constants. The box is still `~193 px` wide at 375, the sprite a fine tap target. Other screens (avatar, Wall, share card, Arrange thumbnails) draw the sprite their own way and are unchanged.
+- **Smaller again (2026-12-24, Hayden: "the change in size is too much"):** the floor box is now **42%** (`WANDER_W = 0.42`, `margin-bottom:3.375%`) and every `PERCH_SCALE*` number was multiplied by 0.49/0.42, so perched and climbing sizes in px did not change. The 49% numbers below are history.
 - **Scales re-tuned** (`PERCH_SCALE*` are now fractions of the 49% box; each is the old number x about 1.27, so the perched pixel size grew about 4% while the floor size shrank 18%: the step down is 1 -> 0.56 (beanbag, hangboard), 0.58 two-hand hangboard, kind defaults hang 0.46 / sit 0.51 / stand 0.43). `CLIMB_REL` is unchanged (0.075 px per frame unit), now a bit under half the floor climber (was a third).
 - **Gradual size change** (nothing shrinks "at the end" any more):
   - sit / stand: the jump arc's size follows the clock of the whole clip (smoothstep), re-applied every display frame by an rAF loop in `arc()` (the clip itself changes frames in 40-120 ms steps; timers back it up in a hidden tab). The loop is `run.raf`, so `perchClearRun` and the timer count still cover it.
@@ -650,22 +651,27 @@ Joins between moments, no new art, nothing extra happening by itself.
 - **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
 - **Tests:** "Small touches:". Not verified on a real phone.
 
-## Bending climber (Home Wall climb, approved 2026-12-24)
+## Bending climber (the climb in every room, approved 2026-12-24)
 
-On the Home Wall the climber is painted pieces that bend, not a set of drawings. Hayden approved the plain climb ("much better!") after rejecting PR 89's version (knees pressed together, odd legs). **Home Wall only**:
-the other rooms, extra moves (leaps, shake-outs) and other looks wait for their own approved clip. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
+On the wall the climber is painted pieces that bend, not a set of drawings. Hayden approved the plain climb ("much better!") after rejecting PR 89's version (knees pressed together, odd legs). **Every room**:
+the Home Wall uses its `climbBoard`, the others their `ROOM_ZONES` board, each with its own light (`BEND_LIGHTS`). Extra moves (leaps, shake-outs) and other looks wait for their own approved clip. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
 Judge any change by stills beside the painted `climb-reach-left/right` and real climbers. `dev/motion-check.py` passed the rejected climb, so it proves nothing about looks.
 - **One source:** the movement is `dev/rig/climb.js`, the drawing and the cloth `dev/rig/climb-draw.js`. `python3 dev/rig/into-app.py` copies both, and the table of pieces, between the `CLIMB-RIG` marks (`--check` compares). Never edit
   them inside `crux.html`. The dev page is `dev/climb-rework.html`. The painting guides in `dev/keyposes/` are made from climb.js: remake them if its numbers change.
 - **Pieces:** `dev/rig/cut_back.py`, then `dev/rig/cut_climb.py`, cut them into `assets/mascot/climber/bend/back.webp` and write the table. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
-- **Looks:** `bendLook()` = Default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames. `BEND_LIVE = false` switches it off for everyone.
+- **Looks:** `bendLook()` = Default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames, which climb on the Home Wall only. `BEND_LIVE = false` switches it off for everyone.
 - **The body** is solved in three dimensions (knees turn out over the foot, limbs keep one length) and drawn flat. In a move: hips over the high foot, that leg pushes, the hand goes as he comes up, the free foot follows last.
   A pose is a function of `s` (2.35 = a third of the way into the move that leaves stance 2), so a finger can stop or reverse a move.
 - **Route:** `bendRoute` puts one straight ladder up the middle of the board's visible part, starting where both feet fit. A tapped hold is worked in by `bendPlan`: rungs he isn't using move until a hand ends exactly on it; a hold level with
   his hands makes him climb a move or two away first (`c.pend`). A route hold isn't drawn where one of your own holds already is. A hold too low for his feet takes the old floor route.
 - **Pace:** `BEND_PACE` 0.87 moves a second with a short beat between them, as in the approved clip. Resting is only breathing.
-- **On and off** (`bendMount`, `bendFall`, `bendAcross` to and from a hang): `bendTo` blends two poses with each hand and foot on its own clock, and an arm never stretches: a hold too far away is reached for. On the floor side he turns in the
-  air: the front drawing narrows, the back view widens. Never cross-fade them.
+- **On and off** (`bendMount`, `bendFall`, `bendAcross` to and from a hang): `bendTo` blends two poses with each hand and foot on its own clock, and an arm never stretches: a hold too far away is reached for.
+- **The turn** between facing us and facing the wall is real, not a flat flip: `P.yh / yc / yp` say how far head, chest and hips are turned (0 or 360 = his back, 160 = the front drawings' angle), head first and hips last
+  (`bendTurn`). climb-draw.js lays the back and front paintings on round shapes (`wrap`, `skull`) and hides what faces away. The front pieces come from `dev/rig/cut_front.py` (run by `cut_climb.py`). Never cross-fade front and back.
+- **Carried by the finger** (`bendCarry` ... `bendCatch`, mode `"carry"`; 2026-12-24, Hayden's idea): picked up on the floor, off a perch, by a long press on the wall or by pulling him sideways off it (`bendPluck`), he hangs from the
+  finger by the back of his shirt. Body and legs are two damped pendulums driven by the finger; the point is `BEND_FINGER_UP` px above a fingertip. Over the wall he turns to it and shrinks to climbing size. Let go on the wall
+  he takes the nearest holds (or the hold he is dropped on, exactly) and after a breath climbs up to 3 moves on by himself (`b.onward`); on another target he goes there (`bendLeave`, `bendSettle`); anywhere else he drops to
+  the floor. Escape, a lost window, a resize and leaving Home end it. Reduced motion, other looks and outfits keep the ring gesture.
 - **Loop:** one `requestAnimationFrame` loop, only while he is on the wall. Reduced motion places poses with no loop. Nothing is saved.
 - **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). Not verified on a real phone.
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
