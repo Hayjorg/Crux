@@ -108,15 +108,3 @@ cv2.grabCut(cv2.cvtColor(flat, cv2.COLOR_RGB2BGR), gc, None, np.zeros((1, 65)), 
 pk = cv2.morphologyEx(np.isin(gc, (1, 3)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))); pk = cv2.erode(cv2.morphologyEx(pk, cv2.MORPH_CLOSE, np.ones((9, 9))), np.ones((3, 3))).astype(np.float32)
 save("pack", d[..., :3], cv2.GaussianBlur(pk, (0, 0), 0.9))
 json.dump({"size": [W, H], "parts": parts, "half": prof}, open(os.path.join(OUT, "parts.json"), "w"), indent=1); print({k: (v["x"], v["y"], v["w"], v["h"]) for k, v in parts.items()})
-
-# one picture for the app (assets/mascot/climber/bend/back.webp) and the table that goes with it (BEND_CUT in crux.html)
-order = sorted(parts, key=lambda k: -parts[k]["h"]); AW, G = 760, 6; x = y = G; row = 0; at = {}
-for k in order:
-    w, h = parts[k]["w"], parts[k]["h"]
-    if x+w+G > AW: x, y, row = G, y+row+G, 0
-    at[k] = (x, y); x += w+G; row = max(row, h)
-sheet = Image.new("RGBA", (AW, y+row+G))
-for k in order: sheet.paste(Image.open(os.path.join(OUT, k+".png")), at[k])
-os.makedirs(os.path.join(HERE, "../../assets/mascot/climber/bend"), exist_ok=True); sheet.save(os.path.join(HERE, "../../assets/mascot/climber/bend/back.webp"), quality=93, method=6, exact=True)
-table = "{ "+", ".join("%s:[%s]" % (k, ",".join(str(v) for v in (*at[k], parts[k]["x"], parts[k]["y"], parts[k]["w"], parts[k]["h"]))) for k in sorted(parts))+" }"
-print("BEND_CUT =", table); print("BEND_HALF =", json.dumps({"arm": prof["armR"], "leg": prof["legR"]}).replace(" ", "")); print(sheet.size)

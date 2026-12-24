@@ -4,3 +4,4 @@ site/
 .env.*
 __pycache__/
 dev/rig/parts-back/
+dev/rig/parts-climb/
