@@ -14,7 +14,7 @@ def save(name, a):
 def poly(pts, k=4):
     m = Image.new("L", (W*k, H*k), 0); ImageDraw.Draw(m).polygon([(x*k, y*k) for x, y in pts], fill=255); return np.asarray(m.resize((W, H), Image.BOX)).astype(np.float32)/255
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-for n in ("head", "bag", "handL", "handR", "armL", "armR", "legL", "legR", "shoeL", "shoeR"):
+for n in ("head", "bag", "handL", "handR", "armL", "armR", "legL", "legR", "shoeL", "shoeR", "pack"):
     shutil.copy(os.path.join(SRC, n+".png"), OUT); p = info["parts"][n]; parts[n] = [p["x"], p["y"], p["w"], p["h"]]
 
 body = full("body"); hem = 543.5+9*(1-((xx-320)/90)**2)                     # the painted lower edge of the shirt
@@ -57,3 +57,16 @@ r = ((xx-370.5)/46.5)**2+((yy-654)/12.5)**2; b = np.zeros_like(t); b[..., :3] = 
 edge = np.clip((44-np.abs(xx-366))/12, 0, 1); t[..., :3] *= np.where(yy < 632, 0.62+0.38*edge, 1)[..., None]                 # the tube turns away at its sides
 save("short", t)
 json.dump({"parts": parts, "half": info["half"]}, open(os.path.join(OUT, "parts.json"), "w")); print(parts)
+
+# one picture for the app, and the table that goes with it (BEND_INFO in crux.html): piece: [x, y on the sheet, its size there, x, y on the painting, w, h]
+from PIL import Image as I
+pics = {k: I.open(os.path.join(OUT, k+".png")).convert("RGBA") for k in parts}; pics["sleeveR"] = pics["sleeveL"]; order = sorted(k for k in pics if k != "sleeveR"); order.sort(key=lambda k: -pics[k].height); AW, G = 760, 6; x = y = G; row = 0; at = {}
+for k in order:
+    w, h = pics[k].size
+    if x+w+G > AW: x, y, row = G, y+row+G, 0
+    at[k] = (x, y); x += w+G; row = max(row, h)
+sheet = I.new("RGBA", (AW, y+row+G)); at["sleeveR"] = at["sleeveL"]
+for k in order: sheet.paste(pics[k], at[k])
+sheet.save(os.path.join(HERE, "../../assets/mascot/climber/bend/back.webp"), quality=93, method=6, exact=True)
+table = {"sheet": {k: [*at[k], *pics[k].size] for k in sorted(parts)}, "parts": {k: parts[k] for k in sorted(parts)}, "half": {k: info["half"][k] for k in ("armR", "legR")}}
+open(os.path.join(OUT, "app.json"), "w").write(json.dumps(table, separators=(",", ":"))); print(sheet.size)

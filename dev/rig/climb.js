@@ -18,8 +18,10 @@
   }
   // The holds: rung n has a foothold and a handhold. Left foot and left... each side uses every second rung.
   function side(n){ return ((n%2)+2)%2 ? -1 : 1; }                      // the side of rung n's foothold
-  function foothold(n){ return [side(n)*FOOT, -n*RUNG]; }                 // where the ankle is when that foot stands
-  function handhold(n){ return [-side(n)*HAND, -n*RUNG+RUNG-STAND-465]; }
+  // way(n) -> [x, y] puts rung n somewhere else than the plain ladder (the app does that so a hand ends on a hold you tapped); left out, it is the plain ladder.
+  function ladder(n){ return [0, -n*RUNG]; }
+  function foothold(n, way){ var r = (way||ladder)(n); return [r[0]+side(n)*FOOT, r[1]]; }                 // where the ankle is when that foot stands
+  function handhold(n, way){ var r = (way||ladder)(n); return [r[0]-side(n)*HAND, r[1]+RUNG-STAND-465]; }
   // In one move: over the foot first, then that leg pushes, the hand goes as he comes up, and the free foot follows last.
   var OVER = track([[0, 0], [0.06, -0.05], [0.40, 0.92], [0.56, 1.06], [0.80, 1], [1, 1]]);
   var UP = track([[0, 0], [0.12, -0.05], [0.24, 0.16], [0.50, 0.99], [0.60, 1.035], [0.80, 1], [1, 1]]);
@@ -28,23 +30,23 @@
     var along = (A*A+l*l-B*B)/(2*l), off = Math.sqrt(Math.max(0, A*A-along*along)), dot = pole[0]*d[0]+pole[1]*d[1]+pole[2]*d[2], q = pole.map(function(v, i){ return v-dot*d[i]; }), n = Math.hypot(q[0], q[1], q[2])||1e-6, st = L/l;
     return { j:[0, 1, 2].map(function(i){ return a[i]+d[i]*along*st+q[i]/n*off; }), over:L/(A+B) };
   }
-  function pose(m){
+  function pose(m, way){
     var n = Math.floor(m), u = m-n, s = -side(n);                        // s: the side of the high foot, the leg that pushes. The other foot stands on rung n
     s = side(n+1);
-    var up = UP(u), over = OVER(u), x = s*mix(-50, 50, over), y = -n*RUNG-STAND-RUNG*up, crouch = 1-Math.abs(2*clamp(up, 0, 1)-1);
+    var up = UP(u), over = OVER(u), r0 = (way||ladder)(n), r1 = (way||ladder)(n+1), bx = mix(r0[0], r1[0], over), x = bx+s*mix(-50, 50, over), y = r0[1]-STAND-(r0[1]-r1[1])*up, crouch = 1-Math.abs(2*clamp(up, 0, 1)-1);
     var P = { x:x, y:y, z:mix(52, 74, Math.sin(Math.PI*clamp(up, 0, 1))), foot:[], hand:[], footFree:[0, 0], handFree:[0, 0], m:m };
     var hipTilt = -s*9*mix(1, -1, ss(0.12, 0.92, u)), chest = s*mix(5, -5, ss(0.10, 0.66, u)) - s*5*Math.sin(Math.PI*ss(0.24, 0.80, u));   // degrees
     P.hipTilt = hipTilt; P.chestTilt = chest;
-    P.cx = x*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+3*Math.sin(Math.PI*ss(0.02, 0.42, u))-4*Math.sin(Math.PI*ss(0.35, 0.8, u));
+    P.cx = bx+(x-bx)*0.34 + s*13*Math.sin(Math.PI*ss(0.1, 0.8, u)); P.cy = y-203+3*Math.sin(Math.PI*ss(0.02, 0.42, u))-4*Math.sin(Math.PI*ss(0.35, 0.8, u));
     var hi = s>0 ? 1 : 0, lo = 1-hi, i;
     // feet: the pushing foot never moves
-    P.foot[hi] = foothold(n+1).concat(24);
-    var f0 = foothold(n), f1 = foothold(n+2), a = ss(0.13, 0.40, u), b = ss(0.50, 0.90, u), hang = [x-s*(58+16*b), y+mix(182, 120, b)];
+    P.foot[hi] = foothold(n+1, way).concat(24);
+    var f0 = foothold(n, way), f1 = foothold(n+2, way), a = ss(0.13, 0.40, u), b = ss(0.50, 0.90, u), hang = [x-s*(58+16*b), y+mix(182, 120, b)];
     var fx = mix(mix(f0[0], hang[0], a), f1[0], b), fy = mix(mix(f0[1], hang[1], a), f1[1], b), air = Math.sin(Math.PI*clamp((u-0.13)/0.77, 0, 1));
     P.foot[lo] = [fx-s*26*Math.sin(Math.PI*b), fy-10*Math.sin(Math.PI*ss(0.6, 0.93, u)), 24+34*Math.max(0, air)]; P.footFree[lo] = u>0.13 && u<0.90 ? ss(0.13, 0.30, u)*(1-ss(0.74, 0.90, u)) : 0;
     // hands: one holds, the low one lets go as he comes up and reaches past
-    P.hand[lo] = handhold(n+1).concat(8);
-    var h0 = handhold(n), h1 = handhold(n+2), r = ss(0.27, 0.63, u), bow = Math.sin(Math.PI*r);
+    P.hand[lo] = handhold(n+1, way).concat(8);
+    var h0 = handhold(n, way), h1 = handhold(n+2, way), r = ss(0.27, 0.63, u), bow = Math.sin(Math.PI*r);
     P.hand[hi] = [mix(h0[0], h1[0], r)+s*34*bow, mix(h0[1], h1[1], r)+20*Math.sin(Math.PI*ss(0.24, 0.40, u))-12*Math.sin(Math.PI*ss(0.5, 0.66, u)), 8+58*bow]; P.handFree[hi] = u>0.27 && u<0.63 ? Math.min(1, bow*1.5) : 0;
     P.headTurn = s*mix(-1, 1, ss(0.04, 0.40, u)); P.look = Math.sin(Math.PI*ss(0.05, 0.62, u)); P.effort = crouch; P.s = s; P.u = u;
     return P;
@@ -64,5 +66,5 @@
     });
     return J;
   }
-  window.CLIMB = { pose:pose, solve:solve, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, D:D };
+  window.CLIMB = { pose:pose, solve:solve, foothold:foothold, handhold:handhold, side:side, mix:mix, clamp:clamp, ss:ss, rot:rot, RUNG:RUNG, FOOT:FOOT, HAND:HAND, STAND:STAND, ABOVE:STAND+465-RUNG, track:track, D:D };
 })();

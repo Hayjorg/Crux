@@ -21,9 +21,10 @@
     out.forEach(function(o){ o.uv /= sum; }); return out;
   }
   window.ClimbDraw = function(canvas, img, info){
-    var gl = canvas.getContext("webgl2", { alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true }), self = this, list = [], W = canvas.width, H = canvas.height;
+    var gl = canvas.getContext("webgl2", { alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:info.keep!==false }), self = this, list = [], W = canvas.width, H = canvas.height;
+    if(!gl) throw new Error("no WebGL2");
     function program(vs, fs){ var pr = gl.createProgram(); [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function(a){ var s = gl.createShader(a[0]); gl.shaderSource(s, "#version 300 es\nprecision highp float;\n"+a[1]); gl.compileShader(s); if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(pr, s); });
-      ["p", "uv", "sh"].forEach(function(n, i){ gl.bindAttribLocation(pr, i, n); }); gl.linkProgram(pr); return { pr:pr, u:function(n){ return gl.getUniformLocation(pr, n); } }; }
+      ["p", "uv", "sh"].forEach(function(n, i){ gl.bindAttribLocation(pr, i, n); }); gl.linkProgram(pr); var at = {}; return { pr:pr, u:function(n){ return n in at ? at[n] : (at[n] = gl.getUniformLocation(pr, n)); } }; }
     var main = program("in vec2 p; in vec2 uv; in float sh; uniform vec2 res; out vec2 t; out float s; void main(){ t=uv; s=sh; gl_Position=vec4(p.x/res.x*2.0-1.0, 1.0-p.y/res.y*2.0, 0.0, 1.0); }",
       "in vec2 t; in float s; uniform sampler2D tex, sil; uniform vec2 res, to; uniform vec4 key; uniform vec3 amb; uniform int mode; out vec4 o; float at(vec2 f){ return texture(sil,f).a; }\n"+
       "void main(){ vec4 c=texture(tex,t,-0.6); if(mode==1){ o=vec4(0.0,0.0,0.0,c.a); return; } vec2 f=gl_FragCoord.xy/res; float lit=1.0-(at(f+to)+at(f+to*0.5))*0.5, dim=1.0-(at(f-to)+at(f-to*0.55))*0.5;\n"+
@@ -35,7 +36,8 @@
     var tex = {}, fb = gl.createFramebuffer(), silT = gl.createTexture(), sw = W>>2, sh = H>>2;
     function setup(t, min){ [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function(q){ gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); }); }
     Object.keys(img).forEach(function(n){ gl.bindTexture(gl.TEXTURE_2D, tex[n] = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img[n]); gl.generateMipmap(gl.TEXTURE_2D); setup(0, gl.LINEAR_MIPMAP_LINEAR); });
-    gl.bindTexture(gl.TEXTURE_2D, silT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setup(0, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silT, 0);
+    function sized(){ W = canvas.width; H = canvas.height; sw = Math.max(1, W>>2); sh = Math.max(1, H>>2); gl.bindTexture(gl.TEXTURE_2D, silT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setup(0, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silT, 0); }
+    sized();
     var map;
     function mesh(name, rows, fn){ // rows x cols grid; fn(i, j) -> [x, y, u, v, shade]
       var v = [], ix = [], nc = rows[1], i, j; for(i=0;i<=rows[0];i++) for(j=0;j<=nc;j++){ var q = fn(i, j), m = map(q[0], q[1]); v.push(m[0], m[1], q[2], q[3], q[4]); if(i && j){ var a = i*(nc+1)+j; ix.push(a, a-1, a-nc-1, a-1, a-nc-2, a-nc-1); } }
@@ -84,7 +86,7 @@
         part("shoe"+n, function(x, y){ var q = rot([X(x), y], [X(484), 553], J.toe[i]); return [q[0]+an[0]-X(484), q[1]+an[1]-553]; });
         part("short", cloth);
       });
-      part("pelvis", pelvis); part("shirt", shirt);
+      part("pelvis", pelvis); part("shirt", shirt); if(self.pack) part("pack", function(x, y){ var a = pelvis(x, y), b = rot([P.cx+x-320, P.cy+y-389], CH, P.chestTilt*D), w = ss(640, 440, y)*0.75+0.25; return [mix(a[0], b[0], w)+lag[0]*0.25*(1-w), mix(a[1], b[1], w)+lag[1]*0.3]; });
       var pin = pelvis(402, 548); part("bag", function(x, y){ var q = rot([x, y], [402, 524], S.bag+P.hipTilt*D*0.5); return [q[0]+pin[0]-402, q[1]+pin[1]-548]; });
       var hc = rot([P.cx, P.cy-17], CH, P.chestTilt*D), roll = (P.headTurn*3.5+P.chestTilt*0.35)*D, dy = clamp((S.hy-P.y)*0.35, -6, 6);
       part("head", function(x, y){ var u = (x-320)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; });
@@ -92,7 +94,7 @@
     }
     function put(v, ix){ gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.DYNAMIC_DRAW); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); }
     this.draw = function(P, toPage, light, scale){
-      map = toPage; if(!S) self.still(P); var J = pieces(P);
+      map = toPage; if(canvas.width!==W || canvas.height!==H) sized(); if(!S) self.still(P); var J = pieces(P);
       function all(){ list.forEach(function(q){ gl.bindTexture(gl.TEXTURE_2D, tex[q[0]]); put(q[1], q[2]); }); }
       gl.useProgram(main.pr); gl.uniform2f(main.u("res"), W, H); gl.uniform1i(main.u("tex"), 0); gl.uniform1i(main.u("sil"), 1);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1i(main.u("mode"), 1); all();

@@ -638,7 +638,6 @@ Owner: "glitchy lighting on the character", rarer ones on the pets, and hangboar
 Seen from behind, the climber has a plain belt: no buckle, no fly (Hayden). `dev/buckle-off.py` painted it out of 7 drawings (once; the originals are in git before that commit):
 `climb-chalk-up` in all five looks, and `climb-hang-two` and `climb-mid-reach-left-v2` in No backpack (the pack hides it elsewhere). Outlines didn't change.
 File names didn't change either, so before the next Artifact publish re-upload them; that adds `climb-chalk-up` of `sandstone`, `slate` and `moss` to the list above. The recoloured `outfit/shorts` `climb-chalk-up` layer lost a sliver that covered the buckle (re-upload it too). New back views must follow this.
-`mascot/climber/bend/back.webp` (switched off) was cut from the old hang and still has the buckle.
 
 ## Small touches on Home (2026-12-23)
 
@@ -651,24 +650,24 @@ Joins between moments, no new art, nothing extra happening by itself.
 - **The climber notices** (`petDelight`, existing faces): surprised then pleased when a bird lands on him, pleased when the ball comes back. Pets fade in instead of popping in, also after Arrange.
 - **Tests:** "Small touches:". Not verified on a real phone.
 
-## Bending climber (2026-12-23)
+## Bending climber (Home Wall climb, approved 2026-12-24)
 
-**SWITCHED OFF (`BEND_LIVE = false`, 2026-12-23).** The owner rejected how he climbs here (knees pressed together, odd legs). The live app uses the drawn climb on Home Wall only, as before PR 89.
-Don't switch it on until the owner has approved a clip. `dev/motion-check.py` passed the rejected climb, so it is not proof that a move looks right: look at stills against real climbers.
-
-Owner: climbing should be "as fluid as a real life rock climber", on "the walls in each room", with more moves. On every room's climbing wall the climber is now one painting that bends, not a set of
-drawings. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
-- **Parts:** `dev/rig/cut_back.py` cuts `nopack` `climb-hang-two` (plus the side-on shoe from `climb-reach-left` and the default look's backpack) into one sheet, `assets/mascot/climber/bend/back.webp`, and prints
-  `BEND_CUT` / `BEND_HALF` for the app. Run it again after any change to those pictures. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
-- **Looks:** `bendLook()` = default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames, now in all five rooms too.
-- **Walls:** `climbBoardPx` uses `climbBoard`, else the room's `ROOM_ZONES[id].board[0]`. A new room needs that polygon and a `BEND_LIGHT` row (light direction, warmth, shade).
-- **A climb is one function:** `bendPose(R, s)`; `s` is the hand hold he is on, any fraction in between is a real pose, so a finger can stop or reverse a move. Order in a move: hips over the standing foot, that leg pushes, then the
-  hand goes. A tapped hold is worked into the route (`bendPlan`) and a hand ends exactly on it. Arms and legs have one length: when a hold is a bit far the body gives way, the limb doesn't stretch.
-- **Moves with their own clock** are acts, `act(t) -> pose`: `bendDyno` (flick up, or a hold 6+ moves above), `bendShake` (rest, chalk dip), `bendMount`, `bendFall`, `bendLeave` (leap to hangboard, rungs, rings). `bendStyle` adds a flag or a high step to some moves.
-- **On and off the wall** he turns in the air: the front drawing narrows, the back view widens. Never cross-fade them. At the hangboard the last pose matches `climb-hang-two`, so the hand-over doesn't show.
-- **Loop:** one `requestAnimationFrame` loop, only while he is on a wall. Reduced motion places poses with no loop. Nothing is saved.
-- **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). `dev/motion-check.py clip.mp4` counts pops in a clip.
-  Not verified on a real phone.
+On the Home Wall the climber is painted pieces that bend, not a set of drawings. Hayden approved the plain climb ("much better!") after rejecting PR 89's version (knees pressed together, odd legs). **Home Wall only**:
+the other rooms, extra moves (leaps, shake-outs) and other looks wait for their own approved clip. All in the `BEND CLIMBER` block in `crux.html` (inside Home climb), plus `if(c.b)` branches in the Home climb functions.
+Judge any change by stills beside the painted `climb-reach-left/right` and real climbers. `dev/motion-check.py` passed the rejected climb, so it proves nothing about looks.
+- **One source:** the movement is `dev/rig/climb.js`, the drawing and the cloth `dev/rig/climb-draw.js`. `python3 dev/rig/into-app.py` copies both, and the table of pieces, between the `CLIMB-RIG` marks (`--check` compares). Never edit
+  them inside `crux.html`. The dev page is `dev/climb-rework.html`. The painting guides in `dev/keyposes/` are made from climb.js: remake them if its numbers change.
+- **Pieces:** `dev/rig/cut_back.py`, then `dev/rig/cut_climb.py`, cut them into `assets/mascot/climber/bend/back.webp` and write the table. **No blob id yet: upload the sheet before the next Artifact publish** (rule 2).
+- **Looks:** `bendLook()` = Default or No backpack with no outfit. Every other look or outfit, and any browser without WebGL2, keeps the drawn frames. `BEND_LIVE = false` switches it off for everyone.
+- **The body** is solved in three dimensions (knees turn out over the foot, limbs keep one length) and drawn flat. In a move: hips over the high foot, that leg pushes, the hand goes as he comes up, the free foot follows last.
+  A pose is a function of `s` (2.35 = a third of the way into the move that leaves stance 2), so a finger can stop or reverse a move.
+- **Route:** `bendRoute` puts one straight ladder up the middle of the board's visible part, starting where both feet fit. A tapped hold is worked in by `bendPlan`: rungs he isn't using move until a hand ends exactly on it; a hold level with
+  his hands makes him climb a move or two away first (`c.pend`). A route hold isn't drawn where one of your own holds already is. A hold too low for his feet takes the old floor route.
+- **Pace:** `BEND_PACE` 0.87 moves a second with a short beat between them, as in the approved clip. Resting is only breathing.
+- **On and off** (`bendMount`, `bendFall`, `bendAcross` to and from a hang): `bendTo` blends two poses with each hand and foot on its own clock, and an arm never stretches: a hold too far away is reached for. On the floor side he turns in the
+  air: the front drawing narrows, the back view widens. Never cross-fade them.
+- **Loop:** one `requestAnimationFrame` loop, only while he is on the wall. Reduced motion places poses with no loop. Nothing is saved.
+- **Tests:** "Bending climber:" in `dev/tests.html`, which turn it on with `__cruxClimb.bend(true, cb)`; the older Home climb tests run on the drawn frames (`bendUse` is off under `__cruxTest`). Not verified on a real phone.
 - **Bend studio** (`dev/bend-studio.html`, how-to in `dev/studio/README.md`): the dev-only tool for making other paintings bend (cut, joints, poses, motion check, save a rig, a still pose or a 48-frame sheet).
   Never shipped, not used by the app. After changing it or a rig, run `node dev/studio/try.js`.
 

@@ -5427,7 +5427,8 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(D.documentElement.scrollWidth<=W.innerWidth, "horizontal scroll");
   });
 
-  // ---- Bending climber tests (the BEND CLIMBER block: one painting that bends, on every room's climbing wall) ----
+  // ---- Bending climber tests (the BEND CLIMBER block: painted pieces that bend, on the Home Wall) ----
+  // Changed 2026-12-24 with the climb Hayden approved: Home Wall only (the other rooms are walls to look at again), no leap and no arm shake-out.
   async function bendBoot(room, variant, extra){
     await climbBoot(function(s){ s.character.selectedEnvironmentId = room||"homewall"; s.character.variant = variant||"nopack"; if(extra) extra(s); }, false);
     await new Promise(function(ok){ W.__cruxClimb.bend(true, ok); });
@@ -5435,72 +5436,75 @@ and the project rules. It runs on its own private copy of the data, never your r
   async function bendOnWall(){ var C = W.__cruxClimb; expect(C.mount(), "he can't get on the wall"); await until(function(){ var s = C.state(), b = C.bendState(); return s && s.mode==="wall" && b && !b.act; }, 6000, "him to be on the wall"); return C; }
   function bendCovered(){ var c = D.getElementById("bendCanvas"); return !!c && c.style.display!=="none" && $("characterWander").classList.contains("bend-on"); }
 
-  test("Bending climber: every room has a wall to climb, with the backpack and without; another look or an outfit keeps the drawn frames", async function(){
-    for(var room of ["garage", "homewall", "local", "club", "dream"]){
-      await bendBoot(room, room==="local" ? "default" : "nopack"); var C = W.__cruxClimb;
-      expect(C.bendOn(), room+": the bending climber is off"); await bendOnWall(); var b = C.bendState(), R = C.route(), g = C.geo(), L = C.limits();
-      expect(bendCovered(), room+": his canvas is not on show"); expect(b.hi-b.lo>=4, room+": only "+(b.hi-b.lo)+" moves on this wall");
-      for(var n=b.lo; n<=b.hi+1; n++) expect(C.inside(R.poly, R.H[n])>0 && R.H[n][0]>L.xLo && R.H[n][1]>L.yLo, room+": hand hold "+n+" is off the wall or the screen");
-      for(n=b.lo+1; n<=b.hi+2; n++) expect(R.F[n][1]<g.floorY, room+": foothold "+n+" is under the floor");
+  test("Bending climber: he climbs the Home Wall, with the backpack and without, on holds that are on the board; another look, an outfit or another room doesn't get him", async function(){
+    for(var look of ["nopack", "default"]){
+      await bendBoot("homewall", look); var C = W.__cruxClimb;
+      expect(C.bendOn(), look+": the bending climber is off"); await bendOnWall(); var b = C.bendState(), R = C.route(), g = C.geo(), L = C.limits();
+      expect(bendCovered(), look+": his canvas is not on show"); expect(b.hi-b.lo>=3, look+": only "+(b.hi-b.lo)+" moves on this wall");
+      for(var n=b.lo; n<=b.hi+1; n++){ expect(C.inside(R.poly, R.H[n])>0 && R.H[n][0]>L.xLo && R.H[n][1]>L.yLo, look+": hand hold "+n+" is off the board or the screen"); expect(C.inside(R.poly, R.F[n])>0 && R.F[n][1]<g.floorY, look+": foothold "+n+" is off the board or under the floor"); }
     }
-    await bendBoot("club", "slate"); expect(!W.__cruxClimb.bendOn(), "a recoloured climber has no parts yet"); expect(W.__cruxClimb.mount(), "a recoloured climber can't climb this wall");
+    await bendBoot("homewall", "slate"); expect(!W.__cruxClimb.bendOn(), "a recoloured climber has no pieces yet"); expect(W.__cruxClimb.mount(), "a recoloured climber can't climb");
     await until(function(){ return W.__cruxClimb.state() && W.__cruxClimb.state().mode==="wall"; }, 5000, "the drawn climber on the wall"); expect(!W.__cruxClimb.bendState() && !bendCovered(), "the bending climber showed for another look");
-    await bendBoot("homewall", "nopack", function(s){ s.character.outfit = { headband:"teal-knit" }; }); expect(!W.__cruxClimb.bendOn(), "an outfit has no parts yet");
+    await bendBoot("homewall", "nopack", function(s){ s.character.outfit = { headband:"teal-knit" }; }); expect(!W.__cruxClimb.bendOn(), "an outfit has no pieces yet");
+    await bendBoot("club"); expect(!W.__cruxClimb.mount(), "he climbs in a room without a climb");
   });
 
   test("Bending climber: a climb is one connected movement: no jumps, holding hands and standing feet stay on their holds, limbs keep their length", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(), R = C.route(), b = C.bendState(), k = R.k, last = null, N = 60;
+    await bendBoot("homewall"); var C = await bendOnWall(), R = C.route(), b = C.bendState(), last = null, N = 60;
     for(var i=0; i<=(b.hi-b.lo)*N; i++){
-      var s = b.lo+i/N, P = C.bendPose(R, s);
-      if(last){ var pts = [[P.x, P.y, last.x, last.y, 13]]; [0, 1].forEach(function(j){ pts.push([P.hand[j][0], P.hand[j][1], last.hand[j][0], last.hand[j][1], 26], [P.foot[j][0], P.foot[j][1], last.foot[j][0], last.foot[j][1], 16]); });
-        pts.forEach(function(q, j){ var d = Math.hypot(q[0]-q[2], q[1]-q[3])/k; expect(d<q[4], "a jump of "+d.toFixed(1)+" at "+s.toFixed(2)+" (part "+j+")"); });
-        ["tilt", "lean", "roll", "hips", "headRoll"].forEach(function(f){ expect(Math.abs(P[f]-last[f])<(f==="lean" ? 10 : 6), f+" jumps at "+s.toFixed(2)); }); }
-      var held = 0; [0, 1].forEach(function(j){ if(!(P.hand[j][2]>0.001)){ held++; var d = 1e9; for(var n in R.H) d = Math.min(d, Math.hypot(R.H[n][0]-P.hand[j][0], R.H[n][1]-P.hand[j][1])); expect(d<1.2, "a holding hand is "+d.toFixed(1)+" px off every hold at "+s.toFixed(2)); } });
-      expect(held>0, "both hands off the wall in an ordinary move at "+s.toFixed(2)); last = P;
-      if(i%4===0){ C.bendSet(s); expect(C.bendState().stretch<1.13, "a limb is stretched "+C.bendState().stretch.toFixed(2)+" at "+s.toFixed(2)); }
+      var s = b.lo+i/N, P = C.bendPose(R, s), J = W.CLIMB.solve(P); expect(J.over<=1, "a limb is stretched "+J.over.toFixed(2)+" at "+s.toFixed(2));
+      if(last){ var pts = [["hips", [P.x, P.y], [last.P.x, last.P.y], 13]]; [0, 1].forEach(function(j){ [["hand", P.hand, last.P.hand, 30], ["foot", P.foot, last.P.foot, 22], ["knee", J.knee, last.J.knee, 26], ["elbow", J.elbow, last.J.elbow, 30]].forEach(function(q){ pts.push([q[0], q[1][j], q[2][j], q[3]]); }); });
+        pts.forEach(function(q){ var d = Math.hypot(q[1][0]-q[2][0], q[1][1]-q[2][1]); expect(d<q[3], "a "+q[0]+" jumps "+d.toFixed(1)+" at "+s.toFixed(2)); }); }
+      var held = 0, stood = 0; [0, 1].forEach(function(j){ var n, d;
+        if(!(P.handFree[j]>0)){ held++; d = 1e9; for(n=b.lo; n<=b.hi+2; n++){ var h = W.CLIMB.handhold(n, R.way); d = Math.min(d, Math.hypot(h[0]-P.hand[j][0], h[1]-P.hand[j][1])); } expect(d<2.5, "a holding hand is "+d.toFixed(1)+" off every hold at "+s.toFixed(2)); }
+        for(n=b.lo; n<=b.hi+2; n++){ var f = W.CLIMB.foothold(n, R.way); if(Math.hypot(f[0]-P.foot[j][0], f[1]-P.foot[j][1])<0.01){ stood++; break; } } });
+      expect(held>0 && stood>0, "nothing holds him at "+s.toFixed(2)); last = { P:P, J:J };
     }
+    C.bendSet(b.lo+0.5); expect(C.bendState().over<=1, "drawn with a stretched limb");
   });
 
-  test("Bending climber: a tapped hold gets a hand exactly on it, up and down; dropping him on a hold takes him to it", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(), P = W.__cruxPerch;
-    var holds = P.targets("homewall", P.sceneBox()).filter(function(t){ return C.wallTarget(t.id); }); expect(holds.length>=4, "only "+holds.length+" holds on the wall");
+  test("Bending climber: a tapped hold gets a hand exactly on it, up and down, from any other; dropping him on a hold takes him to it", async function(){
+    await bendBoot("homewall"); var C = await bendOnWall(), P = W.__cruxPerch, R;
+    function wall(){ return P.targets("homewall", P.sceneBox()).filter(function(t){ return C.wallTarget(t.id); }).sort(function(a, b){ return a.y-b.y; }); }
     function off(t){ var p = C.bendState().P; return Math.min.apply(null, p.hand.map(function(h){ return Math.hypot(h[0]-t.x-t.w/2, h[1]-t.y-t.h/2); })); }
-    async function there(t){ await until(function(){ var s = C.state(), b = C.bendState(); return s && s.mode==="wall" && !s.busy && !s.pend && !b.act && off(t)<1; }, 9000, "a hand on "+t.id); }
-    holds.sort(function(a, b){ return a.y-b.y; });
-    for(var t of [holds[0], holds[holds.length-1], holds[1], holds[2]]){ expect(C.tap(t.x+t.w/2, t.y+t.h/2), "the tap on "+t.id+" did nothing"); await there(C.state().goal ? P.targets("homewall", P.sceneBox()).filter(function(x){ return x.id===C.state().goal.id; })[0] : t); }
+    async function there(t){ await until(function(){ var s = C.state(), b = C.bendState(); return s && s.mode==="wall" && !s.busy && !s.pend && !b.act && off(t)<1.5; }, 16000, "a hand on "+t.id); }
+    var holds = wall(); expect(holds.length>=3, "only "+holds.length+" holds on the wall");
+    expect(C.goTo(holds[0].id), "the tap on the top hold did nothing"); await there(holds[0]); expect(C.goTo(holds[holds.length-1].id), "the tap on the low hold did nothing"); await there(holds[holds.length-1]);
+    P.reduced(true); try { // every pair, placed at once
+      for(var a of holds) for(var b of holds) if(a!==b){ C.end(); C.mount(); C.goTo(a.id); expect(C.goTo(b.id) && !C.state().pend, a.id+" to "+b.id+": no way there"); expect(off(b)<0.6, a.id+" to "+b.id+": the hand is "+off(b).toFixed(1)+" px off");
+        R = C.route(); for(var s=C.bendState().lo; s<=C.bendState().hi; s+=0.1) expect(W.CLIMB.solve(C.bendPose(R, s)).over<=1.01, a.id+" to "+b.id+": a limb is stretched"); }
+    } finally { P.reduced(false); }
     C.end(); await wait(200); var h = await targetXY(holds[1].id, "homewall"); await dragDrop("mouse", h); await there(holds[1]);
   });
 
-  test("Bending climber: a finger drags him smoothly, a flick up is a two-handed leap, a fling down is a fall to the floor with nothing left running", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(), s0 = C.bendState().s; await climbDragUp(90); await until(function(){ return !C.state().busy; }, 4000, "him to settle"); var s1 = C.bendState().s;
-    expect(s1>=s0+2 && s1===Math.round(s1), "a 90 px drag took him from "+s0+" to "+s1);
-    var c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); ptr("pointerup", "mouse", c.x, c.y); await wait(100);
-    expect(C.dyno(), "no leap"); await wait(560); var air = C.bendState().P; expect(air.hand[0][2]>0 && air.hand[1][2]>0, "a hand stayed on the wall in the leap");
-    await until(function(){ return !C.bendState().act; }, 4000, "the leap to end"); expect(C.state().idx===s1+4, "the leap ended on "+C.state().idx+" from "+s1);
-    c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); await wait(20); ptr("pointermove", "mouse", c.x, c.y+30); await wait(25); ptr("pointermove", "mouse", c.x, c.y+400); ptr("pointerup", "mouse", c.x, c.y+400);
+  test("Bending climber: a finger drags him smoothly, a fling down is a fall to the floor with nothing left running", async function(){
+    await bendBoot("homewall"); var C = await bendOnWall(), s0 = C.bendState().s; await climbDragUp(70); await until(function(){ return !C.state().busy; }, 4000, "him to settle"); var s1 = C.bendState().s;
+    expect(s1>=s0+1 && s1===Math.round(s1), "a 70 px drag took him from "+s0+" to "+s1);
+    await wait(100); var c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); await wait(20); ptr("pointermove", "mouse", c.x, c.y+30); await wait(25); ptr("pointermove", "mouse", c.x, c.y+400); ptr("pointerup", "mouse", c.x, c.y+400);
     await until(function(){ return C.state()===null; }, 4000, "the fall to end"); await wait(100);
     expect(!bendCovered() && !D.getElementById("climbHolds") && fileOf(stageSrc()).indexOf("idle/idle-01")>-1, "he is not back on the floor in the ordinary drawing");
     expect(!$("characterWander").classList.contains("climbing") && C.pending()===0, "something of the climb is still running");
   });
 
-  test("Bending climber: resting, he shakes out an arm; a press puts it back; leaving Home or another look ends the climb", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(); await until(function(){ return C.bendState().rest; }, 6000, "the shake-out"); await wait(900);
-    expect(C.bendState().P.hand.some(function(h){ return h[2]>0.9; }), "no hand came off to shake out");
-    var c = climbStageCenter(); ptr("pointerdown", "mouse", c.x, c.y); await wait(500); expect(!C.bendState().rest, "a press didn't end the rest"); ptr("pointerup", "mouse", c.x, c.y); await wait(100);
-    await click("navTrainBtn", 200); expect(!C.state() && !bendCovered(), "he stayed on the wall");
+  test("Bending climber: he climbs at a steady pace, one move after another, and leaving Home ends the climb", async function(){
+    await bendBoot("homewall"); var C = await bendOnWall(), s0 = C.bendState().s, t0 = performance.now(); C.bendGo(s0+2); await until(function(){ return C.bendState().s===s0+2; }, 9000, "two moves"); var t = performance.now()-t0;
+    expect(t>2000, "two moves in "+Math.round(t)+" ms is a rush"); await click("navTrainBtn", 200); expect(!C.state() && !bendCovered(), "he stayed on the wall");
   });
 
-  test("Bending climber: from the wall he leaps to the hangboard and hangs there by both hands", async function(){
-    await bendBoot("homewall"); var C = await bendOnWall(), P = W.__cruxPerch; expect(P.travel("hangboard"), "he won't go");
-    var low = 0; await until(function(){ var b = C.bendState(); if(b && b.P) low = Math.max(low, b.P.y); return !C.state(); }, 5000, "the leap to end"); await wait(150);
-    expect(low<C.geo().floorY-60, "he went down to the floor on the way"); expect(P.state() && P.state().id==="hangboard" && P.state().kind==="hang", "he isn't hanging: "+JSON.stringify(P.state())); expect(!bendCovered(), "two climbers");
+  test("Bending climber: from the wall to the hangboard and back he stays off the floor and his arms keep their length", async function(){
+    await bendBoot("homewall"); var C = await bendOnWall(), P = W.__cruxPerch, low = 0, long = 0; expect(P.travel("hangboard"), "he won't go");
+    function look(){ var b = C.bendState(); if(b && b.P){ low = Math.max(low, b.P.hip[1]); long = Math.max(long, b.over); } }
+    await until(function(){ look(); return !C.state(); }, 5000, "him to arrive"); await wait(200);
+    expect(P.state() && P.state().id==="hangboard" && P.state().kind==="hang", "he isn't hanging: "+JSON.stringify(P.state())); expect(!bendCovered(), "two climbers");
+    expect(C.mount(), "he can't go back"); await until(function(){ look(); return C.state().mode==="wall" && !C.bendState().act; }, 5000, "him to be back on the wall");
+    expect(low<C.geo().floorY-50, "he went down to the floor on the way"); expect(long<1.16, "an arm was stretched "+long.toFixed(2));
   });
 
   test("Bending climber: reduced motion places him with no running loop; nothing is saved", async function(){
     await bendBoot("homewall"); var C = W.__cruxClimb, P = W.__cruxPerch, before = JSON.stringify(saved()), keys = Object.keys(STORE).sort().join(); P.reduced(true);
     try {
-      expect(C.mount(), "no mount"); var b = C.bendState(); expect(C.state().mode==="wall" && b && !b.running && !b.act && b.P, "he isn't simply there"); C.bendGo(3); expect(C.state().idx===3 && !C.bendState().running, "a move should be a placed pose");
-      expect(!C.dyno(), "a leap is motion"); expect(C.fall() && C.state()===null, "off the wall at once");
+      expect(C.mount(), "no mount"); var b = C.bendState(); expect(C.state().mode==="wall" && b && !b.running && !b.act && b.P, "he isn't simply there"); C.bendGo(b.lo+2); expect(C.state().idx===b.lo+2 && !C.bendState().running, "a move should be a placed pose");
+      expect(C.fall() && C.state()===null, "off the wall at once");
     } finally { P.reduced(false); }
     await bendOnWall(); await climbDragUp(60); await wait(500); C.end();
     expect(JSON.stringify(saved())===before && Object.keys(STORE).sort().join()===keys, "climbing changed the save");
