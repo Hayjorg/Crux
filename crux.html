@@ -1371,6 +1371,7 @@
   @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
   /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
   .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  #trendsSection:has(+ #pyramidSection[hidden] + #projectsSection[hidden]){margin-bottom:0;padding-bottom:0;border-bottom:none;}
   /* Folded sections: the rarely used ones (heart rate, account, backup, about, start over) show only their title until tapped. */
   .settings-section.fold > .settings-section-title{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin:0;padding:6px 0;min-height:32px;-webkit-tap-highlight-color:transparent;}
   .settings-section.fold > .settings-section-title::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-dim);border-bottom:2px solid var(--text-dim);transform:rotate(45deg);margin-right:4px;transition:transform .18s ease;}
