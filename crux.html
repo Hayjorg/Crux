@@ -10441,6 +10441,7 @@
     var g = perchG; if(!g || g.state==="pressed") return;
     var rect = document.getElementById("characterScene").getBoundingClientRect(), px = g.x - rect.left, py = g.y - rect.top, onBoard = climbHit(px, py), near = (onBoard ? PERCH_NEAR_BOARD : PERCH_NEAR)*rect.width, best = null; // HOME CLIMB hook: on the board a decoration only wins when the finger is nearly on it
     g.targets.forEach(function(t){ // distance from the finger to the target's box (0 inside); the closest wins, the nearer centre on a tie
+      if(onBoard && bendTooLow(t)) return; // HOME CLIMB hook: over the wall, a hold too low for his hands is only a foothold: he takes one he can hang on
       var dx = Math.max(t.x - px, 0, px - (t.x + t.w)), dy = Math.max(t.y - py, 0, py - (t.y + t.h)), d = Math.sqrt(dx*dx + dy*dy);
       var c = Math.hypot(px - (t.x + t.w/2), py - (t.y + t.h/2));
       if(d <= near && (!best || d < best.d - 0.5 || (Math.abs(d-best.d) <= 0.5 && c < best.c))) best = { t:t, d:d, c:c };
@@ -10541,7 +10542,7 @@
     return [climberFrame(perchFrameAddr(perchPose ? perchPose.frame : "reachL")), 600];
   }
   if(window.__cruxTest) window.__cruxPerch = { // dev/tests.html only
-    targets:perchTargets, resolve:perchResolve, live:perchLive, travel:perchTravel, finish:perchFinishRun, running:function(){ return !!perchRun; }, pending:function(){ return perchTimerCount; }, began:function(){ return !!(perchRun && perchRun.began); }, facing:function(){ return wanderFacing; }, gesture:function(){ return perchG ? perchG.state : "idle"; }, reduced:function(v){ prefersReducedMotion = !!v; }, placement:perchPlacement, check:perchCheck, to:perchTo, dismount:dismountHome, dismountSmooth:function(){ dismountHome(true); }, sync:perchSync,
+    targets:perchTargets, resolve:perchResolve, live:perchLive, travel:perchTravel, finish:perchFinishRun, running:function(){ return !!perchRun; }, pending:function(){ return perchTimerCount; }, began:function(){ return !!(perchRun && perchRun.began); }, facing:function(){ return wanderFacing; }, aim:function(){ return perchG && perchG.aim ? perchG.aim.id : null; }, gesture:function(){ return perchG ? perchG.state : "idle"; }, reduced:function(v){ prefersReducedMotion = !!v; }, placement:perchPlacement, check:perchCheck, to:perchTo, dismount:dismountHome, dismountSmooth:function(){ dismountHome(true); }, sync:perchSync,
     lip:PERCH_LIP, seatSink:PERCH_SEAT_SINK, lipShow:perchLipShow, wanderW:WANDER_W, wanderLift:WANDER_LIFT, twoHandOn:perchTwoOn, scales:PERCH_SCALE, scaleOf:perchScale, hangboardFallback:function(){ return HANGBOARD_FALLBACK; }, state:function(){ return homePerch; }, offsetY:function(){ return wanderOffsetY; }, frames:PERCH_FRAME, feet:PERCH_FEET, seat:PERCH_SEAT,
     shade:function(){ var t = homePerch && perchFind(homePerch.id, perchEnvId); return t ? perchShadeSpec(t) : null; }, smoother:perchSmoother, shadeTable:PERCH_SHADE, soft:PERCH_SOFT_SEAT, shadowRgb:SHADOW_RGB,
     frameAddr:perchFrameAddr, idleFrame:perchIdleFrame, sceneBox:perchSceneBox, accessories:ACCESSORIES, gearHolds:PERCH_GEAR_HOLDS, autoHop:autoHopOnce, ground:groundOnce, groundPick:function(){ return groundLast = groundPick(); }, levelUp:celebrateLevelUp, offsetX:function(){ return wanderOffsetX; }, vis:sceneVisible };
@@ -12709,6 +12710,9 @@
     }
     if(t){ if(perchTravel(t.id)) return; } else if(onBoard){ var s2 = bendNearest(c); if(s2!=null) bendCatch(c, s2); else bendSlip(c); return; }
     if(homeClimb===c) bendFall(c);
+  }
+  function bendTooLow(t){ // a hold on the wall that only his feet can use, while he is carried and there are others to hang on
+    var c = homeClimb, S = c && c.b && c.mode==="carry" && c.R.S; return !!S && S.some(function(h){ return h.foot && h.ref===t.id; }) && S.some(function(h){ return !h.foot; });
   }
   function bendNearest(c){ // the hold nearest to his raised hands, and the stance on it. He takes what is there
     var R = c.R, at = bendInv(R, bendAt(c.b.M, (c.b.P.hand[0][0]+c.b.P.hand[1][0])/2, Math.min(c.b.P.hand[0][1], c.b.P.hand[1][1]))), T = null, bd = 1e9; R.S.forEach(function(h){ if(h.foot) return; var d = Math.hypot(h.x-at[0], h.y-at[1]); if(d<bd){ bd = d; T = h; } }); return T && bd<620 ? bendOnto(R, T) : null; // null: nothing in reach

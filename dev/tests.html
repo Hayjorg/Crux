@@ -5757,6 +5757,27 @@ and the project rules. It runs on its own private copy of the data, never your r
   function bendScene(x, y){ var r = $("characterScene").getBoundingClientRect(); return { x:r.left+x, y:r.top+y }; }
   async function bendDragTo(ptype, from, to, steps, each){ for(var i=1; i<=steps; i++){ ptr("pointermove", ptype, from.x+(to.x-from.x)*i/steps, from.y+(to.y-from.y)*i/steps); await wait(24); if(each) each(); } }
 
+  // Which hold he may take when he is let go: the one the ring is on, else the nearest to his raised hands. His body moves no further than that hold is away. (Until 2026-12-25 one fixed distance was checked, which failed now and then when he was dropped right on a hold.)
+  function bendTakes(C, q){
+    var H = q.P.hand, m = [(H[0][0]+H[1][0])/2, Math.min(H[0][1], H[1][1])], aim = W.__cruxPerch.aim(), all = C.route().S.filter(function(h){ return !h.foot; }).map(function(h){ return { id:h.ref, d:Math.hypot(h.p[0]-m[0], h.p[1]-m[1]) }; }).sort(function(a, b){ return a.d-b.d; });
+    return function(now, i, at, what){
+      var R = C.route(), id = R.rung[i].h[2], T = all.filter(function(h){ return h.id===id; })[0], far = Math.hypot(now.P.hip[0]-at[0], now.P.hip[1]-at[1]); expect(T, what+": he took "+id+", which no hand can hold");
+      expect(aim ? id===aim : T.d<=all[0].d+8, what+": he took "+id+" and not "+(aim ? aim+", where he was dropped" : all[0].id+", the nearest")); expect(far<T.d+20, what+": he moved "+Math.round(far)+" px to a hold "+Math.round(T.d)+" px from his hands");
+    };
+  }
+  test("Bending climber: let go anywhere on the wall he takes a hold; one too low for his hands never ends his climb", async function(){
+    for(var room of ["homewall", "garage"]){
+      await bendBoot(room, "default"); var C = W.__cruxClimb, P = W.__cruxPerch, g = C.geo(), lim = C.limits(), low = 0;
+      var spots = P.targets(room, P.sceneBox()).filter(function(t){ return t.id==="holdwood" || t.id==="gearHoldB"; }).map(function(t){ return [t.x+t.w/2, t.y+t.h/2-14, t.id]; }); spots.push([C.span((lim.yLo+g.floorY)/2).c, (lim.yLo+g.floorY)/2, "the middle"]);
+      for(var f of spots){
+        var c = stageCenter(), to = bendScene(f[0], f[1]); ptr("pointerdown", "mouse", c.x, c.y); await bendDragTo("mouse", c, to, 8); await wait(800); var q = C.bendState(), what = room+", "+f[2]; expect(q && q.carry && q.carry.w>0.95, what+": he isn't over the wall");
+        if(C.route().S.some(function(h){ return h.foot && h.ref===f[2]; })){ low++; expect(P.aim()!==f[2], what+": he aims for a foothold"); } var own = bendTakes(C, q), at = q.P.hip;
+        ptr("pointerup", "mouse", to.x, to.y); await until(function(){ return !C.state() || C.state().mode==="wall"; }, 3000, "him to take a hold"); expect(C.state(), what+": he left the climb"); own(C.bendState(), C.state().idx, at, what); C.end(); await wait(60);
+      }
+      expect(low>0, room+": no low hold was tried");
+    }
+  });
+
   test("Bending climber: picked up, he hangs from the finger with loose legs, turns to the wall over it at climbing size, takes the holds where he is dropped and climbs on", async function(){
     for(var pt of ["mouse", "touch"]){
       await bendBoot("homewall", "default"); var C = W.__cruxClimb, g = C.geo(), c = stageCenter(), long = 0, swing = 0, jump = 0, last = null, big = 0;
@@ -5766,8 +5787,8 @@ and the project rules. It runs on its own private copy of the data, never your r
       var f = { x:up.x-$("characterScene").getBoundingClientRect().left, y:up.y-$("characterScene").getBoundingClientRect().top }; expect(Math.abs(q.carry.p[0]-f.x)<3 && f.y-q.carry.p[1]>-2 && f.y-q.carry.p[1]<50, pt+": he isn't at the finger"); expect(q.P.hip[1]>q.carry.p[1]+40 && q.P.foot[0][1]>q.P.hip[1]+20, pt+": he should hang under the finger, legs down");
       var yMid = (C.limits().yLo+g.floorY)/2, wallAt = bendScene(C.span(yMid).c, yMid); await bendDragTo(pt, up, wallAt, 10, look); await wait(900); look(); q = C.bendState();
       expect(q.carry.w>0.95 && Math.abs(q.carry.k-C.route().k)<0.01 && big>q.carry.k*1.3, pt+": over the wall he should face it at climbing size: "+JSON.stringify(q.carry)); expect(swing>0.08, pt+": his legs didn't swing ("+swing.toFixed(2)+")");
-      var at = q.P.hip; ptr("pointerup", pt, wallAt.x, wallAt.y); await until(function(){ look(); return C.state() && C.state().mode==="wall"; }, 3000, "him to take the holds"); q = C.bendState(); var i = C.state().idx;
-      expect(Math.hypot(q.P.hip[0]-at[0], q.P.hip[1]-at[1])<0.9*182*q.P.k+40, pt+": he took holds far from where he was dropped"); expect(long<1.16, pt+": a limb was stretched "+long.toFixed(2)); expect(jump<3.2, pt+": he jumped "+jump.toFixed(2)+" px/ms");
+      var at = q.P.hip, own = bendTakes(C, q); ptr("pointerup", pt, wallAt.x, wallAt.y); await until(function(){ look(); return C.state() && C.state().mode==="wall"; }, 3000, "him to take the holds"); q = C.bendState(); var i = C.state().idx;
+      own(q, i, at, pt); expect(long<1.16, pt+": a limb was stretched "+long.toFixed(2)); expect(jump<3.2, pt+": he jumped "+jump.toFixed(2)+" px/ms");
       expect(!D.getElementById("carryShadow") && !D.getElementById("perchRing"), pt+": something of the pick-up is left"); await until(function(){ return C.state().idx!==i; }, 5000, "him to climb on by himself"); C.end();
     }
   });
