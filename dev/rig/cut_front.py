@@ -32,6 +32,8 @@ def cut(parts):
         L = [(452, 312), (460, 292), (470, 281), (485, 268), (500, 262), (530, 254), (560, 248), (600, 245)]; R = [(452, 372), (460, 384), (470, 394), (485, 399), (500, 401), (530, 402), (560, 406), (600, 409)]
         y = lerp(yy, [(330, 452), (372, 474), (552, 595)]); l, r = lerp(y, L), lerp(y, R); u = (xx-229)/182
         fold = 390 if name == "fshirtP" else 399; low = np.clip((yy-(424 if name == "fshirtP" else 408)-np.maximum(0, xx-fold)*0.3)/9, 0, 1)[..., None]; a = remap(src, l+u*(r-l), y); um = (2*fold-xx-229)/182; a = np.where((xx > fold)[..., None], a*(1-low)+remap(src, l+um*(r-l), y)*low, a)   # his side is shirt: no strap and no arm there, that would smear over it as he turns
+        if name == "fshirtP":       # behind the strap his own arm is painted: cloth goes there instead, from the other side of the strap (the arm is a piece of its own)
+            back = np.interp(yy, [366, 385, 400, 420, 440, 460, 480, 498, 515, 534, 552], [224, 238, 251, 259, 263, 262, 257, 249, 240, 231, 222]); m = np.clip(back-xx, 0, 1)[..., None]; a = a*(1-m)+remap(a, 300+(back-xx)*0.8, np.clip(yy, 400, 528))*m
         hem = 552-9*((xx-320)/91)**2
         shape = poly([(262, 339), (378, 339), (394, 350), (403, 366), (409, 390), (411, 420), (411, 562), (229, 562), (229, 420), (231, 390), (237, 366), (246, 350)]); a[..., 3] = 255*shape*np.clip(hem-yy+0.5, 0, 1); save(name, a)
     shirt(bare3, "fshirt"); shirt(pack3, "fshirtP")

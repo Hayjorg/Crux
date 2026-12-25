@@ -12169,7 +12169,7 @@
       function skirt(t){ return ss(FRONT, FRONT+22*D, t)*32*D; }                    // turning on to the left, the front drawing has to reach a little further round than it was painted
       function wrap(t, half, front){ // painting -> painting, for body and shorts
         var e = edge(t, DEEP), low = edge(t, DEEP*0.66), o = front ? edge(FRONT, DEEP)[1] : 0, more = front ? skirt(t) : 0;
-        return function(x, y){ var u = clamp((x-320)/half/0.97, -1, 1), a = o+Math.asin(u)+more*ss(0.86, 1, u)-e[1], c = Math.cos(a), s = c>0 ? Math.sin(a) : Math.sin(a)<0 ? -1 : 1, q = Math.min(1, 1.6*Math.abs(Math.sin(t))); return [320+half*mix(e[0], low[0], ss(566, 604, y))*s, y, 1-0.30*q*Math.pow(Math.abs(s), 5), c<=0]; };
+        return function(x, y){ var u = clamp((x-320)/half/0.97, -1, 1), a = o+Math.asin(u)+more*ss(0.86, 1, u)-e[1], c = Math.cos(a), s = c>0 ? Math.sin(a) : Math.sin(a)<0 ? -1 : 1, q = Math.min(1, 1.6*Math.abs(Math.sin(t))); return [320+half*mix(e[0], low[0], ss(566, 604, y))*(1-q*(0.34*ss(392, 340, y)+0.10*ss(515, 556, y)*ss(600, 566, y)-0.05*ss(400, 480, y)*ss(556, 500, y)))*s, y, 1-0.30*q*Math.pow(Math.abs(s), 5), c<=0]; };
       }
       function rim(n, y){ var e = info.edge[n], v = clamp((y-e[0])/(e[1]-e[0]), 0, 1)*40, i = Math.min(39, Math.floor(v)), a = e[2][i], b = e[2][i+1]; return [mix(a[0], b[0], v-i), mix(a[1], b[1], v-i), v/40]; }
       function skull(t, name){ // the same for the head, whose two paintings have outlines of their own, and for a hat, which goes round it the same way
@@ -12183,7 +12183,7 @@
 
       function pieces(P){
         var turned = P.yh || P.yc || P.yp, peek = -84*Math.sin(P.peek||0)*(1-Math.min(1, 3*Math.abs(Math.sin((P.yh||0)/2)))), tH = yaw(P.yh||0), tC = yaw(P.yc||0), tP = yaw(P.yp||0), front = Math.cos(tC)<0;
-        var J = C.solve(P), A = angles(J), lag = [clamp(S.x-P.x, -17, 17), clamp(S.y-P.y, -13, 13)], HB = [P.x, P.y], CH = [P.cx, P.cy], sides = [-1, 1]; list.length = 0;
+        var J = C.solve(P), A = angles(J), lag = [clamp(S.x-P.x, -17, 17), clamp(S.y-P.y, -13, 13)], HB = [P.x, P.y], CH = [P.cx, P.cy], sides = [-1, 1], late = []; list.length = 0;
         var lift = sides.map(function(sd, i){ return rot([P.cx+sd*92, P.cy+2], CH, P.chestTilt*D)[1]-J.shoulder[i][1]; }); if(turned){ var fl = (1-Math.cos(tC))/2, wideOn = Math.cos(tC)*Math.cos(tC); lift = [mix(lift[0], lift[1], fl)*wideOn, mix(lift[1], lift[0], fl)*wideOn]; }
         function pelvis(x, y){ return rot([P.x+x-320, P.y+y-592], HB, P.hipTilt*D); }
         function shirt(x, y){
@@ -12192,10 +12192,14 @@
         }
         function arm(sd, i){ // behind everything, unless he is turned
           var n = i ? "R" : "L", s = J.shoulder[i], e = J.elbow[i], w = J.wrist[i], h = J.hand[i], b = info.parts["sleeve"+n]; function X(x){ return sd>0 ? x : 640-x; }
-          limb("arm"+n, ribbon(s, e, w, function(v){ return hArm(1-v); }, 34, 4), 1, 0, function(v){ return 0.52+0.48*ss(0.30, 0.45, v); });
-          part("hand"+n, function(x, y){ var q = rot([X(x), y], [X(482), 50], h[2]); return [q[0]+h[0]-X(482), q[1]+h[1]-50]; });
-          var a0 = A.ar[i], a1 = mix(a0, near(a0, S["s"+i]), 0.8), len = clamp(Math.hypot(e[0]-s[0], e[1]-s[1]), 62, 112);
-          part("sleeve"+n, function(x, y){ var u = ((x-b[0])/b[2]*2-1)*sd, v = (y-b[1])/b[3], a = mix(a0, a1, v), al = mix(-32, len*0.60, v)+4*(1-u*u)*v, wd = u*mix(38, 34.5, ss(0.05, 0.9, v))*Math.sqrt(1-Math.pow(1-clamp(v*1.9+0.1, 0, 1), 2)), sag = 5*v*v*Math.abs(Math.cos(a)); return [s[0]+Math.cos(a)*al-Math.sin(a)*wd, s[1]+Math.sin(a)*al+Math.cos(a)*wd+sag]; });
+          var skin = ribbon(s, e, w, function(v){ return hArm(1-v); }, 34, 4), dim = function(v){ return 0.52+0.48*ss(0.30, 0.45, v); }, flat = Math.hypot(e[0]-s[0], e[1]-s[1]), real = turned ? Math.hypot(flat, e[2]-s[2])||1 : flat, end = turned ? Math.sqrt(Math.max(0, 1-flat*flat/real/real)) : 0; // end: how much we look into the sleeve
+          limb("arm"+n, skin, 1, 0, dim); hand();
+          var a0 = A.ar[i], a1 = mix(a0, near(a0, S["s"+i]), 0.8), len = turned ? flat : clamp(flat, 62, 112);
+          part("sleeve"+n, function(x, y){ var u = ((x-b[0])/b[2]*2-1)*sd, v = (y-b[1])/b[3], a = mix(a0, a1, v), al = mix(-32, len*0.60, v)+4*(1-u*u)*v+30*end*Math.sqrt(1-u*u)*v, wd = u*mix(38, 34.5, ss(0.05, 0.9, v))*Math.sqrt(1-Math.pow(1-clamp(v*1.9+0.1, 0, 1), 2)), sag = 5*v*v*Math.abs(Math.cos(a)); return [s[0]+Math.cos(a)*al-Math.sin(a)*wd, s[1]+Math.sin(a)*al+Math.cos(a)*wd+sag]; });
+          function hand(){ part("hand"+n, function(x, y){ var q = rot([X(x), y], [X(482), 50], h[2]); return [q[0]+h[0]-X(482), q[1]+h[1]-50]; }); }
+          function fore(){ limb("arm"+n, skin.filter(function(o){ return o.v>0.40; }), 1, 0, dim); hand(); }
+          if(!turned || P.hand[i][2]+6-e[2]<mix(90, 10, ss(0, 45*D, Math.acos(Math.cos(tC))))) return; // a forearm that comes towards us is in front of the sleeve, and of his head when it is that near
+          if(P.hand[i][2]>P.z+115) late.push(fore); else fore();
         }
         var near2 = P.z-6; sides.forEach(function(sd, i){ if(!turned || J.az[i]<near2) arm(sd, i); }); if(turned && front && self.pack) pack();
         var order = turned && Math.abs(J.lz[0]-J.lz[1])>6 ? (J.lz[0]<J.lz[1] ? [0, 1] : [1, 0]) : P.s>0 ? [0, 1] : [1, 0]; // the high leg is in front, or the near one
@@ -12215,12 +12219,18 @@
         function round(name, fn, t, isFront){ if(!turned){ if(!isFront) part(name, fn); return; } if(isFront ? t<20*D || t>335*D : t>158*D && t<182*D) return; var w = wrap(t, 91, isFront); part(name, function(x, y){ var q = w(x, y), r = fn(q[0], q[1]); return [r[0], r[1], q[2]*(r[2]==null ? 1 : r[2]), q[3]]; }, 5); }
         function pack(){ if(turned) packs(); else part("pack", packAt); }
         function packAt(x, y){ var a = pelvis(x, y), b = rot([P.cx+x-320, P.cy+y-389], CH, P.chestTilt*D), w = ss(640, 440, y)*0.75+0.25; return [mix(a[0], b[0], w)+lag[0]*0.25*(1-w), mix(a[1], b[1], w)+lag[1]*0.3]; }
-        function packs(){ // a box on his back: the painted back of it, and its side
-          function deep(v){ function dent(at, w){ return Math.exp(-Math.pow((v-at)/w, 2)); } return 1-0.11*dent(0.335, 0.06)-0.08*dent(0.64, 0.06)-0.12*dent(0.04, 0.12)-0.10*dent(1, 0.08); } // how far it stands off his back: the lid, the bag, the lower pockets
-          var shown = facing(tC); if(shown>0.01) part("fpack", function(x, y){ return packAt(x+(1-shown)*120, y); }); // from the front: the rope beside him, coming out from behind his back as he turns
-          var c = Math.cos(tC), s = Math.sin(tC); function side(){ if(Math.abs(s)<0.06) return; var sd = s>0 ? 1 : -1, b = info.parts.pack, nx = 8, ny = 30, from = s>0 ? mix(0.56, 0.02, ss(50*D, 125*D, tC)) : mix(0.02, 0.50, ss(235*D, 290*D, tC)); mesh("pack", [ny, nx], function(i, j){ var u = j/nx, v = i/ny, dome = 0.55+0.45*Math.sqrt(Math.max(0, Math.sin(PI*clamp(v*0.92+0.06, 0, 1)))), d = mix(38, 58+92*dome*deep(v), 1-u), q = packAt(320+sd*(sd>0 ? 64 : 88)*c-d*s, b[1]+v*b[3]); return [q[0], q[1], from+mix(0, sd>0 ? 0.42 : 0.44, u), mix(0.045, 0.965, v), 0.82]; }); }
-          function back(){ if(c<0.05) return; part("pack", function(x, y){ var u = (x-206)/190, bulge = 66+84*Math.sqrt(Math.max(0, 1-Math.pow(Math.abs(u*2-1), 4)))*ss(336, 400, y)*deep((y-info.parts.pack[1])/info.parts.pack[3]); return packAt(320+(x-320)*c-bulge*s, y); }); }
-          if(c<0.5){ back(); side(); } else { side(); back(); }
+        function packs(){ // one box on his back: its painted face, the side that shows, and the straps, which stay on his shoulders
+          var c = Math.cos(tC), s = Math.sin(tC), top = info.parts.pack[1], high = info.parts.pack[3], sd = s>0 ? 1 : -1, stands = tC<FRONT ? ss(FRONT, FRONT-45*D, tC) : ss(FRONT, FRONT+30*D, tC);
+          function at(a, d, y){ return packAt(320+a*c-d*s, y); }
+          function far(y){ var v = (y-top)/high; function dent(q, w){ return Math.exp(-Math.pow((v-q)/w, 2)); } return 60+84*stands*(1-0.12*dent(0.335, 0.05)-0.09*dent(0.64, 0.05)-0.10*dent(1, 0.08))*Math.sqrt(ss(0.10, 0.34, v)); } // how far its face stands off his back: the lid, the bag, the lower pockets
+          function rim(y){ return sd>0 ? mix(60, 44, ss(524, 566, y)) : mix(-82, -100, ss(400, 470, y)); }
+          function grid(y0, y1, fine, fn){ var ny = Math.ceil((y1-y0)/7), nx = fine; mesh("pack", [ny, nx], function(i, j){ var y = mix(y0, y1, i/ny), q = fn(j/nx, y); return [q[0], q[1], q[2], (y-top)/high, q[3]]; }); }
+          if(front){ // from the front: the rope beside him. It goes in behind the box, or behind him
+            var out = rim(440)*c-far(440)*s, go = tC<FRONT ? ss(FRONT, 112*D, tC) : ss(FRONT, 200*D, tC), k = mix(1, tC<FRONT ? -(out+14)/233 : 0.34, go); if(tC>110*D && tC<202*D) part("fpack", function(x, y){ var q = packAt(320+(x-320)*k, y+(tC<FRONT ? 14*go : 0)); return [q[0], q[1], 1, x>196 && y>598]; });
+          }
+          if(!front) grid(top, 396, 16, function(u, y){ var q = at(u*190-114, mix(22, 60, ss(top, 392, y)), y); return [q[0], q[1], u, 0.9]; });
+          if(Math.abs(s)>0.03) grid(386, top+high, 10, function(u, y){ var over = Math.max(0, u-0.8)*5, w = Math.min(1, u/0.8), q = at(rim(y)-sd*34*over, mix(front ? 16 : 56, far(y)-14, w), y); return [q[0], q[1], 0.79-0.17*Math.abs(u*2-1), mix(0.66, 0.88, w)]; }); // it goes on a little behind the face, whose painted edge is uneven
+          if(c>0.02) grid(386, top+high, 20, function(u, y){ var q = at(u*190-114, far(y)-16*Math.pow(Math.abs(u*2-1), 3), y); return [q[0], q[1], u, 1]; });
         }
         function bag(){ var bz = CLIMB.spin(82, 12, tP), pin = turned ? pelvis(320+bz[0], 548) : pelvis(402, 548); part("bag", function(x, y){ var q = rot([x, y], [402, 524], S.bag+P.hipTilt*D*0.5); return [q[0]+pin[0]-402, q[1]+pin[1]-548]; }); }
         var bagNear = !turned || CLIMB.spin(82, 12, tP)[1]>-12; if(!bagNear) { var legs = list; list = []; bag(); list = list.concat(legs); }
@@ -12233,6 +12243,7 @@
           var on = function(name, al){ var w = skull(tH, name); part(name, function(x, y){ var q = w(x, y), r = face(q[0], q[1]); return [r[0], r[1], q[2], q[3]]; }, 5, al); };
           [["head", "fhead", "skin"], ["hat", "fhat", "hatside"]].forEach(function(n){ if(n[0]==="hat" && !hat) return; if(tH<158*D || tH>182*D) on(n[0]); if(tH>20*D && tH<338*D) on(n[1]); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on(n[2], plain); });
         }
+        late.forEach(function(f){ f(); });
         return J;
       }
       function put(v, ix){ gl.bufferData(gl.ARRAY_BUFFER, v, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.DYNAMIC_DRAW); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); }
