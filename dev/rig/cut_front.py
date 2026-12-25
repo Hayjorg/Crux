@@ -53,11 +53,32 @@ def cut(parts):
     for n in ("head", "fhead"): # the outline of both heads, row by row
         a = np.asarray(Image.open(os.path.join(OUT, n+".png")).convert("RGBA"))[..., 3] > 128; q = parts[n]; r = np.where(a.any(1))[0]; t = np.linspace(r[0], r[-1], 41).round().astype(int)
         edge[n] = [q[1]+int(r[0]), q[1]+int(r[-1]), [[int(q[0]+a[i].argmax()), int(q[0]+q[2]-a[i][::-1].argmax())] for i in t]]
-    f = np.asarray(Image.open(os.path.join(OUT, "fhead.png")).convert("RGB")).astype(np.float32); row = np.arange(hh)
-    def plain(src, l, r, top, end): # a patch of skin; near the crown and the chin, where there is too little of it, the rows next to them again
-        q = np.where(row < top, 2*top-row, np.where(row > end, 2*end-row, row)).clip(0, src.shape[0]-1); p = cv2.remap(src, np.repeat(np.linspace(l, r, 86, dtype=np.float32)[None], hh, 0), np.repeat(q.astype(np.float32)[:, None], 86, 1), cv2.INTER_CUBIC); return p*(p[60:180].mean((0, 1))/cv2.GaussianBlur(p, (0, 0), 14))
-    a, c = plain(f, 34, 112, 84, 180), plain(hd, 208, 284, 86, 196); c = c*(a[60:180].mean((0, 1))*0.5+c[60:180].mean((0, 1))*0.5)/c[60:180].mean((0, 1)); w = np.clip((np.arange(150)-64)/22, 0, 1)[None, :, None]; w = w*w*(3-2*w)
-    sk = (np.pad(a, ((0, 0), (0, 64), (0, 0)), "edge")*(1-w)+np.pad(c, ((0, 0), (64, 0), (0, 0)), "edge")*w).clip(0, 255); x = np.linspace(0, 1, 150); fe = np.clip(np.minimum(x, 1-x)/0.22, 0, 1); fe = fe*fe*(3-2*fe)
+    def flat(p, by): return p*(p.mean((0, 1))/cv2.GaussianBlur(p, (0, 0), by))
+    src = flat(hd[62:198, 206:286], 16)                                        # clean clay from beside the stripe, its light evened out
+    def quilt(h, w, B=44, lap=16): # more of the same clay: overlapping pieces of it, each cut along the line where it differs least from what is there, so no seam and no mirrored streaks show
+        rng = np.random.default_rng(7); o = np.zeros((h+B, w+B, 3), np.float32); st = B-lap
+        def seam(e): # e: rows x lap of difference -> 1 where the new piece goes
+            c = e.copy()
+            for y in range(1, len(c)): c[y] += np.minimum(np.minimum(c[y-1], np.r_[1e9, c[y-1, :-1]]), np.r_[c[y-1, 1:], 1e9])
+            x = int(c[-1].argmin()); m = np.zeros_like(e)
+            for y in range(len(c)-1, -1, -1):
+                m[y, x:] = 1
+                if y: a = max(0, x-1); x = a+int(c[y-1, a:x+2].argmin())
+            return m
+        for y in range(0, h, st):
+            for x in range(0, w, st):
+                old = o[y:y+B, x:x+B]; hv = np.zeros((B, B), np.float32); hv[:lap] = y > 0; hv[:, :lap] = np.maximum(hv[:, :lap], x > 0); best = []
+                for _ in range(260):
+                    q, r = rng.integers(0, src.shape[0]-B+1), rng.integers(0, src.shape[1]-B+1); n = src[q:q+B, r:r+B]; best.append((float((((n-old)**2).sum(2)*hv).sum()), q, r))
+                    if not hv.any(): break
+                _, q, r = min(best); n = src[q:q+B, r:r+B]; d = ((n-old)**2).sum(2); m = np.ones((B, B), np.float32)
+                if x: m[:, :lap] = np.minimum(m[:, :lap], seam(d[:, :lap]))
+                if y: m[:lap] = np.minimum(m[:lap], seam(d[:lap].T).T)
+                m = cv2.GaussianBlur(m, (0, 0), 0.8)[..., None] if x or y else m[..., None]; o[y:y+B, x:x+B] = old*(1-m)+n*m
+        return o[:h, :w]
+    sk = quilt(hh, 150); m = cv2.GaussianBlur(sk, (0, 0), 9); sk = m+(sk-m)*1.6   # as crisp as the clay next to it once it is drawn small
+    lit = hd[24:196, 212:250].mean(1); lit = cv2.GaussianBlur(np.pad(lit, ((24, hh-196), (0, 0)), "edge")[:, None], (0, 0), 14)[:, 0]; lit = lit*(1-0.24*np.clip((np.arange(hh)-178)/70, 0, 1)**1.6)[:, None]; sk = (sk*(lit/lit[60:180].mean(0))[:, None]).clip(0, 255) # light and shade from crown to chin as the back of the head has it
+    x = np.linspace(0, 1, 150); fe = np.clip(np.minimum(x, 1-x)/0.22, 0, 1); fe = fe*fe*(3-2*fe)
     k = np.clip((9-np.arange(hh)+3)/3, 0, 1)[:, None, None]; sk = sk*(1-k)+cv2.resize(hd[70:160, 122:194], (150, 90))[np.arange(hh) % 90]*k*0.9      # the stripe goes on over the top of the head
     Image.fromarray(np.dstack([sk, np.repeat(255*fe[None], hh, 0)]).round().astype(np.uint8)).save(os.path.join(OUT, "skin.png")); parts["skin"] = [0, b[1], 150, hh]; parts["edge"] = edge
     return parts
