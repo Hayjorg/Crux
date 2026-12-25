@@ -1337,6 +1337,8 @@
   .log-dock[hidden], body:has(.modal-overlay:not([hidden])) .log-dock, body:has(.wl-sheet, .cel-sheet, .timer-full) .log-dock,
   body:has(#view-session :is(input:not([type="range"]), textarea):focus) .log-dock{display:none;}
   body.has-log-dock .toast-stack{bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+  /* In a session with the log buttons on screen the toast goes under the header, so it never covers Finish, Flash/Send/Fall or the list it confirms */
+  body:not(.has-log-dock):has(#view-session:not([hidden])) .toast-stack{bottom:auto;top:calc(70px + env(safe-area-inset-top, 0px));}
   body.has-log-dock .update-banner{bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
 
   /* End summary: one quiet line about backing up, now and then. */
