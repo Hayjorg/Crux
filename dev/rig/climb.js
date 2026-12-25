@@ -63,7 +63,7 @@
   }
   function free(P){
     var K = solve(P); [0, 1].forEach(function(i){ // a hand on its way goes round the outside of his shoulder, not through it
-      var sd = i ? 1 : -1, x = sd*(P.hand[i][0]-K.shoulder[i][0]), y = P.hand[i][1]+46-K.shoulder[i][1], need = Math.sqrt(Math.max(0, 80*80-y*y))-x; if(need>0) P.hand[i][0] += sd*need*ss(-60, 60, x)*P.handFree[i];
+      var sd = i ? 1 : -1, x = sd*(P.hand[i][0]-K.shoulder[i][0]), y = P.hand[i][1]+46-K.shoulder[i][1], need = Math.sqrt(Math.max(0, 62*62-y*y))-x; if(need>0) P.hand[i][0] += sd*need*ss(-130, 130, x)*P.handFree[i];
     });
     K = solve(P); [0, 1].forEach(function(i){ // and no further out than his arm is long
       var a = K.shoulder[i], w = K.wrist[i], ax = w[0]-a[0], ay = w[1]-a[1], d = Math.hypot(ax, ay, P.hand[i][2]+6-46)||1, e = P.handFree[i] ? rest3(d, 219)/d : 0; P.hand[i][0] -= ax*e; P.hand[i][1] -= ay*e;
@@ -85,14 +85,15 @@
     var hi = s>0 ? 1 : 0, lo = 1-hi, i;
     // feet: the pushing foot never moves
     P.foot[hi] = foothold(n+1, way).concat(24);
-    var f0 = foothold(n, way), f1 = foothold(n+2, way), b = ss(0.10, 0.90, u), air = Math.sin(Math.PI*clamp((u-0.10)/0.80, 0, 1)), off = ss(0.08, 0.20, u), on = ss(0.76+T.late, 0.90+T.late, u);
+    var f0 = foothold(n, way), f1 = foothold(n+2, way), b = ss(0.10, 0.90, u), air = Math.sin(Math.PI*clamp((u-0.10)/0.80, 0, 1)), off = ss(0.06, 0.26, u), on = ss(0.76+T.late, 0.90+T.late, u);
     var free = [mix(f0[0], f1[0], b)-s*(LANE(u)-FOOT+T.out*Math.sin(Math.PI*ss(0.14, 0.84, u))), y+DROP(u)-Math.abs(T.out)*0.35*Math.sin(Math.PI*ss(0.14, 0.84, u))+(f1[1]-r1[1]+STAND-42)*ss(0.45, 0.9, u)];        // hung from the hips on the way, on its hold at both ends
     P.foot[lo] = [mix(mix(f0[0], free[0], off), f1[0], on), mix(mix(f0[1], free[1], off), f1[1], on), 24+40*Math.max(0, air)]; P.footFree[lo] = u>0.10 && u<0.90+T.late ? ss(0.10, 0.30, u)*(1-ss(0.76+T.late, 0.90+T.late, u)) : 0;
     P.footSlack[lo] = ss(0.16, 0.32, u)*(1-ss(0.70+T.late, 0.84+T.late, u));
     if(T.cut){ P.footSlack[hi] = ss(0.50, 0.66, u)*(1-ss(0.72, 0.86, u)); var cut = Math.sin(Math.PI*ss(0.44, 0.92, u)); P.foot[hi][0] += s*30*cut; P.foot[hi][1] += 46*cut; P.foot[hi][2] += 34*cut; P.footFree[hi] = Math.min(1, cut*1.4); }
     // hands: one holds, the low one lets go as he comes up and reaches past
     P.hand[lo] = handhold(n+1, way).concat(8);
-    var h0 = handhold(n, way), h1 = handhold(n+2, way), wide = clamp((Math.hypot(h1[0]-h0[0], h1[1]-h0[1])-330)/900, 0, 0.14), t0 = T.from-wide*0.7, t1 = T.to+wide, r = ss(t0, t1, u), bow = Math.sin(Math.PI*r);
+    var h0 = handhold(n, way), h1 = handhold(n+2, way), wide = clamp((Math.hypot(h1[0]-h0[0], h1[1]-h0[1])-330)/900, 0, 0.14), t0 = T.from-wide*0.7, t1 = T.to+wide, slow = Math.max(0, Math.hypot(h1[0]-h0[0], h1[1]-h0[1])/780-(t1-t0)), r = 0, bow = 0; t0 -= slow*0.75; t1 += slow*0.25;       // a hand is never faster than a hand can be
+    r = ss(t0, t1, u); bow = Math.sin(Math.PI*r);
     P.hand[hi] = [mix(h0[0], h1[0], r)+s*(T.bow+420*wide)*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(t0+0.20, t1, u)), 8+58*bow]; P.handFree[hi] = u>t0 && u<t1 ? Math.min(1, bow*1.5) : 0;
     P.handSlack[hi] = ss(t0+0.05, t0+0.11, u)*(1-ss(t1-0.12, t1-0.05, u));                     // the body goes along a little before a hold is let go or caught
     P.peek = mix(mix(gaze(n-1, way)*0.4, gaze(n, way), ss(0, 0.26, u)), gaze(n, way)*0.4, ss(0.70, 1, u));                     // the head goes first: he looks at the next hold before the body starts, and keeps his eyes on it until the hand is there
@@ -109,11 +110,12 @@
       var ball = [f0[0]+sd*60, f0[1]+34], an = rot(f0, ball, stand*(1-air)), ft = [an[0], an[1], f0[2]], z = hz-f0[2], reach = Math.hypot(an[0]-hp[0], an[1]-hp[1]), most = Math.sqrt(Math.pow((THIGH+SHIN)*0.975, 2)-z*z), from = most*0.93; J.want.push(an); J.most.push(most);
       if(reach>from){ var near = from+(most-from)*(1-Math.exp((from-reach)/(most-from))); ft[0] = hp[0]+(an[0]-hp[0])*near/reach; ft[1] = hp[1]+(an[1]-hp[1])*near/reach; }      // a leg nears straight slowly and never snaps
       J.toe.push(yp ? stand*(1-air)+sp*(16+30*air)*D*air : stand+sd*30*D*air);      // a standing shoe turns on its toe; one in the air hangs
-      var pq = spin(sd*(yp ? 1-0.75*(1-(P.out==null ? 1 : P.out)) : 1), yp ? mix(-0.9, 0.38, P.out==null ? 1 : P.out) : 0.38, yp), pole = [pq[0], mix(-0.55, 0.05, rise), pq[1]], k = limb3([hp[0], hp[1], hz], ft, THIGH, SHIN, pole); J.hip.push(hp); J.knee.push(k.j); J.ankle.push(ft); J.over = Math.max(J.over, k.over);
+      var pq = spin(sd*(yp ? 1-0.75*(1-(P.out==null ? 1 : P.out)) : 1), yp ? mix(-0.9, 0.38, P.out==null ? 1 : P.out) : 0.38, yp), pole = [pq[0], mix(-0.55, 0.05, rise), pq[1]], k = limb3([hp[0], hp[1], hz], ft, THIGH, SHIN, pole), tuck = 1-ss(35, 112, Math.hypot(ft[0]-hp[0], ft[1]-hp[1], ft[2]-hz)); // a foot that passes close to the hip: the knee stays up and out to the side instead of whipping round
+      if(!yp && tuck) [sd*82, -38, 32].forEach(function(v, q){ k.j[q] = mix(k.j[q], ([hp[0], hp[1], hz][q]+ft[q])/2+v, tuck); }); J.hip.push(hp); J.knee.push(k.j); J.ankle.push(ft); J.over = Math.max(J.over, k.over);
       var hd = P.hand[i], sh0 = rot([P.cx+sd*92, P.cy+2], C, P.chestTilt*D), high = clamp((sh0[1]-hd[1]-60)/180, 0, 1.15), so = spin(sh0[0]-P.cx-sd*6*high, -12, yc), sh = [P.cx+(yc ? so[0] : sh0[0]-P.cx-sd*6*high), sh0[1]-34*high*high, yc ? 58+so[1] : 46];   // an arm that goes up takes its shoulder with it
       var above = Math.max(30, sh[1]-hd[1]), tilt = yc ? clamp(Math.atan2(hd[0]-sh[0], above)*0.55, sc>0 ? -0.2 : -0.62, sc>0 ? 0.62 : 0.2)*mix(1, 1.5, 1-Math.abs(sc))+sc*0.18*P.handFree[i] : sd*clamp(Math.atan2(sd*(hd[0]-sh[0]), above)*0.55, -0.2, 0.62)+sd*0.18*P.handFree[i], w = rot([hd[0], hd[1]+46], hd, tilt);
-      var fold = 1-ss(45, 165, Math.hypot(w[0]-sh[0], w[1]-sh[1]));      // a hand that passes close to the shoulder: the elbow stays out to the side instead of flipping over
-      var e = limb3(sh, [w[0], w[1], hd[2]+6], UPPER, FORE, [spin(sd*0.75, 0.55, yc)[0], 0.9, spin(sd*0.75, 0.55, yc)[1]]); if(!yc && fold) [sd*88, 74, 34].forEach(function(v, q){ e.j[q] = mix(e.j[q], (sh[q]+(q<2 ? w[q] : hd[2]+6))/2+v, fold); }); J.shoulder.push(sh); J.elbow.push(e.j); J.wrist.push(w); J.hand.push([hd[0], hd[1], tilt]); J.over = Math.max(J.over, e.over); J.az.push((sh[2]+e.j[2]+hd[2])/3); J.lz.push((hz+k.j[2]+ft[2])/3);
+      var fold = 1-ss(25, 230, Math.hypot(w[0]-sh[0], w[1]-sh[1]));      // a hand that passes close to the shoulder: the elbow stays out to the side instead of flipping over
+      var e = limb3(sh, [w[0], w[1], hd[2]+6], UPPER, FORE, [spin(sd*0.75, 0.55, yc)[0], 0.9, spin(sd*0.75, 0.55, yc)[1]]); if(!yc && fold) [sd*82, 72, 34].forEach(function(v, q){ e.j[q] = mix(e.j[q], (sh[q]+(q<2 ? w[q] : hd[2]+6))/2+v, fold); }); J.shoulder.push(sh); J.elbow.push(e.j); J.wrist.push(w); J.hand.push([hd[0], hd[1], tilt]); J.over = Math.max(J.over, e.over); J.az.push((sh[2]+e.j[2]+hd[2])/3); J.lz.push((hz+k.j[2]+ft[2])/3);
     });
     return J;
   }
