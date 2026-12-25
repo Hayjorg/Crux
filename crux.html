@@ -111,6 +111,9 @@
   .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .btn-primary{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, #fff), var(--accent));color:var(--accent-contrast);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000);}
   .btn-primary:active{box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 0 0 transparent;}
+  /* One button construction everywhere: 2px frame, 12px corners, at least 46px tall (matches the Drills look) */
+  .btn{min-height:46px;border-width:2px;border-radius:12px;border-color:color-mix(in srgb, var(--border) 55%, #896541);}
+  .btn-primary{border:2px solid color-mix(in srgb, var(--accent) 55%, #000);}
   .btn-primary:hover{filter:brightness(1.08);}
   .btn-ghost{background:transparent;}
   .btn:disabled, .chip:disabled{opacity:0.45;cursor:not-allowed;}
