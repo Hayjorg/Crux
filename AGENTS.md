@@ -962,3 +962,7 @@ Google AI Studio API key read from the user env var `GEMINI_API_KEY`.
 
 **Living Home 2 (2026-12-24):** `roomBob(id, power, who)`: a bird or the squirrel landing on a piece (hook in `petFly`'s `done`, perch key minus its digit = decoration id) makes it dip under the weight, or sway if it is hung (wall / beam zones, mount too); the one sitting on it goes along (translate on the pet).
 A ball that hits a hard floor piece (the `nudge` kind, e.g. the duffel bag) is bounced back: `petBall.kick` offsets x against its direction and adds a short hop for 480 ms inside `petBallAt` (the real path is untouched). Tests: "Living Home: a bird landing ...".
+
+## Overnight restyle (2026-12-25)
+
+PRs 113-120: wood-plank sheet headers (Settings, Progress, Workouts, Customize, Add a past session, workout editor; Training Drills uses the same plank) and cream/brown panels, one `.btn` construction (2px frame, 12px, 46px tall), 44px taps in the session, toast under the header while the log dock is hidden. All CSS; the plank is `assets/ui/wood-plank.webp` (`IMG.ui.woodPlank`, read by CSS as `--wood-plank`). **Blob id empty until uploaded: upload it before the next Artifact publish** (rule 2). Checklist used: project files `ux-review/ux-checklist.md`.

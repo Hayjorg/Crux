@@ -1427,7 +1427,7 @@
   /* Training drills: a wood-plank header and clay-style cards (existing art only) */
   #drillsOverlay .modal-card{padding:0;overflow-x:hidden;}
   .drills-head{position:relative;display:flex;align-items:center;gap:10px;padding:16px 14px 14px 18px;min-height:84px;
-    background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px),linear-gradient(180deg,#9A7248,#7C5733 55%,#654526);
+    background:linear-gradient(180deg,rgba(255,215,160,.38),rgba(255,190,120,.12) 60%,rgba(0,0,0,.18)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#9A7248,#7C5733 55%,#654526);
     border-bottom:4px solid #4A3119;box-shadow:inset 0 2px 0 rgba(255,235,200,.18);}
   .drills-head::before,.drills-head::after{content:"";position:absolute;top:8px;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9d2c4,#6f6a60);box-shadow:0 1px 1px rgba(0,0,0,.5);}
   .drills-head::before{left:7px;} .drills-head::after{right:7px;}
@@ -1474,17 +1474,17 @@
     :root:not([data-theme="light"]) #drillsOverlay .drill-row b{color:var(--accent);}
     :root:not([data-theme="light"]) #drillsOverlay .drill-caution{color:var(--fall);background:color-mix(in srgb,var(--fall) 12%,transparent);border-color:var(--fall);}
     :root:not([data-theme="light"]) #drillsOverlay .drill-card{box-shadow:0 3px 0 #1A120B,0 6px 10px rgba(0,0,0,.45);}
-    :root:not([data-theme="light"]) #drillsOverlay .drills-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
+    :root:not([data-theme="light"]) #drillsOverlay .drills-head{background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.42)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
   }
   :root[data-theme="dark"] #drillsOverlay{--dr-card:#2E241B;--dr-frame:#6B4A2E;--dr-board:#2A2018;--dr-dot:rgba(0,0,0,.55);}
   :root[data-theme="dark"] #drillsOverlay .drills-note{background:#3A2E22;border-color:#7A5E3E;color:#D9CBB0;}
   :root[data-theme="dark"] #drillsOverlay .drill-card{box-shadow:0 3px 0 #1A120B,0 6px 10px rgba(0,0,0,.45);}
-  :root[data-theme="dark"] #drillsOverlay .drills-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
+  :root[data-theme="dark"] #drillsOverlay .drills-head{background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.42)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
 
   /* Wood-plank sheet headers (Settings, Progress, Workouts, Customize): same plank as Training Drills, stays put while the sheet scrolls */
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{
     position:sticky;top:-24px;z-index:5;margin:-24px -22px 18px;padding:14px 18px 12px 22px;min-height:68px;
-    background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px),linear-gradient(180deg,#9A7248,#7C5733 55%,#654526);
+    background:linear-gradient(180deg,rgba(255,215,160,.38),rgba(255,190,120,.12) 60%,rgba(0,0,0,.18)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#9A7248,#7C5733 55%,#654526);
     border-bottom:4px solid #4A3119;box-shadow:inset 0 2px 0 rgba(255,235,200,.18);}
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head h2{color:#F6EBD3;font-size:30px;letter-spacing:.04em;text-shadow:0 2px 0 rgba(0,0,0,.4);}
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head .icon-btn{width:40px;height:40px;border-radius:50%;background:linear-gradient(180deg,#8A6340,#5A3C24);border:2px solid #35230F;color:#F6EBD3;}
@@ -1504,10 +1504,17 @@
   .stepper button{width:44px;height:44px;} .stepper input{height:44px;}
   #sessionHomeBtn,#planToggle,.plan-use-timer,#planRunWorkout,#openDrillsFromSessionBtn{min-height:44px;}
   #sessionLocationInput{min-height:44px;}
+  /* Finishing touches: tighter sections, lighter secondary buttons on the cream summary, brighter helper text in dark */
+  :is(#settingsOverlay,#customizeOverlay) .settings-section{margin-bottom:18px;padding-bottom:18px;}
+  #endSessionOverlay .btn-ghost{background:#FFFAF0;}
+  :root[data-theme="dark"] #endSessionOverlay .btn-ghost{background:transparent;}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #endSessionOverlay .btn-ghost{background:transparent;}}
+  :root[data-theme="dark"] :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) :is(.settings-section-hint,.cz-seg-btn:not([aria-pressed="true"]),.chip:not(.selected),.switch-sub,.settings-section-title){color:#BDB4A4;}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) :is(.settings-section-hint,.cz-seg-btn:not([aria-pressed="true"]),.chip:not(.selected),.switch-sub,.settings-section-title){color:#BDB4A4;}}
   @media (max-width:400px){#customizeOverlay .modal-head{top:-18px;margin:-18px -14px 14px;padding-left:18px;}}
-  :root[data-theme="dark"] :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
+  :root[data-theme="dark"] :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.42)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
   @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
+    :root:not([data-theme="light"]) :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,0,0,.42)),var(--wood-plank,none) center/cover,linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
   }
 
   /* Progress over time: hardest sends, sessions per week, sends by grade per month */
@@ -8495,6 +8502,7 @@
     // Home screen painted icons, the level badge and the cheering climber (ChatGPT round 3, exported by
     // dev/build-wall-art.ps1 into assets/ui/; the cheer frames are in assets/mascot/climber/default/cheer/)
     ui: {
+      woodPlank: asset("ui/wood-plank.webp", ""), // blob id empty until uploaded (rule 2); CSS reads it through --wood-plank
       start: asset("ui/start.png", "aecebbd5f30b4464f92cd398b0b3ddd8"),
       workouts: asset("ui/workouts.png", "b0350928447b84f5b952a34349263fc0"),
       progress: asset("ui/progress.png", "5a0702cffe456c63af41b2a218c27dbf"),
@@ -8677,6 +8685,7 @@
     }
     // ==== END THE WALL ====
   };
+  document.documentElement.style.setProperty("--wood-plank", "url(\""+IMG.ui.woodPlank+"\")"); // wood strip for sheet headers
 
   /* ---------------- outfit layers (see OUTFIT_ITEMS) ---------------- */
   // A body frame's address -> "folder/name" (e.g. "idle/idle-01"), the key the layer art and the table use.
