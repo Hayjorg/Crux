@@ -5660,6 +5660,11 @@ and the project rules. It runs on its own private copy of the data, never your r
     await bendBoot("garage"); var C = await bendOnWall(), seen = {}, h = function(x, y, r){ return { x:x, y:y, ref:r }; };
     expect(C.kind(h(0, 0, "a"), h(0, -100, "b"), h(300, -260, "c"), 1)==="reach" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(-120, -260, "c"), 1)==="cross" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(36, -95, "b"), 1)==="match" && C.kind(h(0, 0, "a"), h(0, -100, "b"), h(250, -430, "c"), 1)==="jump", "a move is named wrongly");
     for(var i=0; i<40; i++){ var R = C.newRoute(), last = ""; for(var n=R.lo; n<R.hi; n++){ var k = R.kind[n]; seen[k] = 1; expect(["reach", "flag", "snatch", "twist"].indexOf(k)<0 || k!==last, "two "+k+" moves running"); last = k; } } expect(Object.keys(seen).length>=4, "only these moves: "+Object.keys(seen));
+    // a far hold is not always a leap, and two leaps never come running
+    var all = 0, leaps = 0; for(i=0; i<60; i++){ R = C.newRoute(); for(n=R.lo; n<R.hi; n++){ all++; if(R.kind[n]==="jump"){ leaps++; expect(R.kind[n+1]!=="jump", "two leaps running"); } } } expect(leaps<all*0.35, "he leaps "+leaps+" times in "+all+" moves");
+    // his head goes first: he looks at the next hold while his hips have hardly moved
+    var G = W.CLIMB, way = function(m){ var q = [0, -m*G.RUNG]; q.h = [m===2 ? 330 : m%2 ? 60 : -60, -m*170-500, "h"+m]; return q; }, P0 = G.pose(0, way), P1 = G.pose(0.24, way), P2 = G.pose(0.999, way), P3 = G.pose(1, way);
+    expect(P1.peek>0.25 && P1.peek>P0.peek+0.15 && Math.hypot(P1.x-P0.x, P1.y-P0.y)<60, "his head doesn't lead: "+P0.peek+" -> "+P1.peek); expect(Math.abs(P2.peek-P3.peek)<0.02, "his head snaps between moves");
     var P = W.__cruxPerch, g = "", kinds = {}; for(i=0; i<60; i++){ var q = P.groundPick(); expect(q!==g, "twice "+q+" on the floor"); g = q; kinds[q] = 1; } expect(Object.keys(kinds).length>=5, "only these on the floor: "+Object.keys(kinds));
   });
 

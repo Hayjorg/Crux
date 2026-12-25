@@ -83,7 +83,7 @@
     }
 
     function pieces(P){
-      var turned = P.yh || P.yc || P.yp, tH = yaw(P.yh||0), tC = yaw(P.yc||0), tP = yaw(P.yp||0), front = Math.cos(tC)<0;
+      var turned = P.yh || P.yc || P.yp, peek = -84*Math.sin(P.peek||0)*(1-Math.min(1, 3*Math.abs(Math.sin((P.yh||0)/2)))), tH = yaw(P.yh||0), tC = yaw(P.yc||0), tP = yaw(P.yp||0), front = Math.cos(tC)<0;
       var J = C.solve(P), A = angles(J), lag = [clamp(S.x-P.x, -17, 17), clamp(S.y-P.y, -13, 13)], HB = [P.x, P.y], CH = [P.cx, P.cy], sides = [-1, 1]; list.length = 0;
       var lift = sides.map(function(sd, i){ return rot([P.cx+sd*92, P.cy+2], CH, P.chestTilt*D)[1]-J.shoulder[i][1]; }); if(turned){ var fl = (1-Math.cos(tC))/2, wideOn = Math.cos(tC)*Math.cos(tC); lift = [mix(lift[0], lift[1], fl)*wideOn, mix(lift[1], lift[0], fl)*wideOn]; }
       function pelvis(x, y){ return rot([P.x+x-320, P.y+y-592], HB, P.hipTilt*D); }
@@ -127,7 +127,8 @@
       round("pelvis", pelvis, tP); round("fpelvis", pelvis, tP, true); round("shirt", shirt, tC); round(self.pack ? "fshirtP" : "fshirt", shirt, tC, true); if(self.pack && !(turned && front)) pack();
       if(bagNear) bag(); if(turned) sides.forEach(function(sd, i){ if(J.az[i]>=near2) arm(sd, i); });
       var hc = rot([P.cx, P.cy-17], CH, P.chestTilt*D), roll = (P.headTurn*3.5+P.chestTilt*0.35)*D, dy = clamp((S.hy-P.y)*0.35, -6, 6);
-      function face(x, y){ var u = (x-320)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
+      // peek: he looks round at the next hold. The back of the head slides round inside its own outline, so no seam shows
+      function face(x, y){ var u = (x-320)/156, v = (y-242)/124, ball = Math.max(0, 1-u*u-v*v), dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome+peek*ball, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
       if(!turned){ part("head", face); if(hat) part("hat", face); } else {
         var on = function(name, al){ var w = skull(tH, name); part(name, function(x, y){ var q = w(x, y), r = face(q[0], q[1]); return [r[0], r[1], q[2], q[3]]; }, 5, al); };
         [["head", "fhead", "skin"], ["hat", "fhat", "hatside"]].forEach(function(n){ if(n[0]==="hat" && !hat) return; if(tH<158*D || tH>182*D) on(n[0]); if(tH>20*D && tH<338*D) on(n[1]); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on(n[2], plain); });

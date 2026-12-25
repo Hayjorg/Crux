@@ -11856,6 +11856,7 @@
       twist:   { from:0.30, to:0.68, bow:30, dip:4,  stretch:16, twist:24, out:-18,late:0,    cut:0, pace:0.92 }, // the hip in to the wall, the long arm
       cross:   { from:0.28, to:0.68, bow:12, dip:8,  stretch:8,  twist:22, out:24, late:0.04, cut:0, pace:0.86 }, // the hand passes in front of the other one
       match:   { from:0.24, to:0.56, bow:26, dip:2,  stretch:2,  twist:3,  out:0,  late:0,    cut:0, pace:0.92 }, // the second hand joins the first
+      long:    { from:0.34, to:0.76, bow:30, dip:6,  stretch:26, twist:20, out:34, late:0.05, cut:0, pace:0.84 }, // as far as his arm goes, slowly, with his feet still on
       jump:    { from:0.40, to:0.62, bow:26, dip:34, stretch:34, twist:4,  out:40, late:0.05, cut:1, pace:1.22 }  // both feet leave the wall
     };
     function rest3(a, b){ var v = a-b+8; return v<=0 ? 0 : v<16 ? v*v/32 : v-8; } // how far a limb is past its length, starting softly
@@ -11885,6 +11886,9 @@
       return P;
     }
     function pose(m, way){ var P = plain(m, way); return way && way.fit ? free(way.quick ? fit(P) : flow(P, way)) : P; }
+    function gaze(n, way){ // how far his head turns to see the hold the move from stance n goes for (radians, right is more)
+      var a = handhold(n+1, way), b = handhold(n+2, way), dx = b[0]-(way||ladder)(n+1)[0]*0.5-a[0]*0.5; return 0.62*dx/(Math.abs(dx)+150);
+    }
     function plain(m, way){
       var n = Math.floor(m), u = m-n, s = -side(n), T = STYLE[way && way.style && way.style(n)] || STYLE.reach;                        // s: the side of the high foot, the leg that pushes. The other foot stands on rung n
       s = side(n+1);
@@ -11906,7 +11910,8 @@
       var h0 = handhold(n, way), h1 = handhold(n+2, way), wide = clamp((Math.hypot(h1[0]-h0[0], h1[1]-h0[1])-330)/900, 0, 0.14), t0 = T.from-wide*0.7, t1 = T.to+wide, r = ss(t0, t1, u), bow = Math.sin(Math.PI*r);
       P.hand[hi] = [mix(h0[0], h1[0], r)+s*(T.bow+420*wide)*Math.pow(bow, 1.2), mix(h0[1], h1[1], r)-14*Math.sin(Math.PI*ss(t0+0.20, t1, u)), 8+58*bow]; P.handFree[hi] = u>t0 && u<t1 ? Math.min(1, bow*1.5) : 0;
       P.handSlack[hi] = ss(t0+0.05, t0+0.11, u)*(1-ss(t1-0.12, t1-0.05, u));                     // the body goes along a little before a hold is let go or caught
-      P.headTurn = s*mix(-1, 1, ss(0.04, 0.40, u)); P.look = Math.sin(Math.PI*ss(0.05, 0.62, u)); P.effort = crouch; P.s = s; P.u = u;
+      P.peek = mix(mix(gaze(n-1, way)*0.4, gaze(n, way), ss(0, 0.26, u)), gaze(n, way)*0.4, ss(0.70, 1, u));                     // the head goes first: he looks at the next hold before the body starts, and keeps his eyes on it until the hand is there
+      P.headTurn = s*mix(-1, 1, ss(0, 0.30, u)); P.look = Math.sin(Math.PI*ss(0, 0.80, u)); P.effort = crouch; P.s = s; P.u = u;
       return P;
     }
     // From a pose to joints. Everything a drawing needs, on the page.
@@ -12014,7 +12019,7 @@
       }
 
       function pieces(P){
-        var turned = P.yh || P.yc || P.yp, tH = yaw(P.yh||0), tC = yaw(P.yc||0), tP = yaw(P.yp||0), front = Math.cos(tC)<0;
+        var turned = P.yh || P.yc || P.yp, peek = -84*Math.sin(P.peek||0)*(1-Math.min(1, 3*Math.abs(Math.sin((P.yh||0)/2)))), tH = yaw(P.yh||0), tC = yaw(P.yc||0), tP = yaw(P.yp||0), front = Math.cos(tC)<0;
         var J = C.solve(P), A = angles(J), lag = [clamp(S.x-P.x, -17, 17), clamp(S.y-P.y, -13, 13)], HB = [P.x, P.y], CH = [P.cx, P.cy], sides = [-1, 1]; list.length = 0;
         var lift = sides.map(function(sd, i){ return rot([P.cx+sd*92, P.cy+2], CH, P.chestTilt*D)[1]-J.shoulder[i][1]; }); if(turned){ var fl = (1-Math.cos(tC))/2, wideOn = Math.cos(tC)*Math.cos(tC); lift = [mix(lift[0], lift[1], fl)*wideOn, mix(lift[1], lift[0], fl)*wideOn]; }
         function pelvis(x, y){ return rot([P.x+x-320, P.y+y-592], HB, P.hipTilt*D); }
@@ -12058,7 +12063,8 @@
         round("pelvis", pelvis, tP); round("fpelvis", pelvis, tP, true); round("shirt", shirt, tC); round(self.pack ? "fshirtP" : "fshirt", shirt, tC, true); if(self.pack && !(turned && front)) pack();
         if(bagNear) bag(); if(turned) sides.forEach(function(sd, i){ if(J.az[i]>=near2) arm(sd, i); });
         var hc = rot([P.cx, P.cy-17], CH, P.chestTilt*D), roll = (P.headTurn*3.5+P.chestTilt*0.35)*D, dy = clamp((S.hy-P.y)*0.35, -6, 6);
-        function face(x, y){ var u = (x-320)/156, v = (y-242)/124, dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
+        // peek: he looks round at the next hold. The back of the head slides round inside its own outline, so no seam shows
+        function face(x, y){ var u = (x-320)/156, v = (y-242)/124, ball = Math.max(0, 1-u*u-v*v), dome = Math.sqrt(Math.max(0, 1-Math.min(1, (u*u+v*v)*0.94))); var q = rot([x+P.headTurn*22*dome+peek*ball, y+P.look*16*dome], [320, 372], roll); return [q[0]+hc[0]-320, q[1]+hc[1]-372+dy]; }
         if(!turned){ part("head", face); if(hat) part("hat", face); } else {
           var on = function(name, al){ var w = skull(tH, name); part(name, function(x, y){ var q = w(x, y), r = face(q[0], q[1]); return [r[0], r[1], q[2], q[3]]; }, 5, al); };
           [["head", "fhead", "skin"], ["hat", "fhat", "hatside"]].forEach(function(n){ if(n[0]==="hat" && !hat) return; if(tH<158*D || tH>182*D) on(n[0]); if(tH>20*D && tH<338*D) on(n[1]); var plain = tH<PI ? ss(10*D, 42*D, tH)*ss(156*D, 118*D, tH) : ss(166*D, 192*D, tH)*ss(350*D, 318*D, tH); if(plain>0.01) on(n[2], plain); });
@@ -12213,12 +12219,12 @@
     }
     if(Object.keys(fresh).length) bendNames(R);
   }
-  function bendNames(R){ // what kind of move each one is, and every hold in scene px. A plain reach is made in one of four ways, never the same one twice running
+  function bendNames(R){ // what kind of move each one is, and every hold in scene px. A plain reach is made in one of four ways, a far one as a leap, a long slow reach or a twist, never the same one twice running
     var last = "", n; R.n = R.hi-R.lo+1; R.H = {}; R.F = {}; R.hold = [];
     for(n=R.lo; n<=R.hi+1; n++){ var q = R.rung[n]; R.H[n] = bendAt(R, q.h[0], q.h[1]); R.F[n] = bendAt(R, q.f[0], q.f[1]); R.hold.push(R.H[n]); }
     function pt(m){ var h = R.rung[m].h; return { x:h[0], y:h[1], ref:h[2] }; }
     for(n=R.lo; n<R.hi; n++){
-      var k = R.kind[n]; if(!k){ k = bendKind(pt(n), pt(n+1), pt(n+2), bendSide(n)); if(k==="reach"){ var wide = (R.rung[n+2].h[0]-R.rung[n+1].h[0])*bendSide(n)>400 || R.rung[n+1].h[1]-R.rung[n+2].h[1]>235, pick = (wide ? ["flag", "snatch", "twist"] : ["reach", "flag", "snatch", "twist"]).filter(function(t){ return t!==last && t!==R.kind[n+1]; }); k = pick[Math.floor(Math.random()*pick.length)]; } R.kind[n] = k; }
+      var k = R.kind[n], wide, pick; if(!k){ k = bendKind(pt(n), pt(n+1), pt(n+2), bendSide(n)); if(k==="reach"){ wide = (R.rung[n+2].h[0]-R.rung[n+1].h[0])*bendSide(n)>400 || R.rung[n+1].h[1]-R.rung[n+2].h[1]>235; pick = (wide ? ["flag", "snatch", "twist"] : ["reach", "flag", "snatch", "twist"]).filter(function(t){ return t!==last && t!==R.kind[n+1]; }); k = pick[Math.floor(Math.random()*pick.length)]; } if(k==="jump"){ pick = ["jump", "long", "long", "twist"].filter(function(t){ return t!==last && t!==R.kind[n+1]; }); k = pick[Math.floor(Math.random()*pick.length)]; } R.kind[n] = k; }
       last = k;
     }
   }
@@ -12306,7 +12312,7 @@
     else if(q.kind==="shift"){ var sw = Math.sin(Math.PI*2*bSs(0.08, 0.92, u)); P.x += sw*46; P.cx += sw*30; P.y += 16*e; P.hipTilt -= sw*9; P.chestTilt += sw*5; } // from one foot to the other
     else if(q.kind==="look"){ P.y += 44*e; P.cy += 40*e; P.cx -= P.s*16*e; } // hangs back on straight arms and looks where to go
     else if(q.kind==="foot"){ var j = P.foot[0][1]>P.foot[1][1] ? 0 : 1, fs = j ? 1 : -1, f = P.foot[j]; P.foot[j] = [f[0]+(fs*52+40*Math.sin(t*5.2))*e, f[1]+(10-34*Math.abs(Math.sin(t*5.2)))*e, f[2]+34*e]; P.footFree[j] = P.footSlack[j] = e; P.x -= fs*16*e; } // one foot off, a loose swing, and back on
-    if(q.kind!=="shift"){ P.headTurn = bMix(P.headTurn, q.kind==="chalk" ? sd : q.kind==="try" ? (q.T.x>P.cx ? 1 : -1) : -P.headTurn, e); P.look = Math.max(P.look, (q.kind==="look" || q.kind==="try" ? 1 : 0.3)*e); }
+    if(q.kind!=="shift"){ P.headTurn = bMix(P.headTurn, q.kind==="chalk" ? sd : q.kind==="try" ? (q.T.x>P.cx ? 1 : -1) : -P.headTurn, e); P.peek = bMix(P.peek||0, q.kind==="chalk" ? 0.42 : q.kind==="try" ? (q.T.x>P.cx ? 0.5 : -0.5) : q.kind==="look" ? 0.6*Math.sin(Math.PI*2*bSs(0.12, 0.88, u)) : -(P.peek||0), e); P.look = Math.max(P.look, (q.kind==="look" || q.kind==="try" ? 1 : 0.3)*e); }
     if(to){ P.hand[i] = [bMix(h[0], to[0], e)+sd*26*Math.sin(Math.PI*e), bMix(h[1], to[1], e), bMix(h[2], to[2], e)]; P.handFree[i] = P.handSlack[i] = e; }
     return RIG.settle(P);
   }
@@ -12372,7 +12378,7 @@
   /* ---- on and off the wall: the front-view drawings on the floor, a quick turn in the air, the bending climber on the wall ---- */
   function bendTo(A, MA, Z, MZ, M, hip, body, hands, feet){ // from pose A to pose Z, each hand and foot on its own clock, all in scene px. M: { k, a, thin }, hip: his hips in the scene
     var P = bendCopy(Z), at = bendPlace(M.k, M.a, Z, hip);
-    P.cx = Z.x+bMix(A.cx-A.x, Z.cx-Z.x, body); P.cy = Z.y+bMix(A.cy-A.y, Z.cy-Z.y, body); ["z", "hipTilt", "chestTilt", "headTurn", "look"].forEach(function(f){ P[f] = bMix(A[f]||0, Z[f]||0, body); });
+    P.cx = Z.x+bMix(A.cx-A.x, Z.cx-Z.x, body); P.cy = Z.y+bMix(A.cy-A.y, Z.cy-Z.y, body); ["z", "hipTilt", "chestTilt", "headTurn", "look", "peek"].forEach(function(f){ P[f] = bMix(A[f]||0, Z[f]||0, body); });
     [0, 1].forEach(function(i){ [["hand", hands[i], "handFree"], ["foot", feet[i], "footFree"]].forEach(function(q){
       var a = A[q[0]][i], z = Z[q[0]][i], e = q[1], s0 = bendAt(MA, a[0], a[1]), s1 = bendAt(MZ, z[0], z[1]), bow = Math.sin(Math.PI*e), w = bendInv(at, [bMix(s0[0], s1[0], e), bMix(s0[1], s1[1], e)]), sd = i ? 1 : -1, x = w[0]+sd*20*bow, y = w[1]-10*bow;
       if(q[0]==="hand"){ // an arm is as long as it is: a hold that is still too far away is reached for, one he has left behind is let go
