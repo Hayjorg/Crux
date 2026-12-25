@@ -1376,6 +1376,7 @@
   @media (prefers-reduced-motion: reduce){ .hr-pill.hr-live .hr-heart{animation:none;} }
   /* The Developer section is last but usually hidden: then the section above it is the real last one (no stray line). */
   .settings-section:has(+ .settings-section[hidden]:last-child){margin-bottom:0;padding-bottom:0;border-bottom:none;}
+  #trendsSection:has(+ #pyramidSection[hidden] + #projectsSection[hidden]){margin-bottom:0;padding-bottom:0;border-bottom:none;}
   /* Folded sections: the rarely used ones (heart rate, account, backup, about, start over) show only their title until tapped. */
   .settings-section.fold > .settings-section-title{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin:0;padding:6px 0;min-height:32px;-webkit-tap-highlight-color:transparent;}
   .settings-section.fold > .settings-section-title::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-dim);border-bottom:2px solid var(--text-dim);transform:rotate(45deg);margin-right:4px;transition:transform .18s ease;}
@@ -3060,12 +3061,12 @@
       <p class="settings-section-hint" id="trendsHint">—</p>
       <div id="trendsContent"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" id="pyramidSection">
       <p class="settings-section-title">Grade Pyramid</p>
       <p class="settings-section-hint" id="pyramidHint">—</p>
       <div id="pyramidContent"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" id="projectsSection">
       <p class="settings-section-title">Projects</p>
       <p class="settings-section-hint" id="projectsHint">Climbs you've named come up here with their attempt history, one per climb and gym or crag.</p>
       <div id="projectsList"></div>
@@ -4767,6 +4768,8 @@
     var routeRows = computeGradePyramid("route");
     var hint = document.getElementById("pyramidHint");
     var content = document.getElementById("pyramidContent");
+    // Simple mode with nothing to show: skip the section instead of explaining an Advanced setting.
+    document.getElementById("pyramidSection").hidden = !boulderRows.length && !routeRows.length && state.settings.mode!=="advanced";
     if(!boulderRows.length && !routeRows.length){
       hint.textContent = "Log a felt grade on your sends and flashes to build this — turn on Felt Grade in Settings.";
       content.innerHTML = "";
@@ -4892,6 +4895,7 @@
     var projects = computeProjects();
     var wrap = document.getElementById("projectsList");
     var advanced = state.settings.mode==="advanced";
+    document.getElementById("projectsSection").hidden = !projects.length && !advanced;
     // How to start naming climbs is only worth saying while there are none, and it depends on the mode.
     var hint = document.getElementById("projectsHint");
     if(hint) hint.textContent = "Climbs you've named come up here with their attempt history, one per climb and gym or crag."+
