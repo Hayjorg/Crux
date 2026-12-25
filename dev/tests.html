@@ -5639,6 +5639,14 @@ and the project rules. It runs on its own private copy of the data, never your r
       expect(held>0 && (stood>0 || R.kind[Math.floor(s)]==="jump"), "nothing holds him at "+s.toFixed(2)); last = { P:P, J:J };
     }
     C.bendSet(b.lo+0.5); expect(C.bendState().over<=1.04, "drawn with a stretched limb");
+    // three real moves where a joint used to whip round, as it passed close to his hip or shoulder. Rungs: the line he climbs along, the handhold, the foothold
+    var most = { knee:36, elbow:40, hand:46, foot:34 }; [{ what:"knee", kind:"twist", n:0, rungs:[[-46, -359, 29, -902, 60, -363], [141, -437, 65, -907, -132, -509], [-31, -728, -118, -1145, 144, -730]] },
+      { what:"elbow", kind:"jump", n:1, rungs:[[-36, -281, -203, -751, -187, -378], [-23, -392, 7, -887, 57, -418], [120, -522, 234, -1036, -61, -538]] },
+      { what:"hand", kind:"snatch", n:0, rungs:[[-170, -418, -136, -979, -7, -425], [-167, -580, -100, -974, -267, -582], [-241, -693, -472, -1159, -100, -718]] }].forEach(function(c){
+      way = function(m){ var e = Math.max(c.n, Math.min(c.n+2, m)), q = c.rungs[e-c.n], r = [q[0], q[1]-(m-e)*W.CLIMB.RUNG]; r.h = [q[2], q[3]]; r.f = [q[4], q[5]]; return r; }; way.fit = true; way.style = function(){ return c.kind; }; way.ends = function(){ return [c.n, c.n+1]; };
+      for(last=null, i=0; i<=60; i++){ P = W.CLIMB.pose(c.n+i/60, way); J = W.CLIMB.solve(P); var now = { knee:J.knee, elbow:J.elbow, hand:P.hand, foot:P.foot };
+        if(last) for(var q in most) [0, 1].forEach(function(j){ var d = Math.hypot(now[q][j][0]-last[q][j][0], now[q][j][1]-last[q][j][1]); expect(d<most[q], "the "+c.what+" case: a "+q+" whips "+d.toFixed(1)+" at "+(i/60).toFixed(2)); }); last = now; }
+    });
   });
 
   test("Bending climber: a tapped hold gets a hand exactly on it, up and down, from any other; dropping him on a hold takes him to it", async function(){
