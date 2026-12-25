@@ -6091,10 +6091,15 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(a>0 && z>=a, name+": no size change seen");
     var T = smp[Math.min(smp.length-1, z+1)].t - smp[a-1].t, maxStep = 0, up = s1>s0;
     expect(T>=minMs, name+": the size change took "+Math.round(T)+" ms (wanted at least "+minMs+")");
+    // The sampler's rAF and the app's own rAF step run in the same display frame in either order, so one reading can be a frame stale and the next fresh
+    // (a whole step of difference a few ms apart): that is the sampler, not a jump on screen (it failed now and then, more under load). So a sample is
+    // compared with the last one at least 40 ms older, which keeps that error to one frame step.
+    var base = 0;
     for(k=1;k<smp.length;k++){
-      var ds = smp[k].s-smp[k-1].s, dt = smp[k].t-smp[k-1].t, allowed = 0.012 + 2.6*S*dt/T;
+      if(smp[k].t-smp[base].t < 40) continue;
+      var ds = smp[k].s-smp[base].s, dt = smp[k].t-smp[base].t, allowed = 0.016 + 2.6*S*dt/T; base = k;
       maxStep = Math.max(maxStep, Math.abs(ds));
-      expect(Math.abs(ds)<=allowed && Math.abs(ds)<=0.05, name+": a jump of "+ds.toFixed(4)+" in "+dt.toFixed(1)+" ms at "+Math.round(smp[k].t)+" ms (allowed "+allowed.toFixed(4)+")");
+      expect(Math.abs(ds)<=allowed && Math.abs(ds)<=0.07, name+": a jump of "+ds.toFixed(4)+" in "+dt.toFixed(1)+" ms at "+Math.round(smp[k].t)+" ms (allowed "+allowed.toFixed(4)+")");
       expect(up ? ds>=-0.004 : ds<=0.004, name+": the size went the wrong way at "+Math.round(smp[k].t)+" ms");
     }
     return { T:T, maxStep:maxStep, n:smp.length };
