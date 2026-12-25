@@ -1417,16 +1417,50 @@
   .rating-star:active{transform:scale(0.85);}
   .rating-label{font-size:11.5px;color:var(--text-dim);margin:8px 0 0;min-height:14px;}
 
-  .drill-card{padding:16px 0;border-bottom:1px solid var(--border);}
-  .drill-card:first-child{padding-top:2px;}
-  .drill-card:last-child{border-bottom:none;padding-bottom:2px;}
-  .drill-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
-  .drill-name{font-family:"Bebas Neue",sans-serif;font-size:20px;letter-spacing:0.02em;}
-  .drill-protocol{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--text-dim);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px 10px;white-space:nowrap;}
+  /* Training drills: a wood-plank header and clay-style cards (existing art only) */
+  #drillsOverlay .modal-card{padding:0;overflow-x:hidden;}
+  .drills-head{position:relative;display:flex;align-items:center;gap:10px;padding:16px 14px 14px 18px;min-height:84px;
+    background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px),linear-gradient(180deg,#9A7248,#7C5733 55%,#654526);
+    border-bottom:4px solid #4A3119;box-shadow:inset 0 2px 0 rgba(255,235,200,.18);}
+  .drills-head::before,.drills-head::after{content:"";position:absolute;top:8px;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9d2c4,#6f6a60);box-shadow:0 1px 1px rgba(0,0,0,.5);}
+  .drills-head::before{left:7px;} .drills-head::after{right:7px;}
+  .drills-head h2{font-family:"Bebas Neue",sans-serif;font-size:34px;letter-spacing:.04em;line-height:1;margin:0;color:#F6EBD3;text-shadow:0 2px 0 rgba(0,0,0,.4);flex:1;}
+  .drills-climber{width:46px;height:68px;object-fit:contain;object-position:bottom;flex-shrink:0;margin:0 2px -4px 0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));}
+  .drills-close{width:40px;height:40px;border-radius:50%;flex-shrink:0;background:linear-gradient(180deg,#8A6340,#5A3C24);border:2px solid #35230F;color:#F6EBD3;display:flex;align-items:center;justify-content:center;}
+  .drills-close svg{width:18px;height:18px;}
+  .drills-body{padding:14px 14px 18px;}
+  .drills-note{font-size:12px;line-height:1.5;color:var(--text-dim);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 12px;margin:0 0 14px;}
+  .drill-card{display:grid;grid-template-columns:72px 1fr;gap:4px 12px;padding:12px;margin-bottom:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:0 2px 0 var(--border);}
+  .drill-card:last-child{margin-bottom:0;}
+  .drill-art{grid-row:1 / span 2;width:72px;height:72px;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;
+    background:repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 2px,transparent 2px 8px),linear-gradient(180deg,#8E6A47,#6B4A2E);border:2px solid #4A3320;box-shadow:inset 0 2px 4px rgba(0,0,0,.35);}
+  .drill-art img{max-width:100%;max-height:100%;object-fit:contain;}
+  .drill-art.wide img{width:92%;align-self:center;}
+  .drill-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:4px 8px;min-width:0;}
+  .drill-name{font-family:"Bebas Neue",sans-serif;font-size:22px;white-space:nowrap;letter-spacing:0.03em;line-height:1.05;}
+  .drill-protocol{font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:600;color:#F6EBD3;background:linear-gradient(180deg,#8A6340,#5E4029);border:1px solid #35230F;border-radius:8px;padding:3px 8px;white-space:nowrap;}
+  .drill-body{grid-column:1 / -1;}
   .drill-row{font-size:12.5px;line-height:1.55;margin:0 0 6px;color:var(--text);}
   .drill-row:last-child{margin-bottom:0;}
-  .drill-row b{font-weight:700;}
-  .drill-caution{font-size:12px;line-height:1.5;color:var(--fall);margin-top:8px;}
+  .drill-row b{font-family:"Bebas Neue",sans-serif;font-size:14px;letter-spacing:.05em;font-weight:400;color:var(--accent);margin-right:4px;}
+  .drill-caution{display:inline-block;font-size:11.5px;line-height:1.45;font-weight:600;color:var(--fall);background:color-mix(in srgb,var(--fall) 12%,transparent);border:1px solid var(--fall);border-radius:10px;padding:6px 10px;margin:8px 0 0;}
+  .drill-risk{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#C93A32;border-radius:999px;padding:2px 8px;margin-top:4px;}
+  /* Light look: a plywood pegboard with cream panels in wood frames. Dark look: dark brown cards. */
+  #drillsOverlay{--dr-card:#FBF3E0;--dr-frame:#8A6340;--dr-board:#EBD5AB;--dr-dot:rgba(90,60,30,.28);}
+  #drillsOverlay .drills-body{background:radial-gradient(circle,var(--dr-dot) 1.6px,transparent 2px) 0 0/22px 22px,var(--dr-board);}
+  #drillsOverlay .drills-note{background:#F4EAD0;border:1px dashed #B79566;color:#5C4A33;}
+  #drillsOverlay .drill-card{background:var(--dr-card);border:3px solid var(--dr-frame);box-shadow:0 3px 0 #5E4029,0 6px 10px rgba(60,35,15,.25);}
+  /* Dark look: same pegboard layout, dark walnut wood and dark panels */
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) #drillsOverlay{--dr-card:#2E241B;--dr-frame:#6B4A2E;--dr-board:#2A2018;--dr-dot:rgba(0,0,0,.55);}
+    :root:not([data-theme="light"]) #drillsOverlay .drills-note{background:#3A2E22;border-color:#7A5E3E;color:#D9CBB0;}
+    :root:not([data-theme="light"]) #drillsOverlay .drill-card{box-shadow:0 3px 0 #1A120B,0 6px 10px rgba(0,0,0,.45);}
+    :root:not([data-theme="light"]) #drillsOverlay .drills-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
+  }
+  :root[data-theme="dark"] #drillsOverlay{--dr-card:#2E241B;--dr-frame:#6B4A2E;--dr-board:#2A2018;--dr-dot:rgba(0,0,0,.55);}
+  :root[data-theme="dark"] #drillsOverlay .drills-note{background:#3A2E22;border-color:#7A5E3E;color:#D9CBB0;}
+  :root[data-theme="dark"] #drillsOverlay .drill-card{box-shadow:0 3px 0 #1A120B,0 6px 10px rgba(0,0,0,.45);}
+  :root[data-theme="dark"] #drillsOverlay .drills-head{background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),linear-gradient(180deg,#4E3523,#3A2718 55%,#2B1C10);}
 
   /* Progress over time: hardest sends, sessions per week, sends by grade per month */
   .tr-tiles{display:flex;gap:8px;margin-bottom:16px;}
@@ -3076,14 +3110,17 @@
 
 <div class="modal-overlay" id="drillsOverlay" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-label="Training drills guide">
-    <div class="modal-head">
+    <div class="drills-head">
       <h2>Training Drills</h2>
-      <button type="button" class="icon-btn" id="closeDrillsBtn" aria-label="Close guide">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      <img class="drills-climber" id="drillsClimber" alt="">
+      <button type="button" class="drills-close" id="closeDrillsBtn" aria-label="Close guide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>
-    <p class="settings-section-hint">What each timer preset actually trains, in plain terms — general background, not coaching or medical advice. Warm up first, and back off at any joint or tendon pain, especially on hangs.</p>
-    <div id="drillsList"></div>
+    <div class="drills-body">
+      <p class="drills-note">What each timer preset actually trains, in plain terms — general background, not coaching or medical advice. Warm up first, and back off at any joint or tendon pain, especially on hangs.</p>
+      <div id="drillsList"></div>
+    </div>
   </div>
 </div>
 
@@ -4516,15 +4553,26 @@
   function openSettings(){ renderSettingsModal(); renderAccount(); acctSay(""); document.getElementById("settingsOverlay").hidden = false; }
   function closeSettings(){ document.getElementById("settingsOverlay").hidden = true; }
 
+  function drillArt(name){
+    // Existing pictures only: the hangboard, the climber's own poses, a hold and the crash pad.
+    var w = IMG.wall, d = IMG.decor;
+    var pick = { "Max Hangs":[d.hangboardClean,true], "Repeaters":[climberFrame(w.cl_hang_two)], "Limit Bouldering":[climberFrame(w.cl_pull)],
+      "2 On / 2 Off":[climberFrame(w.cl_reach_l)], "4x4s":[d.crashPad] }[name];
+    return pick ? '<div class="drill-art'+(pick[1]?' wide':'')+'"><img src="'+pick[0]+'" alt=""></div>' : '<div class="drill-art"></div>';
+  }
   function renderDrills(){
+    var c = document.getElementById("drillsClimber");
+    if(c) c.src = climberFrame(IMG.ui.cheer[0]);
     document.getElementById("drillsList").innerHTML = DRILLS.map(function(d){
-      return '<div class="drill-card">'+
+      return '<div class="drill-card">'+drillArt(d.name)+
         '<div class="drill-head"><span class="drill-name">'+d.name+'</span><span class="drill-protocol">'+d.protocol+'</span></div>'+
-        '<p class="drill-row"><b>Trains</b> — '+d.trains+'</p>'+
-        '<p class="drill-row"><b>How</b> — '+d.how+'</p>'+
-        '<p class="drill-row"><b>Best for</b> — '+d.bestFor+'</p>'+
+        (d.caution ? '<div><span class="drill-risk">High injury risk</span></div>' : '<div></div>')+
+        '<div class="drill-body">'+
+        '<p class="drill-row"><b>Trains</b> '+d.trains+'</p>'+
+        '<p class="drill-row"><b>How</b> '+d.how+'</p>'+
+        '<p class="drill-row"><b>Best for</b> '+d.bestFor+'</p>'+
         (d.caution ? '<p class="drill-caution">'+d.caution+'</p>' : "")+
-      '</div>';
+      '</div></div>';
     }).join("");
   }
   function openDrills(){ renderDrills(); document.getElementById("drillsOverlay").hidden = false; }
