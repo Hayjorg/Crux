@@ -5694,6 +5694,27 @@ and the project rules. It runs on its own private copy of the data, never your r
     }
   });
 
+  function bendGap(s){ s.character.decorations = ["holdyellowtri", "holdgreentri", "holdred"]; s.character.decorPositionsByEnv = { garage:{ holdred:{ x:29, y:26.5 } } }; s.settings.devLevel = 0; } // two holds he climbs, and one above them that only a leap reaches
+  test("Bending climber: pulled up past the last hold he can climb to, he leaps for the next one when the finger lets go; a drag that is cancelled leaves him where he is", async function(){
+    for(var end of ["pointercancel", "pointerup"]){
+      await bendBoot("garage", "default", bendGap); var C = await bendOnWall(), R = C.route(); C.bendSet(R.hi); await wait(60); expect(R.rung[R.hi+1].h[2]!=="holdred" && R.rung[R.hi].h[2]!=="holdred", "a hand reaches the far hold: "+JSON.stringify(R.S.map(function(q){ return [q.ref, Math.round(q.x), Math.round(q.y)]; })));
+      var h = C.bendState().P.hip, a = bendScene(h[0], h[1]), up = 1.5*W.CLIMB.RUNG*R.k, b = { x:a.x+up*Math.sin(R.a), y:a.y-up*Math.cos(R.a) };
+      ptr("pointerdown", "touch", a.x, a.y); expect(C.state().dragging, "the drag didn't start"); await bendDragTo("touch", a, b, 14); await wait(250); expect(C.state() && C.state().mode==="wall" && !C.bendState().act, "he left before the finger did"); ptr(end, "touch", b.x, b.y); await wait(60);
+      if(end==="pointercancel"){ expect(!C.bendState().act && C.state().mode==="wall", "a cancelled drag made him leap"); C.end(); continue; }
+      expect(C.bendState().act, "he didn't leap"); await until(function(){ return !C.bendState().act; }, 4000, "him to land"); var n = C.state().idx; R = C.route(); expect(R.rung[n].h[2]==="holdred" || R.rung[n+1].h[2]==="holdred", "he isn't on the far hold"); expect(C.state().mode==="wall" && C.pending()===0, "something is left over"); C.end();
+    }
+  });
+
+  test("Bending climber: caught in the middle of a leap he comes along with the finger; a tap on him lets him land", async function(){
+    for(var how of ["mouse", "touch", "tap"]){
+      await bendBoot("garage", "default", bendGap); var C = await bendOnWall(); expect(C.goTo("holdred"), "he won't leap"); await wait(420); var b = C.bendState(); expect(b.act, "he isn't in the air");
+      var h0 = b.P.hip, at = bendScene(h0[0], h0[1]-20), pt = how==="tap" ? "touch" : how; expect(D.elementFromPoint(at.x, at.y)===$("characterStage"), how+": a finger on him doesn't touch him"); ptr("pointerdown", pt, at.x, at.y);
+      if(how==="tap"){ await wait(60); ptr("pointerup", pt, at.x, at.y); await until(function(){ return !C.bendState().act; }, 4000, "him to land"); expect(C.state().mode==="wall" && !C.state().dragging, "the tap stopped him"); C.end(); continue; }
+      ptr("pointermove", pt, at.x+14, at.y); expect(C.state() && C.state().mode==="carry" && bendCovered(), how+": the grab was missed"); var h1 = C.bendState().P.hip; expect(Math.hypot(h1[0]-h0[0], h1[1]-h0[1])<30, how+": he jumped to the finger");
+      await wait(1500); expect(C.state().mode==="carry", how+": the leap went on without him"); ptr("pointerup", pt, at.x+14, at.y); await until(function(){ return !C.state() || (C.state().mode==="wall" && !C.bendState().act); }, 4000, "him to come down"); C.end();
+    }
+  });
+
   test("Bending climber: taking the backpack off in Customize takes it off on the wall too, and putting it on puts it back", async function(){
     await bendBoot("homewall", "default"); var C = W.__cruxClimb; await bendOnWall(); expect(C.bendPack()===true, "Default climbs without his pack"); C.end();
     for(var id of ["nopack", "default"]){
