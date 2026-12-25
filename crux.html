@@ -1766,6 +1766,9 @@
   /* ==== WELCOME ==== */
   .welcome-tip{ position:absolute; left:12px; right:12px; top:84px; z-index:3000; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:16px; background:rgba(255,248,235,.96); color:#3a2a1a; box-shadow:0 8px 24px rgba(20,14,8,.45); font-size:14px; line-height:1.35; animation:welcome-in .5s ease-out both; }
   .welcome-tip b{ font:400 20px/1 "Bebas Neue", sans-serif; letter-spacing:.04em; }
+  .welcome-tip{ background:#F6EDD5; border:3px solid #896541; border-radius:14px; box-shadow:0 4px 0 #5E4029,0 10px 24px rgba(20,14,8,.4); font-size:13px; gap:4px; padding:10px 12px; }
+  :root[data-theme="dark"] .welcome-tip{ background:#2A2119; border-color:#785638; color:#F4EBD8; box-shadow:0 4px 0 #14100B,0 10px 24px rgba(0,0,0,.5); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .welcome-tip{ background:#2A2119; border-color:#785638; color:#F4EBD8; box-shadow:0 4px 0 #14100B,0 10px 24px rgba(0,0,0,.5); } }
   .welcome-tip .btn{ align-self:flex-end; min-height:44px; }
   body:has(#homeMenu:not([hidden])) .welcome-tip{ visibility:hidden; } /* the open Home menu must not sit under the tip */
   @keyframes welcome-in{ from{ opacity:0; transform:translateY(-10px); } to{ opacity:1; transform:none; } }
