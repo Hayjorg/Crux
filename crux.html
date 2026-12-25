@@ -4675,6 +4675,7 @@
   function drillToTimer(i){
     var chip = document.querySelectorAll("#presets .chip[data-work]:not([data-timer-id])")[i];
     if(!chip) return;
+    if(chip.disabled){ showToast("Finish or reset the timer first"); return; } // a running or paused timer is never changed from here; the sheet stays open
     closeDrills();
     if(getActiveSession()) switchView("session"); else startSession();
     chip.click();
