@@ -15684,14 +15684,14 @@
   // Only in the installed web app: the Claude Artifact may not call other sites. Signed-in keys live in their own
   // localStorage key (never part of the save or a backup).
   var SYNC_URL = "https://crux-sync.crux-hayjorg.workers.dev"; // the deployed Worker's address; while empty the Account section stays hidden
-  var ACCT_KEY = "crux-account-v1", acctRestoreRev = null, acctReplaceRev = null, acctBusy = false, acctConfirmDelete = false;
+  var ACCT_KEY = "crux-account-v1", acctRestoreRev = null, acctReplaceRev = null, acctBusy = false, acctConfirmDelete = false, acctGeneration = 0;
   function syncEnv(){ return (window.__cruxTest && window.__cruxSyncEnv) || null; }
   function syncUrl(){ var e = syncEnv(); return e ? e.url : (STANDALONE ? SYNC_URL : ""); }
   function syncOn(){ return !!syncUrl() && lockAvailable(); }
   function acctGet(){ try{ var a = JSON.parse(localStorage.getItem(ACCT_KEY)); return a && a.name && a.auth && a.key ? a : null; }catch(e){ return null; } }
-  function acctSet(a){ try{ if(a) localStorage.setItem(ACCT_KEY, JSON.stringify(a)); else localStorage.removeItem(ACCT_KEY); }catch(e){} }
+  function acctSet(a){ if(!a) acctGeneration++; try{ if(a) localStorage.setItem(ACCT_KEY, JSON.stringify(a)); else localStorage.removeItem(ACCT_KEY); }catch(e){} }
   // After the save was replaced by hand (reset, file import) only a tap on "Save now" may overwrite the account's copy.
-  function acctHold(){ var a = acctGet(); if(a){ a.rev = null; a.sent = null; acctSet(a); } }
+  function acctHold(){ acctGeneration++; acctReplaceRev = null; var a = acctGet(); if(a){ a.rev = null; a.sent = null; acctSet(a); } }
   function acctName(v){ return String(v).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase(); }
   function acctDerive(name, pass){
     var enc = new TextEncoder();
@@ -15744,13 +15744,14 @@
   function textHash(t){ var h = 5381; for(var i=0; i<t.length; i++) h = (h*33 ^ t.charCodeAt(i))>>>0; return t.length+"."+h; }
   // byHand: the person tapped Save now. A second tap after "newer" replaces the account's copy.
   function acctSave(byHand){
-    var a = acctGet();
+    var a = acctGet(), generation = acctGeneration;
     if(!a || !syncOn() || acctBusy || saveGuard.blocked) return Promise.resolve(false);
     flushPendingSaves();
     var plain = JSON.stringify(state), hash = textHash(plain);
     if(!byHand && (a.rev==null || a.sent===hash || (a.rev>0 && !state.sessions.length))) return Promise.resolve(false);
     acctBusy = true;
     return Promise.resolve().then(function(){
+      if(generation!==acctGeneration) return;
       if(!byHand) return a.rev;
       if(acctReplaceRev!=null) return acctReplaceRev;
       if(a.rev!=null) return a.rev;
@@ -15759,19 +15760,22 @@
         var err = new Error("newer"); err.code = "newer"; err.rev = r.rev; throw err;
       });
     }).then(function(rev){
+      if(generation!==acctGeneration) return;
       var whole = JSON.stringify({ kind:BACKUP_KIND, version:1, exportedAt:new Date().toISOString(), data:JSON.parse(plain) });
-      return acctSeal(whole, a.key).then(function(blob){ return acctCall("/v1/save", { name:a.name, auth:a.auth, rev:rev, blob:blob }); })
+      return acctSeal(whole, a.key).then(function(blob){ if(generation!==acctGeneration) return; return acctCall("/v1/save", { name:a.name, auth:a.auth, rev:rev, blob:blob }); })
         .catch(function(e){
           // find out which revision is up there now, so a second "Save now" can replace it
+          if(generation!==acctGeneration) return;
           if(e.code!=="newer") throw e;
           return acctCall("/v1/load", { name:a.name, auth:a.auth }).then(function(r){ e.rev = r.rev; throw e; });
         });
     }).then(function(r){
-      if(!acctGet()) return false; // signed out meanwhile
+      if(generation!==acctGeneration || !acctGet()) return false; // imported, reset or signed out meanwhile
       a.rev = r.rev; a.sent = hash; a.savedAt = r.savedAt; acctSet(a); acctReplaceRev = null;
       renderAccount(); acctSay(byHand ? "Saved to your account." : "");
       return true;
     }).catch(function(e){
+      if(generation!==acctGeneration) return false;
       if(e && e.code==="newer"){
         if(byHand && e.rev!=null) acctReplaceRev = e.rev;
         acctSay(ACCT_ERRORS.newer);
@@ -15781,19 +15785,21 @@
     }).then(function(ok){ acctBusy = false; return ok; });
   }
   function acctRestore(){
-    var a = acctGet();
+    var a = acctGet(), generation = acctGeneration;
     if(!a || acctBusy) return Promise.resolve();
     acctBusy = true; acctSay("Fetching…");
     return acctCall("/v1/load", { name:a.name, auth:a.auth }).then(function(r){
+      if(generation!==acctGeneration) return;
       if(!r.blob){ a.rev = r.rev; acctSet(a); renderAccount(); acctSay("Nothing saved in this account yet. Tap Save now."); return; }
       return acctOpen(r.blob, a.key).then(function(text){
+        if(generation!==acctGeneration) return;
         document.getElementById("importUnlock").hidden = true;
         onImportText(text);
         acctRestoreRev = r.rev;
         acctSay("Check the question below to restore.");
         document.getElementById("importConfirm").scrollIntoView({ block:"center" });
       });
-    }).catch(acctFail).then(function(){ acctBusy = false; });
+    }).catch(function(e){ if(generation===acctGeneration) acctFail(e); }).then(function(){ acctBusy = false; });
   }
   function acctPrimary(creating){ // the button for what you are doing now is the filled one
     var si = document.getElementById("acctSignInBtn"), cr = document.getElementById("acctCreateBtn");
@@ -15811,17 +15817,19 @@
     if(creating && again.value!==pass) return no("The two passphrases don't match.", again);
     if(acctBusy) return Promise.resolve();
     acctBusy = true; acctSay(creating ? "Creating…" : "Signing in…");
-    var keys;
+    var keys, generation = acctGeneration;
     return acctDerive(name, pass).then(function(k){
+      if(generation!==acctGeneration) return;
       keys = k;
       return acctCall(creating ? "/v1/create" : "/v1/load", { name:name, auth:k.auth });
     }).then(function(r){
+      if(generation!==acctGeneration){ acctBusy = false; return; }
       acctSet({ name:name, auth:keys.auth, key:keys.key, rev:(creating || !r.blob) ? r.rev : null, sent:null, savedAt:null });
       passEl.value = ""; again.value = ""; again.hidden = true; acctPrimary(false); acctReplaceRev = null; acctBusy = false;
       renderAccount(); acctSay("");
       if(creating) return acctSave(true);
       if(r.blob) return acctRestore();
-    }).catch(function(e){ acctBusy = false; acctFail(e); });
+    }).catch(function(e){ acctBusy = false; if(generation===acctGeneration) acctFail(e); });
   }
   document.getElementById("acctSignInBtn").addEventListener("click", function(){ acctEnter(false); });
   document.getElementById("acctCreateBtn").addEventListener("click", function(){ acctEnter(true); });
@@ -15831,12 +15839,12 @@
     acctSet(null); acctReplaceRev = null; acctRestoreRev = null; renderAccount(); acctSay("Signed out. Your climbs are still on this device.");
   });
   document.getElementById("acctDeleteBtn").addEventListener("click", function(){
-    var a = acctGet();
+    var a = acctGet(), generation = acctGeneration;
     if(!a || acctBusy) return;
     if(!acctConfirmDelete){ acctConfirmDelete = true; this.textContent = "Tap again to delete"; return; }
     acctBusy = true;
-    acctCall("/v1/delete", { name:a.name, auth:a.auth }).then(function(){ acctSet(null); renderAccount(); acctSay("Account deleted. Your climbs are still on this device."); })
-      .catch(acctFail).then(function(){ acctBusy = false; });
+    acctCall("/v1/delete", { name:a.name, auth:a.auth }).then(function(){ if(generation!==acctGeneration) return; acctSet(null); renderAccount(); acctSay("Account deleted. Your climbs are still on this device."); })
+      .catch(function(e){ if(generation===acctGeneration) acctFail(e); }).then(function(){ acctBusy = false; });
   });
   document.addEventListener("visibilitychange", function(){ acctSave(false); });
 

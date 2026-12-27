@@ -6726,6 +6726,56 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!STORE["crux-account-v1"], "still signed in after delete");
   });
 
+  test("Account: delayed saves and restores stay invalidated after import, reset or sign-out and release busy", async function(){
+    var S = await fakeSync(), accountKey = "crux-account-v1";
+    await boot(oldFormatSave()); W.__cruxSyncEnv = S.env;
+    await acctForm("delayed", "passphrase-123"); await click("acctCreateBtn", 50);
+    $("acctPass2").value = "passphrase-123"; await click("acctCreateBtn", 50);
+    expect(await lockUntil(function(){ return /Saved to your account/.test(acctMsg()); }), "first save: "+acctMsg());
+    var account = JSON.parse(STORE[accountKey]);
+    for(var action of ["import", "progress", "all", "signout"]){
+      for(var operation of ["save", "restore"]){
+        await boot(oldFormatSave());
+        account.rev = S.row().rev; account.sent = null;
+        STORE[accountKey] = JSON.stringify(account);
+        var release = null, calls = 0, path = operation==="save" ? "/v1/save" : "/v1/load";
+        W.__cruxSyncEnv = { url:S.env.url, fetch:function(url, o){
+          calls++;
+          if(url.endsWith(path) && !release){
+            return S.call(url, o).then(function(r){ return new Promise(function(resolve){ release = function(){ resolve(r); }; }); });
+          }
+          return S.call(url, o);
+        } };
+        await goHome(); await click("openSettingsBtn");
+        await click(operation==="save" ? "acctSaveBtn" : "acctRestoreBtn", 50);
+        var label = action+" during "+operation;
+        expect(await lockUntil(function(){ return !!release; }), label+": request not started");
+        if(action==="import") await importText(JSON.stringify(oldFormatSave()));
+        else if(action==="signout") await click("acctSignOutBtn");
+        else {
+          var button = action==="progress" ? "resetProgressBtn" : "resetAllDataBtn";
+          await click(button, 50); await click(button, 300);
+        }
+        var held = STORE[accountKey], local = STORE[KEY], msg = acctMsg(), count = calls;
+        if(action==="import" || action==="progress") expect(JSON.parse(held).rev===null, label+": automatic saving not paused");
+        else expect(!held, label+": still signed in");
+        release(); await wait(300);
+        expect(STORE[accountKey]===held && STORE[KEY]===local, label+": delayed response changed local data");
+        expect(acctMsg()===msg && $("importConfirm").hidden, label+": delayed response changed the restore prompt/status");
+        D.dispatchEvent(new W.Event("visibilitychange")); await wait(300);
+        expect(calls===count, label+": automatic saving resumed");
+        W.__cruxSyncEnv = S.env;
+        if(!held){
+          await acctForm("delayed", "passphrase-123"); await click("acctSignInBtn", 50);
+        } else {
+          await goHome(); await click("openSettingsBtn"); await click("acctRestoreBtn", 50);
+        }
+        expect(await lockUntil(function(){ return visible("importConfirm"); }), label+": busy was not released: "+acctMsg());
+        await click("importCancelBtn");
+      }
+    }
+  });
+
   test("Account server: names can't be taken twice, guessing locks, only Crux's addresses get CORS", async function(){
     var S = await fakeSync(), auth = new Array(65).join("a"), bad = new Array(65).join("b");
     async function post(path, a, origin){ var r = await S.call("https://sync.test"+path, { method:"POST", body:JSON.stringify({ name:"kim", auth:a, rev:0, blob:"x" }), headers:origin ? { Origin:origin } : {} }); return { status:r.status, cors:r.headers.get("Access-Control-Allow-Origin") }; }
