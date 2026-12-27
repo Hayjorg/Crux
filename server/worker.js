@@ -36,7 +36,7 @@ export function d1Store(db) {
     // Charges one try BEFORE the key is checked, in one atomic statement, so parallel guesses cannot all see the same counter.
     // false = the name is locked (or gone). The MAX_TRIES-th charge starts the lock and zeroes the counter.
     charge: async (id, now) => (await db.prepare("UPDATE accounts SET fails = CASE WHEN fails+1>=?1 THEN 0 ELSE fails+1 END, locked_until = CASE WHEN fails+1>=?1 THEN ?2 ELSE locked_until END WHERE id=?3 AND locked_until<=?4").bind(MAX_TRIES, now + LOCK_MS, id, now).run()).meta.changes === 1,
-    clear: id => db.prepare("UPDATE accounts SET fails=0 WHERE id=?").bind(id).run(),
+    clear: id => db.prepare("UPDATE accounts SET fails=0, locked_until=0 WHERE id=?").bind(id).run(),
     remove: id => db.prepare("DELETE FROM accounts WHERE id=?").bind(id).run()
   };
 }
