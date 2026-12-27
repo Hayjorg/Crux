@@ -45,7 +45,7 @@ All are merged pull requests on `Hayjorg/Crux`. Each fix shipped with a new test
 - *What broke:* on GitHub's Linux machines the existing check "Customize: Climber | Room tabs, a live preview, Shuffle and Reset, swatch colours and names, 44px targets" failed. It failed in the two Tests runs that got as far as running tests (see section 3). It passed on the author's Mac.
 - *Root cause:* one outfit button had a minimum height but no minimum width, so it measured under 44px on some machines (the PR gives no deeper cause; likely a rendering difference, not confirmed).
 - *Fix:* one CSS rule, a minimum width to match the minimum height (1 line changed in `crux.html`).
-- *Verified by:* the Customize checks pass on the Mac. The PR says plainly that the fix was **not** confirmed on GitHub's Linux machines. This section does not claim it was.
+- *Verified by:* the Customize checks pass on the Mac. The PR says plainly that the fix was **not** confirmed on GitHub's Linux machines. This section does not claim it was. A later Tests run (on the PR that added this file, 2026-12-27 19:44 UTC) still failed that same Customize check on Linux, so #135 did **not** clear it there.
 
 Other fixes merged the same day with the same pattern (new test per fix): #125 (typed notes lost when a chip was tapped), #127 (a correct 10th sign-in try left the account locked for 15 minutes; server code, needs a Worker deploy to take effect), #128 (installed app showed a host error page instead of its saved copy), #129 (keyboard focus could escape the Settings sheet), #130 (the Auto room tile showed a room Auto never picks).
 
@@ -57,13 +57,14 @@ Two GitHub Actions workflows in `.github/workflows/`:
 - **`pages.yml` ("Publish installable app")**: on every push to `main` (and by hand), builds the installable app with `dev/build-site.ps1` on a Windows runner and deploys it to GitHub Pages.
 
 **What the Actions history actually shows (queried via the GitHub API):**
-- The Tests workflow has run **3 times in total, all on PR #132 (the PR that added it), and all 3 failed**.
+- The Tests workflow ran **3 times on PR #132 (the PR that added it), and all 3 failed**; see also the fourth run below.
   - Run 1 (2026-12-27 05:02 UTC): the Customize 44px check plus at least 6 "Bending climber" failures (the log was read only up to its first dozen failures).
   - Run 2 (05:24 UTC), after the runner was changed to allow audio and use software WebGL: `Crux tests: FAIL (4 FAILED of 340)`. The 4 were the Customize 44px check, "Smooth motion: a jump moves on every display frame...", "Bending climber: let go anywhere on the wall...", and "Home perch polish 2: the size changes smoothly...". The last three are motion tests that depend on drawing speed.
   - Run 3 (06:30 UTC): the browser did not start in time ("timed out waiting for the browser").
 - PR #132 was **merged anyway** (2026-12-27 15:04 UTC) with the check red. Its description says so: 336 of 340 pass on GitHub's Linux machines, 4 fail, a run takes about 24 minutes, and the same suite passed 339 of 339 on the author's Mac.
 - So the CI run **did catch a real cross-platform issue before merge** (the 44px button, fixed in #135). The other 3 failures look environment-related (slow software rendering); this document does not claim they are app bugs, and does not claim they were fixed.
 - **No Tests run exists after that.** Pull requests #124 to #131, #133, #134 and #135 were opened before the workflow reached `main`, so none of them has a Tests check. The "caught before merge" example is therefore just the three runs on #132.
+- A fourth Tests run, on the PR that added this file (docs only), ended `FAIL (3 FAILED of 347)`: the Customize 44px check, "Smooth motion: a jump moves on every display frame..." and "Home perch polish 2: the size changes smoothly...". The same failures on a docs-only change show they come from the CI environment and open bugs, not from that PR.
 - `pages.yml` has no failed runs in the history.
 - Run totals for the whole repository (136 runs): 67 success, 30 cancelled, 3 failure (all the Tests runs above).
 
