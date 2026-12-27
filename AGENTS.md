@@ -900,6 +900,10 @@ It runs about 40 checks in roughly 2 minutes:
 - **Results** are on the page, in `document.title` ("Crux tests: PASS …" or "FAIL …"), and in
   `window.cruxTestResults` for scripts.
 
+**From a terminal or CI (2026-12-26):** `node dev/run-tests.js` runs the same page in headless Chrome or Edge and exits
+non-zero on a failure; `node dev/run-tests.js "Home perch"` runs a subset. No packages needed (Node 22+). GitHub runs it on
+every pull request (`.github/workflows/tests.yml`).
+
 ## Working practice
 
 - **Git is the safety net.**
