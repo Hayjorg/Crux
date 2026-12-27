@@ -1492,6 +1492,7 @@
   :root[data-theme="dark"] :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay,#endSessionOverlay) .modal-card{background:#2A2119;border-color:#785638;box-shadow:0 4px 0 #14100B,0 24px 50px var(--shadow);}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay,#endSessionOverlay) .modal-card{background:#2A2119;border-color:#785638;box-shadow:0 4px 0 #14100B,0 24px 50px var(--shadow);}}
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .chip:not(.selected){border:2px solid color-mix(in srgb, var(--border) 45%, #896541);color:var(--text);min-height:40px;font-size:13px;}
+  #customizeOverlay .cz-chips .cz-chip{min-width:44px;min-height:44px;} /* the rule above lowers unselected chips to 40px; a chip that wraps to its own row (Headlamp on narrow screens or wider fonts) then measured 40px tall */
   /* Round 3: win back space (Codex/Hayden: header was too tall, summary cramped) */
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay,#endSessionOverlay) .modal-card{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);}
   :is(#settingsOverlay,#progressOverlay,#workoutsOverlay,#customizeOverlay,#pastOverlay,#workoutEditorOverlay) .modal-head{min-height:56px;padding:8px 14px 8px 22px;margin-bottom:14px;}
