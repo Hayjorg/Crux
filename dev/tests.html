@@ -1159,6 +1159,26 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(/2 go/.test($("workoutBody").textContent) || /2 \/ 2/.test($("workoutBody").textContent), "counts not shown");
   });
 
+  test("Workouts: removing climbs reopens a reached target and corrects a passed step", async function(){
+    var s = workoutSave("simple"); s.settings.autoRest = false;
+    s.workouts[0].workout.steps[2].restBetween = 0;
+    await boot(s); await startQuick();
+    await woAct("next"); await woAct("next");
+    await log("fall"); await log("send");
+    expect(stepStatus("s3")==="done", "target wasn't reached");
+    var undo = qa("#toastStack .toast-action").pop(); expect(undo, "no Undo"); await click(undo, 250);
+    expect(stepStatus("s3")==="active" && /1 \/ 2/.test($("workoutBody").textContent), "Undo left the current step done");
+    await log("send"); await closeComposer();
+    expect(stepStatus("s3")==="done", "reaching the target again didn't complete the step");
+    await woAct("next");
+    await click(q("#attemptList .attempt-row-clickable"));
+    await click(q("#attemptList .ae-delete"));
+    expect(stepStatus("s3")==="partial" && activeWorkout().index===3, "deleting from a passed step didn't make it partial");
+    await click(q("#attemptList .attempt-row-clickable"));
+    await click(q("#attemptList .ae-delete"));
+    expect(stepStatus("s3")==="skipped" && activeWorkout().index===3, "removing the last go didn't make the passed step skipped");
+  });
+
   test("Workouts: sets + reps count sets with rests; instruction and rest steps finish", async function(){
     await boot(workoutSave()); await startQuick();
     await woAct("skip"); await woAct("skip"); await woAct("skip");   // to sets + reps

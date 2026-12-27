@@ -7526,7 +7526,12 @@
     if(!s || !s.workout) return;
     Object.keys(s.workout.steps).forEach(function(k){
       var r = s.workout.steps[k];
-      if(r.attemptIds) r.attemptIds = r.attemptIds.filter(function(id){ return id!==attemptId; });
+      if(!r.attemptIds || r.attemptIds.indexOf(attemptId)<0) return;
+      r.attemptIds = r.attemptIds.filter(function(id){ return id!==attemptId; });
+      var step = s.workout.doc.steps.find(function(step){ return step.id===k; });
+      if(step && step.type==="climbing" && climbProgress(s, step, r)<step.count){
+        r.status = step===workoutStep(s.workout) ? "active" : (r.attemptIds.length ? "partial" : "skipped");
+      }
     });
   }
   function workoutSetDone(s){
