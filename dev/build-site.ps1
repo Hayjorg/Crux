@@ -123,7 +123,7 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   if (url.origin === location.origin) {
     if (req.mode === "navigate") { // the page itself: fresh when online, the saved copy when not
-      e.respondWith(fetch(req).then(function (res) { if (res.ok) putCopy(CACHE, new URL("index.html", SCOPE).href, res); return res; })
+      e.respondWith(fetch(req).then(function (res) { if (res.ok) putCopy(CACHE, new URL("index.html", SCOPE).href, res); if (res.status >= 500) return caches.match(new URL("index.html", SCOPE).href).then(function (hit) { return hit || res; }); return res; })
         .catch(function () { return caches.match(new URL("index.html", SCOPE).href); }));
       return;
     }
