@@ -26,7 +26,8 @@ async function waitFor(fn, what){ for(var i = 0; i < 150; i++){ try{ var v = awa
     server = cp.spawn(process.execPath, [path.join(__dirname, "serve.js"), String(port)], { stdio:"ignore" });
     await waitFor(async function(){ return (await fetch("http://localhost:" + port + "/dev/tests.html")).ok; }, "the local server");
     var args = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1100,900", "about:blank"];
-    if(process.env.CI) args.unshift("--no-sandbox");
+    // Build machines have no graphics card: draw WebGL (the climber on the wall) in software.
+    if(process.env.CI) args.unshift("--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader");
     chrome = cp.spawn(browser, args, { stdio:"ignore" });
     var debugPort = await waitFor(function(){ return fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; }, "the browser");
     var page = await waitFor(async function(){ return (await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json()).find(function(t){ return t.type === "page"; }); }, "a tab");
