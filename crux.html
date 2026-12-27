@@ -4710,8 +4710,11 @@
 
   /* ---------------- Customize: pick any unlocked gym, toggle decorations ---------------- */
   function pickerItemsHTML(all, unlockedIds, selectedId, dataAttr, thumbFitClass){
-    // Auto shows what it picks right now (the newest unlocked one) with an Auto tag, instead of an empty box.
-    var newest = all.filter(function(it){ return unlockedIds.indexOf(it.id)>-1; }).pop();
+    // Auto shows what it picks right now with an Auto tag, instead of an empty box.
+    var unlocked = all.filter(function(it){ return unlockedIds.indexOf(it.id)>-1; });
+    var newest = dataAttr==="pick-env"
+      ? unlocked.filter(function(it){ return it.artReady && !it.noAuto; }).pop() || unlocked[0]
+      : unlocked[unlocked.length-1];
     var newestSrc = newest && (newest.thumb||newest.img);
     var html = '<button type="button" class="picker-item'+(selectedId===null?' selected':'')+'" data-'+dataAttr+'="__auto__">'
       + '<div class="picker-thumb auto-thumb '+(newestSrc ? thumbFitClass : "")+'">'
