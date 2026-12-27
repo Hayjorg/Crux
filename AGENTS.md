@@ -900,6 +900,10 @@ It runs about 40 checks in roughly 2 minutes:
 - **Results** are on the page, in `document.title` ("Crux tests: PASS …" or "FAIL …"), and in
   `window.cruxTestResults` for scripts.
 
+**`node dev/ask-gemini.js "question" [files]` (2026-12-26):** the same free-tier second opinion through the API, with no CLI to
+install (Node 18+, Mac or Windows). Reads `GEMINI_API_KEY` or `~/.gemini/.env`, falls back to another model when one is busy,
+and refuses files that look like secrets or save files. The free-tier warning above still applies.
+
 ## Working practice
 
 - **Git is the safety net.**
