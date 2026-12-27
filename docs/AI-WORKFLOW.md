@@ -11,7 +11,9 @@ Ask in this order, and stop at the first one that can do it well.
 |---|---|---|
 | Run tests, search code, merge checks | Plain scripts | Free, exact, repeatable |
 | Second look at a diff, screenshot, README or idea | Free Gemini API (`dev/ask-gemini.js`) | Free. Treat as hints and check each one |
-| Bug hunt, or a fix you can describe in a paragraph | Codex (`dev/codex-queue.js`) | Paid plan you already have; saves Claude |
+| One bug, or a fix you can describe in a paragraph | Codex (`dev/codex-queue.js`), normal reasoning | Paid plan you already have; saves Claude |
+| Broad bug hunt or whole-file review | Gemini: the free API for public code, else your paid Gemini tab | Keeps Codex's limit for fixes |
+| Quick current fact (API docs, library choice) | Perplexity, free plan | Light lookups only |
 | Art, images, long research | Paid Gemini or ChatGPT apps | Built for it |
 | Planning, multi-part builds, tricky bugs, final review | Claude | Best at judgment; keep its usage for this |
 
@@ -20,6 +22,11 @@ Rules that never bend:
 - **Another AI's answer is a claim, not a fact.** Read the code or run the test before acting.
 - **Small PRs, one change each. Nothing merges without your own yes.** Merging Crux publishes it.
 - **Ask before installing anything.**
+
+**Spend Codex and Claude carefully.** Give Codex one file section or one bug at normal reasoning effort, never a
+high-effort hunt over a whole big file. Give Claude the planning, the tricky fixes and the final review: no long
+reruns, no extra subagents, no rereading a whole file. Use a tool's tokens when the job is worth it, and stop and
+leave a summary if Claude's weekly usage gets high.
 
 What the first night showed:
 - Codex found 8 real-looking bugs in Crux in one read-only pass and wrote most of the fixes.
