@@ -7090,6 +7090,9 @@
   }
   function wireAttemptEditor(container, session, a, onStructuralChange){
     refreshClimbNameList();
+    // Save what was just typed before any tap in the editor is handled: chips write saved values back
+    // into the boxes, and a change of result redraws them. (Capture phase: runs before the chip's own click.)
+    container.addEventListener("click", flushPendingSaves, true);
     var climbNameInput = container.querySelector(".ae-climbname");
     climbNameInput.addEventListener("input", debounce(function(e){
       setAttemptClimbName(session, a, e.target.value); saveState();

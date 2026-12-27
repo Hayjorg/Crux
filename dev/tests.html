@@ -235,6 +235,21 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(after.xp===before.xp && after.level===before.level, "XP/level not restored: "+[after.level, after.xp]+" vs "+[before.level, before.xp]);
   });
 
+  test("Editing an attempt: a note or climb name typed just before tapping a chip is kept", async function(){
+    await boot(TEMPLATE); await startOrResume(); await log("send");
+    await click(q(".attempt-row-clickable"), 200);
+    function type(sel, text){ var el = q(sel); el.focus(); el.value = text; el.dispatchEvent(new W.Event("input", { bubbles:true })); el.blur(); }
+    type(".ae-note", "left heel first");
+    type(".ae-climbname", "Blue Slab");
+    await click(q(".ae-effort"), 500); // within the typing delay
+    var a = active(saved()).attempts[0];
+    expect(a.note==="left heel first" && a.climbName==="Blue Slab", "typed text lost: "+JSON.stringify([a.note, a.climbName]));
+    expect(q(".ae-note").value==="left heel first", "the note box no longer shows the note");
+    type(".ae-note", "drop the knee");
+    await click(q(".ae-result[data-val=fall]"), 500);
+    expect(active(saved()).attempts[0].note==="drop the knee" && q(".ae-note").value==="drop the knee", "note lost when the result changed");
+  });
+
   test("A running session survives a reload and Finish ends it", async function(){
     await boot(TEMPLATE); await startOrResume(); await log("send"); await log("fall");
     var id = saved().activeSessionId;
