@@ -6598,6 +6598,38 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(L.deleted.length===0 && L.unreg===0 && L.reloads.length===0, "offline wiped something: "+JSON.stringify({ d:L.deleted, u:L.unreg, r:L.reloads }));
     expect(/Can't reach the network/.test($("updateAppStatus").textContent) && !$("updateAppBtn").disabled, "status/button: "+$("updateAppStatus").textContent);
   });
+  test("Service worker: server errors use the cached page when present, otherwise keep the response", async function(){
+    var source = await (await fetch("../dev/build-site.ps1", { cache:"no-store" })).text();
+    var block = /\$sw = @"\r?\n([\s\S]*?)\r?\n"@/.exec(source);
+    expect(!!block, "service worker here-string missing");
+    var code = block[1].replace(/\$build\b/g, "test").replace(/\$files\b/g, "");
+    var scope = "https://crux.test/Crux/", page = scope+"index.html", handler, hit, res, offline = false, puts = [];
+    var worker = { registration:{ scope:scope }, addEventListener:function(name, fn){ if(name==="fetch") handler = fn; } };
+    var cache = {
+      match:function(key){ expect(key===page, "fallback looked up the navigation URL instead of index.html"); return Promise.resolve(hit); },
+      open:function(){ return Promise.resolve({ put:function(key, value){ puts.push({ key:key, value:value }); return Promise.resolve(); } }); }
+    };
+    new Function("self", "location", "caches", "fetch", code)(worker, { origin:"https://crux.test" }, cache, function(){
+      return offline ? Promise.reject(new TypeError("offline")) : Promise.resolve(res);
+    });
+    async function navigate(){
+      var reply;
+      handler({ request:{ method:"GET", mode:"navigate", url:scope+"?log=send" }, respondWith:function(p){ reply = p; } });
+      expect(!!reply, "navigation was not handled"); return await reply;
+    }
+    var savedPage = { body:"cached app" };
+    for(var status of [500, 503, 599]){
+      res = { status:status, ok:false }; hit = savedPage;
+      expect(await navigate()===savedPage, status+": cached app not returned");
+      hit = undefined; expect(await navigate()===res, status+": response lost without a cached app");
+    }
+    hit = savedPage; res = { status:404, ok:false };
+    expect(await navigate()===res, "404 incorrectly replaced with cached app");
+    expect(puts.length===0, "an error response was cached");
+    res = { status:200, ok:true, clone:function(){ return this; } };
+    expect(await navigate()===res && puts.length===1 && puts[0].key===page && puts[0].value===res, "successful navigation did not return and cache the fresh page");
+    offline = true; expect(await navigate()===savedPage, "network rejection no longer uses the cached page");
+  });
   test("Update banner: appears when the page's ETag changed, not when it is the same, and never auto-reloads", async function(){
     var x = await updBoot(), L = x.L, U = x.U;
     expect(await U.check(true)==="base", "first check should record the baseline");
