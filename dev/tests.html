@@ -1070,6 +1070,41 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(!$("backupSection").classList.contains("open"), "second tap didn't fold it");
   });
 
+  test("Settings: focus enters without a keyboard, Tab wraps, top sheets win, and closing restores the opener", async function(){
+    var seed = clone(TEMPLATE); seed.settings.ackSafety = Date.now();
+    await boot(seed); await goHome();
+    function tab(sh){ var e = new W.KeyboardEvent("keydown", { key:"Tab", shiftKey:!!sh, bubbles:true, cancelable:true }); D.dispatchEvent(e); return e; }
+    function esc(){ D.dispatchEvent(new W.KeyboardEvent("keydown", { key:"Escape", bubbles:true, cancelable:true })); }
+    var opener = $("openSettingsBtn"); opener.focus(); await click(opener);
+    expect(D.activeElement===$("closeSettingsBtn"), "opening didn't focus the close button");
+    function controls(){ return qa("#settingsOverlay button, #settingsOverlay a[href], #settingsOverlay input, #settingsOverlay select, #settingsOverlay textarea, #settingsOverlay [tabindex]").filter(function(b){ return !b.disabled && b.tabIndex>=0 && b.offsetParent!==null; }); }
+    function wraps(){
+      var f = controls(); f[f.length-1].focus();
+      expect(tab(false).defaultPrevented && D.activeElement===f[0], "Tab escaped Settings");
+      expect(tab(true).defaultPrevented && D.activeElement===f[f.length-1], "Shift+Tab escaped Settings");
+    }
+    wraps();
+    await click(q("#resetSection .settings-section-title")); wraps();
+    await click(q("#resetSection .settings-section-title")); wraps();
+    opener.focus(); expect(tab(false).defaultPrevented && D.activeElement===$("closeSettingsBtn"), "Tab didn't recover background focus");
+    $("closeSettingsBtn").focus(); expect(!tab(false).defaultPrevented, "ordinary Tab was blocked");
+    await click(q("#aboutSection .settings-section-title")); await click("openLegalBtn");
+    $("closeLegalBtn").focus();
+    expect(!tab(false).defaultPrevented && D.activeElement===$("closeLegalBtn"), "Settings stole Tab from the legal sheet");
+    expect(!tab(true).defaultPrevented, "Settings stole Shift+Tab from the legal sheet");
+    await click("closeLegalBtn");
+    expect(!visible("legalOverlay") && visible("settingsOverlay"), "closing the top sheet closed Settings too");
+    D.activeElement.blur();
+    expect(tab(false).defaultPrevented && D.activeElement===$("closeSettingsBtn"), "Settings trap didn't resume");
+    esc(); await wait(100);
+    expect(!visible("settingsOverlay") && D.activeElement===opener, "Escape didn't restore the opener");
+    await click(opener); await click("closeSettingsBtn");
+    expect(D.activeElement===opener, "Close didn't restore the opener");
+    await click(opener); await click("settingsOverlay");
+    expect(!visible("settingsOverlay") && D.activeElement===opener, "backdrop didn't restore the opener");
+    expect(!tab(false).defaultPrevented, "closed Settings still trapped Tab");
+  });
+
   test("Today's plan: folds to one line after the first climb, and a tap still wins", async function(){
     await boot(TEMPLATE); await startOrResume();
     expect(!$("planBody").hidden, "plan should be open before any climb");

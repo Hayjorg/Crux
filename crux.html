@@ -4609,8 +4609,32 @@
       }
     }).observe(sec, { attributes:true, attributeFilter:["hidden"], subtree:true });
   });
-  function openSettings(){ renderSettingsModal(); renderAccount(); acctSay(""); document.getElementById("settingsOverlay").hidden = false; }
-  function closeSettings(){ document.getElementById("settingsOverlay").hidden = true; }
+  var settingsOpener = null;
+  function openSettings(e){
+    var o = document.getElementById("settingsOverlay");
+    if(o.hidden) settingsOpener = e && e.currentTarget || document.activeElement;
+    renderSettingsModal(); renderAccount(); acctSay(""); o.hidden = false;
+    document.getElementById("closeSettingsBtn").focus({ preventScroll:true });
+  }
+  function closeSettings(){
+    document.getElementById("settingsOverlay").hidden = true;
+    if(settingsOpener && settingsOpener.isConnected && settingsOpener.offsetParent!==null){ settingsOpener.focus({ preventScroll:true }); }
+    settingsOpener = null;
+  }
+  document.addEventListener("keydown", function(e){
+    var o = document.getElementById("settingsOverlay");
+    if(e.key!=="Tab" || e.defaultPrevented || o.hidden) return;
+    // Let a sheet above Settings handle its own keyboard controls.
+    // (.hidden, not the attribute: a sheet that is animating closed already reads as hidden.)
+    var above = Array.prototype.some.call(document.querySelectorAll(".modal-overlay"), function(m){ return m!==o && !m.hidden; });
+    if(above || document.querySelector(".cel-sheet, .wl-sheet")) return;
+    var f = Array.prototype.filter.call(o.querySelectorAll("button, a[href], input, select, textarea, [tabindex]"), function(b){ return !b.disabled && b.tabIndex>=0 && b.offsetParent!==null; });
+    if(!f.length) return;
+    var first = f[0], last = f[f.length-1], a = document.activeElement;
+    if(!o.contains(a)){ e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if(e.shiftKey && a===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && a===last){ e.preventDefault(); first.focus(); }
+  });
 
   var DRILL_CLOCK = '<svg viewBox="0 0 24 28" style="%S"><rect x="9" y="0" width="6" height="3" rx="1" fill="#6b6b6b"/><circle cx="12" cy="16" r="10" fill="#EFE6D2" stroke="#4a4a4a" stroke-width="2.4"/><path d="M12 16V9M12 16l5 3" stroke="#3a3a3a" stroke-width="2" stroke-linecap="round"/><path d="M12 6.5a9.5 9.5 0 0 1 9.5 9.5H12z" fill="#D9503F"/></svg>';
   var DRILL_ARROW = '<svg viewBox="0 0 24 24" style="%S" fill="none" stroke="#F3D9A6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg>';
