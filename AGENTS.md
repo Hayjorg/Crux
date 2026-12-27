@@ -891,6 +891,10 @@ It runs about 40 checks in roughly 2 minutes:
 - that only the climber art is used
 - publish readiness
 
+**From a terminal or CI (2026-12-26):** `node dev/run-tests.js` runs the same page in headless Chrome or Edge and exits
+non-zero on a failure; `node dev/run-tests.js "Home perch"` runs a subset. No packages needed (Node 22+). GitHub runs it on
+every pull request (`.github/workflows/tests.yml`).
+
 - **All checks must pass before you commit.** A FAIL means you broke something the owner relies
   on. Fix the app, not the test. Change a test only when the owner has explicitly changed the
   behaviour it checks, and say so in the commit message.
