@@ -5867,9 +5867,12 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Bending climber: let go anywhere on the wall he takes a hold; one too low for his hands never ends his climb", async function(){
     for(var room of ["homewall", "garage"]){
       await bendBoot(room, "default"); var C = W.__cruxClimb, P = W.__cruxPerch, g = C.geo(), lim = C.limits(), low = 0;
+      // The turn to the wall runs on the climber's own clock, which takes at most 50 ms a frame: on a build machine drawing ~13 frames a second it runs
+      // slower than the wall clock, so 800 ms wasn't always enough there. Wait (up to 3 s more) for the turn before checking it.
+      var facing = async function(ms){ var t0 = Date.now(); while(Date.now()-t0<ms){ var b = C.bendState(); if(b && b.carry && b.carry.w>0.95) return; await wait(20); } };
       var spots = P.targets(room, P.sceneBox()).filter(function(t){ return t.id==="holdwood" || t.id==="gearHoldB"; }).map(function(t){ return [t.x+t.w/2, t.y+t.h/2-14, t.id]; }); spots.push([C.span((lim.yLo+g.floorY)/2).c, (lim.yLo+g.floorY)/2, "the middle"]);
       for(var f of spots){
-        var c = stageCenter(), to = bendScene(f[0], f[1]); ptr("pointerdown", "mouse", c.x, c.y); await bendDragTo("mouse", c, to, 8); await wait(800); var q = C.bendState(), what = room+", "+f[2]; expect(q && q.carry && q.carry.w>0.95, what+": he isn't over the wall");
+        var c = stageCenter(), to = bendScene(f[0], f[1]); ptr("pointerdown", "mouse", c.x, c.y); await bendDragTo("mouse", c, to, 8); await wait(800); await facing(3000); var q = C.bendState(), what = room+", "+f[2]; expect(q && q.carry && q.carry.w>0.95, what+": he isn't over the wall");
         if(C.route().S.some(function(h){ return h.foot && h.ref===f[2]; })){ low++; expect(P.aim()!==f[2], what+": he aims for a foothold"); } var own = bendTakes(C, q), at = q.P.hip;
         ptr("pointerup", "mouse", to.x, to.y); await until(function(){ return !C.state() || C.state().mode==="wall"; }, 3000, "him to take a hold"); expect(C.state(), what+": he left the climb"); own(C.bendState(), C.state().idx, at, what); C.end(); await wait(60);
       }
