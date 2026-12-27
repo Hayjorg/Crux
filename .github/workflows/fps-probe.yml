@@ -1,0 +1,17 @@
+# TEMPORARY: measures the build machine's frame rate under a few Chrome flag sets. Delete with the probe branch.
+name: FPS probe
+on:
+  push:
+    branches: [probe/ci-frame-rate]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: CI=1 node dev/fps-probe.js
