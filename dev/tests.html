@@ -4830,10 +4830,7 @@ and the project rules. It runs on its own private copy of the data, never your r
       seen[body.style.transform] = 1; n++;
       minY = Math.min(minY, parseFloat(/translateY\((-?[\d.]+)px/.exec(body.style.transform)[1]));
     }
-    // Enough frames to judge: 16 at 60 fps, or the clip ran at least 500 ms on a slow machine (build machines draw in software at ~15 fps,
-    // which gave 14 frames for the whole jump while every one of them still had its own pose).
-    var ranMs = performance.now()-t0;
-    expect((n>15 || (n>=6 && ranMs>=500)) && Object.keys(seen).length>n*0.8, "only "+Object.keys(seen).length+" poses in "+n+" display frames ("+Math.round(ranMs)+" ms)");
+    expect(n>15 && Object.keys(seen).length>n*0.8, "only "+Object.keys(seen).length+" poses in "+n+" display frames");
     var boxH = $("characterWander").offsetHeight; expect(minY<-0.1*boxH, "he never left the ground: "+minY+" of "+boxH); // (a fraction: the pictures may be missing here, and the box is then tiny)
     expect(body.style.transform==="translateY(0px)" && $("characterShadow").style.transform==="" && $("characterShadow").style.opacity==="" && !$("characterWander").classList.contains("in-motion"), "the clip left something behind: "+body.style.transform);
     expect(/idle-01/.test(fileOf(stageSrc())), "didn't end on the rest pose");
@@ -5867,12 +5864,9 @@ and the project rules. It runs on its own private copy of the data, never your r
   test("Bending climber: let go anywhere on the wall he takes a hold; one too low for his hands never ends his climb", async function(){
     for(var room of ["homewall", "garage"]){
       await bendBoot(room, "default"); var C = W.__cruxClimb, P = W.__cruxPerch, g = C.geo(), lim = C.limits(), low = 0;
-      // The turn to the wall runs on the climber's own clock, which takes at most 50 ms a frame: on a build machine drawing ~13 frames a second it runs
-      // slower than the wall clock, so 800 ms wasn't always enough there. Wait (up to 3 s more) for the turn before checking it.
-      var facing = async function(ms){ var t0 = Date.now(); while(Date.now()-t0<ms){ var b = C.bendState(); if(b && b.carry && b.carry.w>0.95) return; await wait(20); } };
       var spots = P.targets(room, P.sceneBox()).filter(function(t){ return t.id==="holdwood" || t.id==="gearHoldB"; }).map(function(t){ return [t.x+t.w/2, t.y+t.h/2-14, t.id]; }); spots.push([C.span((lim.yLo+g.floorY)/2).c, (lim.yLo+g.floorY)/2, "the middle"]);
       for(var f of spots){
-        var c = stageCenter(), to = bendScene(f[0], f[1]); ptr("pointerdown", "mouse", c.x, c.y); await bendDragTo("mouse", c, to, 8); await wait(800); await facing(3000); var q = C.bendState(), what = room+", "+f[2]; expect(q && q.carry && q.carry.w>0.95, what+": he isn't over the wall");
+        var c = stageCenter(), to = bendScene(f[0], f[1]); ptr("pointerdown", "mouse", c.x, c.y); await bendDragTo("mouse", c, to, 8); await wait(800); var q = C.bendState(), what = room+", "+f[2]; expect(q && q.carry && q.carry.w>0.95, what+": he isn't over the wall");
         if(C.route().S.some(function(h){ return h.foot && h.ref===f[2]; })){ low++; expect(P.aim()!==f[2], what+": he aims for a foothold"); } var own = bendTakes(C, q), at = q.P.hip;
         ptr("pointerup", "mouse", to.x, to.y); await until(function(){ return !C.state() || C.state().mode==="wall"; }, 3000, "him to take a hold"); expect(C.state(), what+": he left the climb"); own(C.bendState(), C.state().idx, at, what); C.end(); await wait(60);
       }
@@ -6258,10 +6252,9 @@ and the project rules. It runs on its own private copy of the data, never your r
     var base = 0;
     for(k=1;k<smp.length;k++){
       if(smp[k].t-smp[base].t < 40) continue;
-      // The 0.07 cap is for samples about 40-50 ms apart; one slow display frame (75 ms on a build machine drawing in software) covers more of the curve, so the cap grows with the gap.
-      var ds = smp[k].s-smp[base].s, dt = smp[k].t-smp[base].t, allowed = 0.016 + 2.6*S*dt/T, cap = 0.07*Math.max(1, dt/50); base = k;
+      var ds = smp[k].s-smp[base].s, dt = smp[k].t-smp[base].t, allowed = 0.016 + 2.6*S*dt/T; base = k;
       maxStep = Math.max(maxStep, Math.abs(ds));
-      expect(Math.abs(ds)<=allowed && Math.abs(ds)<=cap, name+": a jump of "+ds.toFixed(4)+" in "+dt.toFixed(1)+" ms at "+Math.round(smp[k].t)+" ms (allowed "+Math.min(allowed, cap).toFixed(4)+")");
+      expect(Math.abs(ds)<=allowed && Math.abs(ds)<=0.07, name+": a jump of "+ds.toFixed(4)+" in "+dt.toFixed(1)+" ms at "+Math.round(smp[k].t)+" ms (allowed "+allowed.toFixed(4)+")");
       expect(up ? ds>=-0.004 : ds<=0.004, name+": the size went the wrong way at "+Math.round(smp[k].t)+" ms");
     }
     return { T:T, maxStep:maxStep, n:smp.length };

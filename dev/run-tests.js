@@ -27,7 +27,10 @@ async function waitFor(fn, what){ for(var i = 0; i < 150; i++){ try{ var v = awa
     await waitFor(async function(){ return (await fetch("http://localhost:" + port + "/dev/tests.html")).ok; }, "the local server");
     var args = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--window-size=1100,900", "about:blank"];
     // Build machines have no graphics card: draw WebGL (the climber on the wall) in software.
-    if(process.env.CI) args.unshift("--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader");
+    // --disable-gpu-compositing: without it the whole page is also composited through that software GPU, which held the app to about
+    // 27 frames a second (13 in busy scenes) and made the motion tests fail at random; Chrome's own software compositor gives a steady 60
+    // (measured on GitHub's ubuntu-latest, 2026-12-27). WebGL itself still runs on SwiftShader.
+    if(process.env.CI) args.unshift("--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing");
     chrome = cp.spawn(browser, args, { stdio:"ignore" });
     var debugPort = await waitFor(function(){ return fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; }, "the browser");
     var page = await waitFor(async function(){ return (await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json()).find(function(t){ return t.type === "page"; }); }, "a tab");
