@@ -1630,6 +1630,19 @@ and the project rules. It runs on its own private copy of the data, never your r
     expect(cb && !cb.classList.contains("locked"), "the Crag is locked on a new save");
     expect(!/crag/.test(roomHref()), "Auto moved a new climber into the Crag: "+roomHref());
   });
+  test("Rooms: Auto's thumbnail and label match its room even when the Crag is selected", async function(){
+    for(var row of [[1,"garage","The Garage"],[8,"homewall","Home Wall"],[40,"dream","The Dream Gym"]]){
+      var s = clone(TEMPLATE); s.settings.devPreviewGyms = false; s.settings.devLevel = row[0]; s.character.selectedEnvironmentId = "crag";
+      await boot(s); await openCustomize(); await czTab("room");
+      var auto = q('#environmentPickerGrid [data-pick-env="__auto__"]');
+      expect(auto.querySelector(".picker-lock").textContent==="Now: "+row[2], "Auto label at level "+row[0]+": "+auto.textContent);
+      expect(artIs(auto.querySelector("img").getAttribute("src"), new RegExp("rooms/"+row[1]+"/thumb")), "Auto thumbnail doesn't show "+row[1]);
+      expect(saved().character.selectedEnvironmentId==="crag", "rendering Auto changed the selected room");
+      await click(auto, 200);
+      expect(saved().character.selectedEnvironmentId===null, "Auto didn't save the automatic choice");
+      expect(artIs(roomHref(), new RegExp((row[1]==="garage" ? "garage" : "rooms/"+row[1])+"/background")), "Auto picked a different room: "+roomHref());
+    }
+  });
   test("Rooms: every climbing hold stays on the climbing wall, and every other piece on a place that suits it, in all six rooms", async function(){
     var D2 = await zoneBoot("garage", ["holdred"]), v = D2.visible(), bad = [], spots = [[0,0],[95,5],[50,50],[5,95],[90,95]];
     ROOM_IDS.forEach(function(env){ D2.list().forEach(function(a){ spots.forEach(function(p){
