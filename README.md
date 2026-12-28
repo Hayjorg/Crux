@@ -40,3 +40,5 @@ Then http://localhost:8765/crux.html for the app, or http://localhost:8765/dev/t
 
 Designed and directed by Hayjorg, built with AI coding assistants. The rules they work under are in [`AGENTS.md`](AGENTS.md),
 and the reasons for each design decision are in [`docs/feature-notes.md`](docs/feature-notes.md). Every change goes through a pull request.
+
+For how the test suite was made reliable on CI, and the bugs it caught, see the [QA case study](docs/qa-case-study.md).
