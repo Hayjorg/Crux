@@ -38,5 +38,5 @@ Then http://localhost:8765/crux.html for the app, or http://localhost:8765/dev/t
 
 ## How it was built
 
-Designed and directed by Hayjorg, built with AI coding assistants. The rules they work under, and the reasons for each
-design decision, are in [`AGENTS.md`](AGENTS.md). Every change goes through a pull request.
+Designed and directed by Hayjorg, built with AI coding assistants. The rules they work under are in [`AGENTS.md`](AGENTS.md),
+and the reasons for each design decision are in [`docs/feature-notes.md`](docs/feature-notes.md). Every change goes through a pull request.
